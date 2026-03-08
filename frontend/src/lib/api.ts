@@ -1,0 +1,211 @@
+import type { ApiResponse, Product, Order, DeliveryInfo, WishlistItem, Profile, Analytics } from '@/types';
+import { supabase } from './supabase';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.access_token) {
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${session.access_token}`,
+    };
+  }
+  return { 'Content-Type': 'application/json' };
+}
+
+async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: { ...headers, ...(options.headers as Record<string, string> || {}) },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    return { success: false, message: text || `Error ${res.status}` };
+  }
+
+  return res.json();
+}
+
+// ==========================================
+// Product API
+// ==========================================
+
+export async function fetchProducts(category?: string): Promise<Product[]> {
+  let q = supabase.from('products').select('*').order('created_at', { ascending: false });
+  if (category && category !== 'all') q = q.eq('category', category);
+  const { data, error } = await q;
+  if (error) { console.error('Fetch products error:', error); return []; }
+  return (data || []) as Product[];
+}
+
+export async function fetchProduct(id: number): Promise<Product | null> {
+  const { data, error } = await supabase.from('products').select('*').eq('id', id).single();
+  if (error) { console.error('Fetch product error:', error); return null; }
+  return data as Product;
+}
+
+// ==========================================
+// Order API
+// ==========================================
+
+export async function createOrder(items: { product_id: number; product_name: string; price: number; quantity: number }[], note?: string): Promise<Order | null> {
+  const res = await apiFetch<Order>('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({ items, note }),
+  });
+  return res.data || null;
+}
+
+export async function fetchOrders(): Promise<Order[]> {
+  const res = await apiFetch<Order[]>('/api/orders');
+  return res.data || [];
+}
+
+export async function fetchOrder(orderId: string): Promise<Order | null> {
+  const res = await apiFetch<Order>(`/api/orders/${orderId}`);
+  return res.data || null;
+}
+
+// ==========================================
+// Delivery API
+// ==========================================
+
+export async function fetchDeliveryInfo(): Promise<DeliveryInfo | null> {
+  const res = await apiFetch<DeliveryInfo | null>('/api/delivery');
+  return res.data || null;
+}
+
+export async function upsertDeliveryInfo(data: Omit<DeliveryInfo, 'id' | 'user_id' | 'updated_at'>): Promise<DeliveryInfo | null> {
+  const res = await apiFetch<DeliveryInfo>('/api/delivery', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+  return res.data || null;
+}
+
+// ==========================================
+// Wishlist API
+// ==========================================
+
+export async function fetchWishlist(): Promise<WishlistItem[]> {
+  const res = await apiFetch<WishlistItem[]>('/api/wishlist');
+  return res.data || [];
+}
+
+export async function addToWishlist(productId: number): Promise<boolean> {
+  const res = await apiFetch<WishlistItem>('/api/wishlist', {
+    method: 'POST',
+    body: JSON.stringify({ product_id: productId }),
+  });
+  return res.success;
+}
+
+export async function removeFromWishlist(productId: number): Promise<boolean> {
+  const res = await apiFetch<boolean>(`/api/wishlist/${productId}`, {
+    method: 'DELETE',
+  });
+  return res.success;
+}
+
+// ==========================================
+// Profile API
+// ==========================================
+
+export async function fetchProfile(): Promise<Profile | null> {
+  const res = await apiFetch<Profile>('/api/profile');
+  return res.data || null;
+}
+
+export async function updateProfile(data: { username?: string; avatar?: string }): Promise<Profile | null> {
+  const res = await apiFetch<Profile>('/api/profile', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+  return res.data || null;
+}
+
+// ==========================================
+// Stock Notification API
+// ==========================================
+
+export async function subscribeStockNotification(email: string, productId: number): Promise<boolean> {
+  const res = await apiFetch<boolean>('/api/notifications/stock', {
+    method: 'POST',
+    body: JSON.stringify({ email, product_id: productId }),
+  });
+  return res.success;
+}
+
+// ==========================================
+// Admin API (Direct Supabase - RLS enforced)
+// ==========================================
+
+export async function adminUpdateStock(productId: number, stock: number): Promise<Product | null> {
+  const { data, error } = await supabase
+    .from('products')
+    .update({ stock })
+    .eq('id', productId)
+    .select()
+    .single();
+  if (error) { console.error('Stock update error:', error); return null; }
+  return data as Product;
+}
+
+export async function adminCreateProduct(input: { name: string; category: string; price: number; image: string; stock: number; description: string }): Promise<Product | null> {
+  const { data, error } = await supabase
+    .from('products')
+    .insert(input)
+    .select()
+    .single();
+  if (error) { console.error('Create product error:', error); return null; }
+  return data as Product;
+}
+
+export async function adminUpdateProduct(productId: number, updates: Record<string, unknown>): Promise<Product | null> {
+  const { data, error } = await supabase
+    .from('products')
+    .update(updates)
+    .eq('id', productId)
+    .select()
+    .single();
+  if (error) { console.error('Update product error:', error); return null; }
+  return data as Product;
+}
+
+export async function adminDeleteProduct(productId: number): Promise<boolean> {
+  const { error } = await supabase
+    .from('products')
+    .delete()
+    .eq('id', productId);
+  if (error) { console.error('Delete product error:', error); return false; }
+  return true;
+}
+
+export async function adminFetchOrders(): Promise<Order[]> {
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) { console.error('Admin orders error:', error); return []; }
+  return (data || []) as Order[];
+}
+
+export async function adminUpdateOrder(orderId: string, updates: { status?: string; tracking_number?: string }): Promise<Order | null> {
+  const { data, error } = await supabase
+    .from('orders')
+    .update(updates)
+    .eq('order_id', orderId)
+    .select()
+    .single();
+  if (error) { console.error('Admin update order error:', error); return null; }
+  return data as Order;
+}
+
+export async function adminFetchAnalytics(): Promise<Analytics | null> {
+  const res = await apiFetch<Analytics>('/api/admin/analytics');
+  return res.data || null;
+}
+
