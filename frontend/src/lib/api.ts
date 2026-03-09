@@ -5,13 +5,22 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const { data: { session } } = await supabase.auth.getSession();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  
   if (session?.access_token) {
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session.access_token}`,
-    };
+    headers['Authorization'] = `Bearer ${session.access_token}`;
   }
-  return { 'Content-Type': 'application/json' };
+
+  if (typeof window !== 'undefined') {
+    const totpCode = localStorage.getItem('admin_totp_code');
+    if (totpCode) {
+      headers['X-TOTP-Code'] = totpCode;
+    }
+  }
+
+  return headers;
 }
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
@@ -20,6 +29,25 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
     ...options,
     headers: { ...headers, ...(options.headers as Record<string, string> || {}) },
   });
+
+  if (res.status === 401 && path.startsWith('/api/admin') && !path.includes('/2fa')) {
+    if (typeof window !== 'undefined') {
+      const code = window.prompt('การเข้าถึงถูกปฏิเสธ (401) หากคุณเปิด 2FA กรุณากรอกรหัส Authenticator 6 หลัก:');
+      if (code && code.length === 6) {
+        localStorage.setItem('admin_totp_code', code);
+        const retryHeaders = await getAuthHeaders();
+        const retryRes = await fetch(`${API_URL}${path}`, {
+          ...options,
+          headers: { ...retryHeaders, ...(options.headers as Record<string, string> || {}) },
+        });
+        if (!retryRes.ok) {
+          const text = await retryRes.text();
+          return { success: false, message: text || `Error ${retryRes.status}` };
+        }
+        return retryRes.json();
+      }
+    }
+  }
 
   if (!res.ok) {
     const text = await res.text();
@@ -156,68 +184,66 @@ export async function subscribeStockNotification(email: string, productId: numbe
 // ==========================================
 
 export async function adminUpdateStock(productId: number, stock: number): Promise<Product | null> {
-  const { data, error } = await supabase
-    .from('products')
-    .update({ stock })
-    .eq('id', productId)
-    .select()
-    .single();
-  if (error) { console.error('Stock update error:', error); return null; }
-  return data as Product;
+  const res = await apiFetch<Product>(`/api/admin/stock/${productId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ stock }),
+  });
+  return res.data || null;
 }
 
 export async function adminCreateProduct(input: { name: string; category: string; price: number; image: string; stock: number; description: string }): Promise<Product | null> {
-  const { data, error } = await supabase
-    .from('products')
-    .insert(input)
-    .select()
-    .single();
-  if (error) { console.error('Create product error:', error); return null; }
-  return data as Product;
+  const res = await apiFetch<Product>('/api/admin/products', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.data || null;
 }
 
 export async function adminUpdateProduct(productId: number, updates: Record<string, unknown>): Promise<Product | null> {
-  const { data, error } = await supabase
-    .from('products')
-    .update(updates)
-    .eq('id', productId)
-    .select()
-    .single();
-  if (error) { console.error('Update product error:', error); return null; }
-  return data as Product;
+  const res = await apiFetch<Product>(`/api/admin/products/${productId}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+  return res.data || null;
 }
 
 export async function adminDeleteProduct(productId: number): Promise<boolean> {
-  const { error } = await supabase
-    .from('products')
-    .delete()
-    .eq('id', productId);
-  if (error) { console.error('Delete product error:', error); return false; }
-  return true;
+  const res = await apiFetch<boolean>(`/api/admin/products/${productId}`, {
+    method: 'DELETE',
+  });
+  return res.success;
 }
 
 export async function adminFetchOrders(): Promise<Order[]> {
-  const { data, error } = await supabase
-    .from('orders')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) { console.error('Admin orders error:', error); return []; }
-  return (data || []) as Order[];
+  const res = await apiFetch<Order[]>('/api/admin/orders');
+  return res.data || [];
 }
 
 export async function adminUpdateOrder(orderId: string, updates: { status?: string; tracking_number?: string }): Promise<Order | null> {
-  const { data, error } = await supabase
-    .from('orders')
-    .update(updates)
-    .eq('order_id', orderId)
-    .select()
-    .single();
-  if (error) { console.error('Admin update order error:', error); return null; }
-  return data as Order;
+  const res = await apiFetch<Order>(`/api/admin/orders/${orderId}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+  return res.data || null;
 }
 
 export async function adminFetchAnalytics(): Promise<Analytics | null> {
   const res = await apiFetch<Analytics>('/api/admin/analytics');
   return res.data || null;
+}
+
+export async function admin2FASetup(): Promise<{ qr_base64: string; secret: string } | null> {
+  const res = await apiFetch<{ qr_base64: string; secret: string }>('/api/admin/2fa/setup', {
+    method: 'POST',
+  });
+  return res.data || null;
+}
+
+export async function admin2FAVerify(code: string): Promise<boolean> {
+  const res = await apiFetch<boolean>('/api/admin/2fa/verify', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  });
+  return res.success;
 }
 

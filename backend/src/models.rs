@@ -53,6 +53,8 @@ pub struct Profile {
     pub email: Option<String>,
     pub avatar: Option<String>,
     pub role: Option<String>,
+    pub totp_secret: Option<String>,
+    pub totp_enabled: Option<bool>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
 }
@@ -242,5 +244,27 @@ pub struct GenerateQrRequest {
 pub struct GenerateQrResponse {
     pub qr_image_url: String,
     pub charge_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct OmiseWebhookPayload {
+    pub key: String,
+    pub data: serde_json::Value,
+}
+
+// ==========================================
+// Audit Logs
+// ==========================================
+
+#[derive(Debug, Serialize, Deserialize, FromRow)]
+pub struct AuditLog {
+    pub id: i64,
+    pub admin_id: Uuid,
+    pub action: String,
+    pub target_type: String,
+    pub target_id: String,
+    pub details: Option<serde_json::Value>,
+    pub ip_address: Option<String>,
+    pub created_at: Option<DateTime<Utc>>,
 }
 

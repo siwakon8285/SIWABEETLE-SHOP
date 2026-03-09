@@ -29,3 +29,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 rand = "0.8"
 rust_decimal = { version = "1", features = ["serde-with-str"] }
 reqwest = { version = "0.13.2", features = ["json"] }
+axum-client-ip = "1.3.1"
+tower_governor = "0.8.0"
+hmac = "0.12.1"
+sha2 = "0.10.9"
+hex = "0.4.3"
+base64 = "0.22.1"
+totp-rs = { version = "5.7.0", features = ["gen_secret", "qr"] }

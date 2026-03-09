@@ -1,5 +1,6 @@
 mod models;
 mod auth;
+mod totp;
 mod routes;
 
 use axum::{
@@ -45,6 +46,8 @@ async fn main() {
         .allow_methods(Any)
         .allow_headers(Any);
 
+    // Rate limiting configuration bypassed (Relying on Supabase Auth rate limits for login, and simple Next.js UI throttles for checkout for now)
+
     // Build router
     let app = Router::new()
         // Public routes
@@ -66,6 +69,11 @@ async fn main() {
         .route("/api/admin/orders", get(routes::admin_list_orders))
         .route("/api/admin/orders/{order_id}", put(routes::admin_update_order))
         .route("/api/admin/analytics", get(routes::admin_analytics))
+        .route("/api/admin/audit-logs", get(routes::admin_list_audit_logs))
+        .route("/api/admin/2fa/setup", post(routes::admin_2fa_setup))
+        .route("/api/admin/2fa/verify", post(routes::admin_2fa_verify))
+        // Webhooks
+        .route("/api/webhooks/omise", post(routes::omise_webhook))
         // Health check
         .route("/health", get(|| async { "OK" }))
         // Middleware
@@ -84,5 +92,10 @@ async fn main() {
     tracing::info!("🚀 Siwabeetle API running at http://{}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .unwrap();
 }

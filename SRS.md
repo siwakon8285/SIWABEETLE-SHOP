@@ -1,13 +1,13 @@
 # Software Requirements Specification (SRS)
 
 **Project:** Siwabeetle Shop
-**Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร
+**Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง
 
 ---
 
 ## 1. System Architecture & Tech Stack (โครงสร้างระบบและเทคโนโลยี)
 
-ระบบถูกออกแบบในลักษณะ Decoupled Architecture แบ่ง Frontend และ Backend ชัดเจน:
+ระบบถูกออกแบบในลักษณะ Decoupled Architecture แบ่ง Frontend และ Backend ควบคู่กับบริการคลาวด์:
 
 ### 1.1 Frontend (ฝั่งผู้ใช้งาน)
 
@@ -17,95 +17,98 @@
 - **Styling:** Custom Vanilla CSS (Global variables, Glassmorphism design, ธีม "Siwabeetle Forest")
 - **State Management:** React Hooks Context (`useCart`, `useWishlist`, `useAuth`)
 - **Authentication:** Supabase Auth (ยืนยันอีเมล/รหัสผ่าน)
+- **Payment Library:** `promptpay-qr`, `qrcode.react` สำหรับสร้างและแสดงผล QR Code PromptPay
 - **Icons:** FontAwesome
+- **Deployment:** Vercel
 
 ### 1.2 Backend (ฝั่งเซิร์ฟเวอร์)
 
 - **Framework:** Rust + Axum 0.7
 - **Runtime:** Tokio
-- **Database ORM/Query Builder:** SQLx (ใช้ PostgreSQL driver)
-- **Authentication:** JWT Verification (ตรวจจับสิทธิ์ผู้ใช้จาก Supabase)
-- **Features:** CORS support, Tracing/Logging สำหรับเก็บข้อมูลการทำงาน
+- **Database ORM:** SQLx (PostgreSQL driver)
+- **Authentication:** JWT Verification, 2FA (TOTP באמצעות `totp-rs`)
+- **HTTP Client:** `reqwest` (สำหรับเชื่อมต่อ Omise API)
+- **Security:** CORS support, Rate limiting protection, Strict Content-Security-Policy
+- **Deployment:** Render.com (หรือรันแบบ Localhost)
 
-### 1.3 Database & BaaS (ฐานข้อมูลและบริการหลังบ้าน)
+### 1.3 Database & BaaS (ฐานข้อมูลและคลาวด์)
 
 - **Provider:** Supabase
 - **Database:** PostgreSQL
-- **Features Used:**
-  - Auth (ระบบจัดการผู้ใช้)
-  - Database (โครงสร้างข้อมูลตารางสัมพันธ์)
-  - Row Level Security (RLS) ปกป้องและจำกัดการเข้าถึงข้อมูลตามสิทธิ์
-  - Direct DML: หน้าเว็บสามารถยิงคำสั่งตรงหา Supabase ได้ผ่าน Supabase JS (เพื่อความรวดเร็วและแก้ปัญหา Auth ของ Rust ในบางจุด)
+- **Storage:** Supabase Storage (เก็บรูปภาพและไฟล์มีเดียแทน Base64 เดิมเพื่อประสิทธิภาพ)
+- **Security Features:** Row Level Security (RLS) ปกป้องข้อมูลอนุญาตเฉพาะการดึงดูข้อมูล (SELECT) จากการร้องขอภายนอก และบังคับให้การเขียนข้อมูลต้องผ่าน Service Role ของฝั่ง Backend เท่านั้น แบบ Lockdown 100%
 
 ---
 
 ## 2. Core Features & Capabilities (ฟีเจอร์หลัก)
 
-### 2.1 User Authentication & Profile (ระบบยืนยันตัวตนและโปรไฟล์)
+### 2.1 User Authentication & Profile (ระบบโปรไฟล์และความปลอดภัย)
 
 - **Registration/Login:** เข้าสู่ระบบและสมัครสมาชิกด้วยอีเมลและรหัสผ่านผ่าน Supabase Auth
-- **User Profiles:** จัดการชื่อผู้ใช้งาน (Username) และเปลี่ยนรูปโปรไฟล์ (Avatar) ได้
-- **Avatar Handling:**
-  - อัพโหลดรูปภาพด้วยการคลิก ระบบจะแปลงภาพเป็น Base64 Data URL สำหรับบันทึกลง Database
-  - Graceful fallbacks: หากโหลดรูปไม่ขึ้น จะแสดงรูปด้วงตัวเบสิค (`default-avatar.png`) และหากไม่มีรูปใดๆ จะแสดงไอคอน User (คน)
-- **Interactive Modals:** มี Popup แจ้งเตือนสวยงามสำหรับแก้ไขข้อมูลจัดส่ง และดูประวัติการสั่งซื้อ
+- **User Profiles:** เปลี่ยนแปลงชื่อ (Username) และรูปโปรไฟล์ (Avatar) ได้
+- **Two-Factor Authentication (2FA):**
+  - ระบบยืนยันตัวตนแบบ 2 ขั้นตอน (TOTP 6 หลัก) พิเศษสำหรับบัญชี `role: admin`
+  - สร้าง QR Code ผูกกับแอพ Google Authenticator ข้อมูล Secret ส่งเช็คที่ฝั่ง Backend รัดกุม
+  - หาก Admin ลืมกรอกรหัส 2FA หรือ Session หมดอายุ ระบบเบราว์เซอร์จะมี Prompt เด้งถาม (Auto Retry) ก่อนรันคำสั่งแก้ไขข้อมูลให้ลื่นไหล
+- **Delivery Information:** บันทึกที่อยู่จัดส่งสินค้าฝังไว้กับโปรไฟล์เพื่อความสะดวกในการซื้อครั้งต่อไป
 
-### 2.2 Product Catalog & Display (ระบบแสดงสินค้า)
+### 2.2 Product Catalog & Display (ระบบแคตตาล็อกสินค้า)
 
-- **Product Categories:** แบ่งหมวดหมู่ดังนี้: ตัวเต็มวัย (Adults), ตัวอ่อน (Larvae), ชุดเซ็ต (Sets), อุปกรณ์ (Accessories)
-- **Product Cards:** แสดงรูปสินค้า, ชื่อ, หมวดหมู่, ราคา, สถานะสต็อก และคำอธิบายย่อ (ตัดบรรทัดเมื่อยาวเกิน 2 บรรทัด)
-- **Dynamic Stock Indicators:**
-  - 🟢 "คงเหลือ X ชิ้น" (มีสินค้าปกติ)
-  - 🟡 "เหลือ X ชิ้น" (Low Stock: เหลือ 1-3 ชิ้น)
-  - 🔴 "หมด" (Out of Stock: สต็อกเป็น 0 หรือถูกเพิ่มลงตะกร้าจนหมดสิทธิ์ผู้ใช้นั้น)
-- **Real-time Cart Stock Calculation:** สต็อกบนหน้าเว็บจะลดลบทันทีตามจำนวนที่ผู้ใช้เพิ่มสินค้าลงใน "ตะกร้าของตัวเอง" ป้องกันการกดสั่งเกินสต็อกจริง
-- **Responsive Grid:** ปรับการแสดงผลจาก 4-5 คอลัมน์บน PC ไปจนถึง 2 คอลัมน์บนมือถือโดยอัตโนมัติ
+- **Categories:** แบ่งหมวด: ตัวเต็มวัย, ตัวอ่อน, ชุดเพาะพันธุ์, อุปกรณ์
+- **Stock Management & Indicator:**
+  - แสดงสถานะสต็อกแบบลดหลั่นสี (เหลือเยอะ, ใกล้หมด, หมดสต็อก)
+  - ผูกสต็อกจริงกับการคำนวณในตะกร้าหน้าเว็บ
+- **Stock Notifications:** แจ้งเตือนลูกค้าผ่านอีเมลเมื่อสินค้ากลับมามีในสต็อก
+- **Cloud Image Display:** เรียกดูภาพสินค้าผ่าน URL จาก Supabase Storage CDN ช่วยให้โหลดหน้าเว็บเร็วขึ้น
 
-### 2.3 Search Functionality (ระบบค้นหา)
+### 2.3 Shop Interactions (ระบบค้นหา, ช้อปปิ้ง, ข้อมูลผู้ใช้)
 
-- **Inline Dropdown Search:** ไอคอนแว่นขยายบน Navbar จะเลื่อนหน้าต่างการค้นหาลงมาแบบ Dropdown เมนู
-- **Live Filtering:** ค้นหาสินค้าจาก "ชื่อ" แบบเรียลไทม์ระหว่างผู้ใช้พิมพ์
-- **Scroll & Highlight Navigation:** หากกดคลิกสินค้าจากเมนูค้นหา ระบบจะเลื่อนหน้าจอไปยังการ์ดสินค้านั้นๆ โดยอัตโนมัติ (พร้อมกรอบแสงกระพริบชี้เป้า 1.5 วินาที)
+- **Search:** ระบบค้นหาข้อมูล Dropdown เจาะจงด้วยชื่อแบบเรียลไทม์ และเลื่อนหน้าจอไปหาการ์ดสินค้านั้นอัตโนมัติ
+- **Wishlist:** ระบบกดหัวใจรายการโปรด
+- **Shopping Cart:** ตะกร้า Slide-in คำนวณยอดและสต็อกทันที
+- **Access Guard:** ต้องเป็นสมาชิกเข้าสู่ระบบเท่านั้นที่จะสามารถกดหัวใจหรือซื้อสินค้า
 
-### 2.4 Shopping Cart & Wishlist (ตะกร้าและรายการโปรด)
+### 2.4 Checkout & Payment (ระบบชำระเงิน)
 
-- **Cart Sidebar:** ตะกร้าสินค้าอยู่ขอบขวาของจอ (Slide-in)
-- **Wishlist System:** บันทึกสินค้าโปรดผ่านไอคอนรูปหัวใจ
-- **Action Guards:** **_ต้องเข้าสู่ระบบก่อน_** จึงจะสามารถเพิ่มสินค้าใส่ตะกร้าหรือกดหัวใจได้ หากยังไม่ Login การกดปุ่มใดๆ จะพาไปยังหน้า Login ก่อนเสมอ
+- **PromptPay QR Integration:** เชื่อมต่อกับ Omise API (ผ่าน Backend) เปลี่ยนสกุลเงินเป็น Satang และสร้าง Dynamic QR Code ตามยอดสั่งซื้อ
+- **Transaction Flow:** เลี่ยงการรัน Webhook อัตโนมัติในทันที โดยใช้ "การแจ้งโอนผ่านแชท Facebook/Line" เพิ่ม Touchpoint เพื่อให้ผู้ดูแลร้านค้า (แอดมิน) ช่วยตรวจสอบความถูกต้องและคอนเฟิร์มอีกครั้งก่อนแพ็คของลงกล่อง
 
-### 2.5 Admin Capabilities (ระบบสำหรับแอดมิน)
+### 2.5 Admin Control Panel (ระบบควบคุมและบันทึกสำหรับผู้ดูแล)
 
-- **Role-Based Access:** หาก User มี `role` เป็น `admin` (เซ็ตในฐานข้อมูล) จะเห็นปุ่ม "จัดการสินค้า" ในหน้าโปรไฟล์
-- **Direct Database Access:** สามารถ เพิ่ม (Create), แก้ไข (Update), ลบ (Delete) ข้อมูลสินค้าได้ผ่านหน้าเว็บพอร์ทัล
-- **Image Uploads:** รองรับการอัพโหลดรูปสินค้าได้โดยตรงด้วยปุ่มอัพโหลดภาพ (ระบบเปลี่ยนไฟล์ภาพเป็น Base64 แบบบีบอัดอัตโนมัติ ไม่ต้องกรอก URL ภาพอีกต่อไป)
+- **Product/Order Management:** Dashboard อนุมัติสิทธิ์สำหรับ `role: admin`
+- **Centralized Security (Lockdown):** การเพิ่ม ลบ หรือแก้ไขข้อมูลของ Products และ Orders ถูกย้ายจาก Frontend ไปจัดการผ่าน Rust Backend 100% เพื่อเข้ารหัสความปลอดภัย ฝ่าด่าน 2FA
+- **Analytics:** สรุปยอดขาย, จำนวนคำสั่งซื้อ และสินค้ายอดฮิต (Top 5)
+- **Tracking Updates:** อัปเดตสถานะขนส่งพัสดุ (Tracking Numbers) ลงระบบให้ลูกค้าตรวจสอบได้
+- **Audit Logging System:**
+  - มีระบบเก็บบันทึกประวัติการเปลี่ยนแปลงข้อมูลทั้งหมดของร้านค้า (Audit Log)
+  - ติดตามว่า Admin คนใด (User ID), ช่วงเวลาไหน, ทำ Action อะไรกับข้อมูลสินค้า/ออเดอร์รายการใด (เช่น CREATE_PRODUCT, UPDATE_ORDER) ไว้ตรวจสอบการทุจริตย้อนหลังได้
 
-### 2.6 UI/UX Design System (การออกแบบส่วนติดต่อผู้ใช้)
+### 2.6 UI/UX Design (การออกแบบส่วนผู้ใช้)
 
-- **Theme:** ธีม "ป่าไม้ (Forest)" เน้นใช้สีเขียวเข้ม, เขียวมอส, และลวดลายเน้นไปในโทนสว่างสีทองเพื่อความพรีเมียม
-- **Glassmorphism:** ใช้กล่องกึ่งโปร่งแสงแบบเบลอหลัง (Backdrop blur) ในจุดสำคัญ เช่น Navbar (โปร่งใสแบบล่องหน), Modals แบบซ้อนจอ
-- **Animations:**
-  - Effect ค่อยๆ เฟดโผล่ขึ้นมา (`fadeInUp`) ทุกครั้งที่แสดงการ์ดสินค้า
-  - Effect สั่นและลอยตัวเวลา Hover ปุ่ม Action (Pulse, Float)
-- **Responsiveness:** ออกแบบให้ใช้งานได้ดีทั้งใน PC และ Mobile (รวมปุ่มต่างๆ ย่อขนาดและหดตัวลงหน้าจอเล็ก 480px และ 768px อย่างสวยงาม)
+- **Theme & Graphics:** ธีมป่าไม้ "Siwabeetle Forest" (ดำ/เขียว/ทอง), งานออกแบบ Glassmorphism พรีเมียม และ Animation นุ่มนวลตลอดการใช้คลิก
+- **Optimised Images:** มีระบบ Placeholder และ Lazy Loading ให้ประสิทธิภาพดีเยี่ยม ลดผลกระทบ UX จากปัญหา Network Timeout
+- **Responsive Web:** รองรับการใช้งานมือถือ, แท็บเล็ต, PC อย่างสมบูรณ์แบบ
 
 ---
 
 ## 3. Database Schema (Supabase PostgreSQL)
 
-| ชื่อตาราง (Table Name) | รายละเอียด (Description)                 | คอลัมน์สำคัญ (Key Fields)                                                               |
-| :--------------------- | :--------------------------------------- | :-------------------------------------------------------------------------------------- |
-| `profiles`             | ข้อมูลผู้ใช้งาน, ผูกกับ Supabase Auth    | `id` (UUID), `username`, `email`, `avatar`, `role` (customer/admin)                     |
-| `products`             | สินค้าภายในร้านค้า                       | `id`, `name`, `category`, `price`, `image`, `stock`, `description`                      |
-| `orders`               | ประวัติบิลคำสั่งซื้อสินค้า               | `id` (UUID), `order_id` (SWB-...), `user_id`, `subtotal`, `shipping`, `total`, `status` |
-| `order_items`          | ไอเทมสินค้าที่อยู่ในแต่ละบิลคำสั่งซื้อ   | `id`, `order_id`, `product_id`, `product_name`, `price`, `quantity`, `subtotal`         |
-| `delivery_info`        | ที่อยู่สำหรับการจัดส่งที่ User บันทึกไว้ | `id`, `user_id`, `full_name`, `phone`, `address`, `note`                                |
-| `wishlist`             | สินค้าที่ User กดถูกใจ                   | `id`, `user_id`, `product_id`                                                           |
-| `stock_notifications`  | ส่งแจ้งเตือนเมื่อสินค้าเข้ามาเติมสต็อก   | `id`, `email`, `product_id`                                                             |
+| ชื่อตาราง             | รายละเอียดข้อมูล                                  | คอลัมน์สำคัญ (Key Fields)                                                   |
+| :-------------------- | :------------------------------------------------ | :-------------------------------------------------------------------------- |
+| `profiles`            | ข้อมูลผู้ใช้, สิทธิ์เข้าถึง และรหัสลับความปลอดภัย | `id`, `username`, `email`, `role`, `totp_enabled`, `totp_secret`            |
+| `products`            | รายการสินค้าร้าน Siwabeetle                       | `id`, `name`, `category`, `price`, `image_url`, `stock`, `description`      |
+| `orders`              | ประวัติใบเสร็จสั่งซื้อและสถานะพัสดุ               | `id`, `order_id` (SWB-...), `user_id`, `total`, `status`, `tracking_number` |
+| `order_items`         | รายละเอียดสินค้าย่อยในบิลแต่ละใบ                  | `id`, `order_id`, `product_id`, `product_name`, `price`, `quantity`         |
+| `delivery_info`       | ที่อยู่จัดส่งลูกค้า                               | `id`, `user_id`, `full_name`, `phone`, `address`                            |
+| `wishlist`            | คอลเลกชันสินค้ากดหัวใจของลูกค้า                   | `id`, `user_id`, `product_id`                                               |
+| `stock_notifications` | การลงทะเบียนอีเมลรอสินค้า                         | `id`, `email`, `product_id`                                                 |
+| `audit_logs`          | ประวัติการเปลี่ยนแปลงข้อมูลของฝั่ง Admin          | `id`, `admin_id`, `action`, `table_name`, `record_id`, `details`            |
 
 ---
 
-## 4. Workarounds & Technical Decisions (การตัดสินใจทางเทคนิคอื่นๆ)
+## 4. Workarounds & Technical Decisions (สถาปัตยกรรมและการตัดสินใจทางเทคนิค)
 
-- **Frontend API Bypass:** เนื่องจากก่อนหน้ามีปัญหากับระบบ JWT Authentication ในการเรียกใช้งานระบบ Backend ฝั่ง Rust ทำให้ปัจจุบัน Data การดึงข้อมูล/จัดการ สินค้าตะกร้าและรายการโปรด ถูกเปลี่ยนมาใช้งาน `Supabase JS SDK` แบบ Direct Database Query โดยตรงเพื่อความรวดเร็วและแก้ปัญหาเบื้องต้น (ขณะที่ Rust เตรียมไว้รับมือฝั่ง Order/Payment สั่งซื้อที่มีความซับซ้อน)
-- **Image Storage:** การจัดเก็บภาพ (รูปโปรไฟล์/รูปสินค้า) ขณะนี้ทำการเข้ารหัสแปลงรูปเป็น `Base64` String บันทึกลงตาราง Database โดยตรง (เพื่อความง่าย ไม่ต้องจำกัด/ติดตั้งระบบ Supabase Storage Buckets เพิ่มเติม)
-- **⚠️ Omise API Keys:** ระบบใช้งานการชำระเงินของ Omise (Opn Payments) ซึ่ง Secret Key **จะต้องถูกเก็บไว้ใน `backend/.env` เท่านั้น** ห้ามอัปโหลดหรือให้ AI ช่วยแคปหน้าจอ/คัดลอกไฟล์ `.env` โดยเด็ดขาดเพื่อความปลอดภัย
+- **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ทำให้พื้นที่บวม ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
+- **Zero-Trust Backend via RLS:** จากเดิมที่ใช้สถาปัตยกรรมแบบ Frontend ติดต่อฐานข้อมูล (Supabase JS) โครงสร้างใหม่ได้ทำ Database Lockdown จำกัด Read-only ป้องกันไม่ให้แฮกเกอร์เขียนสคริปต์แก้ฐานข้อมูลฝั่ง Browser ทุกคำสั่งเปลี่ยนข้อมูลถูกบังคับให้วิ่งทะลุผ่าน Rust Backend + Supabase Service_Role Key เท่านั้น เพื่อรักษามาตรฐานความปลอดภัยให้แน่นหนาที่สุด
+- **CORS Handling:** มีการติดตั้งและรับมือกับ Content Security Policy ที่ซับซ้อนของ Next.js และ CORS ฝั่ง API ของ Rust อย่างละเอียดเพื่อป้องกันโจมตีจากผู้ไม่ประสงค์ดี และให้ Backend สามารถรับข้อมูลแบบยืดหยุ่นได้ระหว่าง Production Domains กับ Localhost
+- **Omise Live Keys Security:** การเก็บรหัส API Keys ของผู้ให้บริการชำระเงิน (Secret Key) ต่างๆ จำกัดอยู่ในชั้นของ Rust Backend Environment Variables เท่านั้น ปิดโอกาส Access Token ถูกเปิดเผยจาก Client-side อย่างสิ้นเชิง

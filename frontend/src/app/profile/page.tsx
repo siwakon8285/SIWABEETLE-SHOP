@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
-import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct } from '@/lib/api';
+import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify } from '@/lib/api';
 import type { DeliveryInfo, Order, Product } from '@/types';
 import { STATUS_LABELS, STATUS_COLORS, CATEGORY_LABELS, type OrderStatus } from '@/types';
 
@@ -74,6 +74,11 @@ export default function ProfilePage() {
   const [showProductModal, setShowProductModal] = useState(false);
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
   const [showOrdersModal, setShowOrdersModal] = useState(false);
+  const [show2FAModal, setShow2FAModal] = useState(false);
+  
+  const [qrBase64, setQrBase64] = useState<string>('');
+  const [totpSecret, setTotpSecret] = useState<string>('');
+  const [verifyCode, setVerifyCode] = useState<string>('');
 
   const [formData, setFormData] = useState({ full_name: '', phone: '', address: '', note: '' });
   const [products, setProducts] = useState<Product[]>([]);
@@ -148,6 +153,29 @@ export default function ProfilePage() {
   const openEditProduct = (p: Product) => {
     setEditProductTarget(p); setShowAddProduct(false);
     setProductForm({ name: p.name, category: p.category, price: p.price, image: p.image, stock: p.stock, description: p.description || '' });
+  };
+  
+  const setup2FA = async () => {
+    const data = await admin2FASetup();
+    if (data) {
+      setQrBase64(data.qr_base64);
+      setTotpSecret(data.secret);
+      showToast('สร้าง QR Code สำหรับ 2FA เรียบร้อย');
+    } else {
+      showToast('ไม่สามารถสร้าง 2FA ได้', 'error');
+    }
+  };
+
+  const handleVerify2FA = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verifyCode) return;
+    const ok = await admin2FAVerify(verifyCode);
+    if (ok) {
+      showToast('เปิดใช้งาน 2FA สำเร็จ!');
+      setShow2FAModal(false);
+    } else {
+      showToast('รหัส 2FA ไม่ถูกต้อง', 'error');
+    }
   };
 
   if (loading || !user) return <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner"></div></div>;
@@ -231,11 +259,18 @@ export default function ProfilePage() {
   );
 
   const actionButtons = [
-    ...(isAdmin ? [{
-      icon: 'fa-solid fa-boxes-stacked', label: 'จัดการสินค้า', sub: `${products.length} รายการ`,
-      color: '#d4a017', bg: 'rgba(212,160,23,0.08)', border: 'rgba(212,160,23,0.25)',
-      onClick: () => { setShowProductModal(true); loadProducts(); }
-    }] : []),
+    ...(isAdmin ? [
+      {
+        icon: 'fa-solid fa-boxes-stacked', label: 'จัดการสินค้า', sub: `${products.length} รายการ`,
+        color: '#d4a017', bg: 'rgba(212,160,23,0.08)', border: 'rgba(212,160,23,0.25)',
+        onClick: () => { setShowProductModal(true); loadProducts(); }
+      },
+      {
+        icon: 'fa-solid fa-shield-halved', label: 'ตั้งค่า 2FA', sub: 'ความปลอดภัย',
+        color: '#ff9800', bg: 'rgba(255,152,0,0.08)', border: 'rgba(255,152,0,0.25)',
+        onClick: () => { setShow2FAModal(true); setup2FA(); }
+      }
+    ] : []),
     {
       icon: 'fa-solid fa-truck-fast', label: 'ข้อมูลจัดส่ง', sub: deliveryInfo ? '✓ มีข้อมูลแล้ว' : 'ยังไม่มี',
       color: '#8bc34a', bg: 'rgba(139,195,74,0.08)', border: 'rgba(139,195,74,0.25)',
@@ -414,6 +449,40 @@ export default function ProfilePage() {
             ))}
           </div>
         )}
+      </Modal>
+
+      {/* 2FA Modal */}
+      <Modal open={show2FAModal} onClose={() => { setShow2FAModal(false); setVerifyCode(''); setQrBase64(''); }} title="ตั้งค่า 2-Factor Authentication" icon="fa-solid fa-shield-halved">
+        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+          <p style={{ color: 'var(--white)', opacity: 0.8, fontSize: '0.9rem', marginBottom: '15px' }}>
+            สแกน QR Code นี้ด้วยแอป Authenticator (เช่น Google Authenticator หรือ Authy)
+          </p>
+          {qrBase64 ? (
+            <div style={{ background: 'white', padding: '15px', borderRadius: '12px', display: 'inline-block', marginBottom: '15px' }}>
+              <img src={`data:image/svg+xml;base64,${qrBase64}`} alt="2FA QR Code" style={{ width: '200px', height: '200px' }} />
+            </div>
+          ) : (
+            <div style={{ padding: '60px', opacity: 0.5 }}><i className="fa-solid fa-circle-notch fa-spin fa-2x"></i></div>
+          )}
+          {totpSecret && (
+            <div style={{ marginBottom: '20px' }}>
+              <p style={{ fontSize: '0.8rem', opacity: 0.5, marginBottom: '5px' }}>หรือกรอกรหัสนี้ด้วยตัวเอง</p>
+              <code style={{ background: 'rgba(0,0,0,0.3)', padding: '8px 15px', borderRadius: '8px', fontSize: '1.1rem', letterSpacing: '2px', color: 'var(--dappled-gold)' }}>
+                {totpSecret}
+              </code>
+            </div>
+          )}
+        </div>
+        <form onSubmit={handleVerify2FA} style={{ background: 'rgba(0,0,0,0.2)', padding: '20px', borderRadius: '14px', border: '1px solid rgba(255,152,0,0.3)' }}>
+          <div className="form-group" style={{ marginBottom: '15px' }}>
+            <label style={{ color: '#ff9800' }}>กรอกรหัส 6 หลักเพื่อยืนยัน</label>
+            <input type="text" value={verifyCode} onChange={e => setVerifyCode(e.target.value)} required placeholder="123456" maxLength={6}
+              style={{ padding: '12px 15px', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,152,0,0.4)', borderRadius: '10px', color: 'var(--white)', fontSize: '1.2rem', letterSpacing: '8px', textAlign: 'center' }} />
+          </div>
+          <button type="submit" className="btn-primary" style={{ width: '100%', padding: '12px', fontSize: '1rem', background: '#ff9800' }} disabled={verifyCode.length !== 6}>
+            <i className="fa-solid fa-check-circle"></i> เปิดใช้งาน 2FA
+          </button>
+        </form>
       </Modal>
     </>
   );
