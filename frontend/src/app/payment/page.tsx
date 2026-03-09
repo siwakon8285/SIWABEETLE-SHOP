@@ -1,16 +1,44 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { useCart } from '@/hooks/useCart';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
-import { createOrder } from '@/lib/api';
+import { createOrder, generatePromptPayQR } from '@/lib/api';
 
 export default function PaymentPage() {
   const { cart, grandTotal, cartTotal, shipping, clearCart } = useCart();
   const { user } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
+
+  const [qrImageUrl, setQrImageUrl] = useState<string | null>(null);
+  const [isLoadingQr, setIsLoadingQr] = useState(true);
+  const [chargeId, setChargeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadQrCode() {
+      if (grandTotal > 0) {
+        setIsLoadingQr(true);
+        try {
+          const res = await generatePromptPayQR(grandTotal);
+          if (res && res.qr_image_url) {
+            setQrImageUrl(res.qr_image_url);
+            setChargeId(res.charge_id);
+          } else {
+            showToast('ไม่สามารถสร้าง QR Code ได้', 'error');
+          }
+        } catch (error) {
+          console.error("Error loading QR:", error);
+          showToast('เกิดข้อผิดพลาดในการเชื่อมต่อระบบชำระเงิน', 'error');
+        } finally {
+          setIsLoadingQr(false);
+        }
+      }
+    }
+    loadQrCode();
+  }, [grandTotal]);
 
   if (cart.length === 0) {
     return (
@@ -42,7 +70,9 @@ export default function PaymentPage() {
         quantity: item.qty,
       }));
 
-      const order = await createOrder(items);
+      // NOTE: Here you could ideally pass the chargeId into the database order if you wanted to track it
+      const note = chargeId ? `Charge ID: ${chargeId}` : '';
+      const order = await createOrder(items, note);
 
       if (order) {
         clearCart();
@@ -67,13 +97,33 @@ export default function PaymentPage() {
         </h2>
 
         {/* QR Code Image */}
-        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <img
-            src="/images/04e5eb92-d450-422e-b525-4149d8d04dd8.jpg"
-            alt="PromptPay QR"
-            style={{ maxWidth: '280px', width: '100%', borderRadius: '16px', border: '2px solid var(--glass-border)' }}
-            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-          />
+        <div style={{ textAlign: 'center', marginBottom: '20px', minHeight: '280px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          {isLoadingQr ? (
+             <div style={{ 
+               width: '280px', height: '280px', 
+               display: 'flex', alignItems: 'center', justifyContent: 'center',
+               borderRadius: '16px', border: '2px solid var(--glass-border)',
+               background: 'rgba(255,255,255,0.05)'
+             }}>
+               <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '2rem', color: 'var(--light-moss)' }}></i>
+             </div>
+          ) : qrImageUrl ? (
+            <img
+              src={qrImageUrl}
+              alt="PromptPay QR"
+              style={{ maxWidth: '280px', width: '100%', borderRadius: '16px', border: '2px solid var(--glass-border)' }}
+            />
+          ) : (
+            <div style={{ 
+              width: '280px', height: '280px', 
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              borderRadius: '16px', border: '2px solid var(--glass-border)',
+              background: 'rgba(245,158,11,0.1)', color: '#f59e0b'
+            }}>
+               <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: '2rem', marginBottom: '10px' }}></i>
+               <p>ไม่สามารถโหลด QR Code ได้</p>
+            </div>
+          )}
         </div>
 
         <p style={{ textAlign: 'center', fontWeight: 600, marginBottom: '15px' }}>

@@ -264,13 +264,13 @@ export default function ProfilePage() {
               margin: '0 auto 12px', border: '3px solid var(--light-moss)', cursor: 'pointer', position: 'relative',
               boxShadow: '0 4px 20px rgba(139,195,74,0.2)', background: 'rgba(139,195,74,0.08)' }}
             title="กดเพื่อเปลี่ยนรูป">
-            {profile?.avatar && !avatarBroken ? (
+            {profile?.avatar && profile.avatar.length > 20 && !avatarBroken ? (
               <img src={profile.avatar} alt="Avatar"
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', background: 'white' }}
                 onError={() => setAvatarBroken(true)} />
             ) : (
               <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <i className="fa-solid fa-user" style={{ fontSize: '2.5rem', opacity: 0.4, color: 'var(--light-moss)' }}></i>
+                <i className="fa-solid fa-user" style={{ fontSize: '3rem', color: 'var(--light-moss)', opacity: 0.8 }}></i>
               </div>
             )}
             <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex',

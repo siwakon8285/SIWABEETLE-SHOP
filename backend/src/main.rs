@@ -58,6 +58,7 @@ async fn main() {
         .route("/api/delivery", get(routes::get_delivery_info).post(routes::upsert_delivery_info))
         .route("/api/wishlist", get(routes::get_wishlist).post(routes::add_to_wishlist))
         .route("/api/wishlist/{product_id}", delete(routes::remove_from_wishlist))
+        .route("/api/payment/promptpay", post(routes::generate_promptpay))
         // Admin routes
         .route("/api/admin/stock/{id}", put(routes::update_stock))
         .route("/api/admin/products", post(routes::admin_create_product))

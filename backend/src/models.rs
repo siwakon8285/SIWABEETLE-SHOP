@@ -228,3 +228,19 @@ pub struct TopProduct {
     pub qty: i64,
     pub revenue: rust_decimal::Decimal,
 }
+
+// ==========================================
+// Payment Models
+// ==========================================
+
+#[derive(Debug, Deserialize)]
+pub struct GenerateQrRequest {
+    pub amount: f64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct GenerateQrResponse {
+    pub qr_image_url: String,
+    pub charge_id: String,
+}
+

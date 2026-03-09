@@ -70,6 +70,18 @@ export async function fetchOrder(orderId: string): Promise<Order | null> {
 }
 
 // ==========================================
+// Payment API
+// ==========================================
+
+export async function generatePromptPayQR(amount: number): Promise<{ qr_image_url: string; charge_id: string } | null> {
+  const res = await apiFetch<{ qr_image_url: string; charge_id: string }>('/api/payment/promptpay', {
+    method: 'POST',
+    body: JSON.stringify({ amount }),
+  });
+  return res.data || null;
+}
+
+// ==========================================
 // Delivery API
 // ==========================================
 

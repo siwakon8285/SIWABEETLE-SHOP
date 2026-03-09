@@ -5,9 +5,6 @@ import ClientProviders from '@/components/ClientProviders';
 export const metadata: Metadata = {
   title: 'Siwabeetle Shop | ร้านขายด้วงและอุปกรณ์คุณภาพ',
   description: 'จำหน่ายด้วงกว่าง ด้วงคีม ตัวอ่อน และอุปกรณ์การเลี้ยงคุณภาพสูง ในราคาเป็นกันเอง',
-  icons: {
-    icon: '/images/unnamed (1).jpg',
-  },
 };
 
 export default function RootLayout({

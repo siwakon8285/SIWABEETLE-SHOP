@@ -190,7 +190,7 @@ export default function Header() {
 
             {/* Profile / Login */}
             <Link href={user ? '/profile' : '/auth/login'} className="nav-btn" title={user ? 'โปรไฟล์' : 'เข้าสู่ระบบ'}>
-              {profile?.avatar && !avatarError ? (
+              {user && profile?.avatar && profile.avatar.length > 20 && !avatarError ? (
                 <img
                   src={profile.avatar}
                   alt="Profile"
