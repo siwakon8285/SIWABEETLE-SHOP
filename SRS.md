@@ -108,7 +108,9 @@
 
 ## 4. Workarounds & Technical Decisions (สถาปัตยกรรมและการตัดสินใจทางเทคนิค)
 
-- **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ทำให้พื้นที่บวม ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
+- **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ทำให้พื้นที่บวม ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket (ต้องสร้าง Bucket ชื่อ `product-images` แบบ Public) ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
 - **Zero-Trust Backend via RLS:** จากเดิมที่ใช้สถาปัตยกรรมแบบ Frontend ติดต่อฐานข้อมูล (Supabase JS) โครงสร้างใหม่ได้ทำ Database Lockdown จำกัด Read-only ป้องกันไม่ให้แฮกเกอร์เขียนสคริปต์แก้ฐานข้อมูลฝั่ง Browser ทุกคำสั่งเปลี่ยนข้อมูลถูกบังคับให้วิ่งทะลุผ่าน Rust Backend + Supabase Service_Role Key เท่านั้น เพื่อรักษามาตรฐานความปลอดภัยให้แน่นหนาที่สุด
 - **CORS Handling:** มีการติดตั้งและรับมือกับ Content Security Policy ที่ซับซ้อนของ Next.js และ CORS ฝั่ง API ของ Rust อย่างละเอียดเพื่อป้องกันโจมตีจากผู้ไม่ประสงค์ดี และให้ Backend สามารถรับข้อมูลแบบยืดหยุ่นได้ระหว่าง Production Domains กับ Localhost
 - **Omise Live Keys Security:** การเก็บรหัส API Keys ของผู้ให้บริการชำระเงิน (Secret Key) ต่างๆ จำกัดอยู่ในชั้นของ Rust Backend Environment Variables เท่านั้น ปิดโอกาส Access Token ถูกเปิดเผยจาก Client-side อย่างสิ้นเชิง
+- **Supabase JWT ES256 Migration:** อัปเกรดระบบยืนยันตัวตนใน Backend `auth.rs` ให้รองรับ Asymmetric JWT Algorithm (ES256) ซึ่งเป็นมาตรฐานใหม่ล่าสุดของ Supabase โดยระบบจะดึง Public Key จาก JWKS Endpoint (`/.well-known/jwks.json`) มาแคชไว้ในเซิร์ฟเวอร์แบบอัตโนมัติ เพื่อรองรับความปลอดภัยขั้นสูงสุด
+- **Unblocking 2FA Prompt Flow:** ปรับปรุง UX สำหรับเครื่องมือผู้ดูแลระบบให้ลื่นไหล โดยใช้ `Promise` พร้อมระบบหน่วงเวลา (`setTimeout`) ในการจับค่า 401 HTTP Response เพื่อป้องกันไม่ให้ Browser (เช่น Chrome/Safari) บล็อก Popup กรอกรหัส TOTP เมื่อมีการเรียนกใช้คำสั่งลบหรือแก้ไขสินค้าติดๆ กัน

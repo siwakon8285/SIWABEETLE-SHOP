@@ -459,7 +459,7 @@ export default function ProfilePage() {
           </p>
           {qrBase64 ? (
             <div style={{ background: 'white', padding: '15px', borderRadius: '12px', display: 'inline-block', marginBottom: '15px' }}>
-              <img src={`data:image/svg+xml;base64,${qrBase64}`} alt="2FA QR Code" style={{ width: '200px', height: '200px' }} />
+              <img src={`data:image/png;base64,${qrBase64}`} alt="2FA QR Code" style={{ width: '200px', height: '200px' }} />
             </div>
           ) : (
             <div style={{ padding: '60px', opacity: 0.5 }}><i className="fa-solid fa-circle-notch fa-spin fa-2x"></i></div>

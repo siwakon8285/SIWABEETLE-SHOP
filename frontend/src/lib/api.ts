@@ -32,7 +32,13 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
 
   if (res.status === 401 && path.startsWith('/api/admin') && !path.includes('/2fa')) {
     if (typeof window !== 'undefined') {
-      const code = window.prompt('การเข้าถึงถูกปฏิเสธ (401) หากคุณเปิด 2FA กรุณากรอกรหัส Authenticator 6 หลัก:');
+      // Use setTimeout to break the call stack, preventing browser blocks if called right after confirm()
+      const code = await new Promise<string | null>(resolve => {
+        setTimeout(() => {
+          resolve(window.prompt('การเข้าถึงถูกปฏิเสธ (401) หากคุณเปิด 2FA กรุณากรอกรหัส Authenticator 6 หลัก:'));
+        }, 100);
+      });
+      
       if (code && code.length === 6) {
         localStorage.setItem('admin_totp_code', code);
         const retryHeaders = await getAuthHeaders();

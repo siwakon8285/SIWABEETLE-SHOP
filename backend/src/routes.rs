@@ -464,6 +464,7 @@ async fn verify_admin(pool: &PgPool, auth: &AuthUser, headers: &axum::http::Head
         .ok_or(StatusCode::FORBIDDEN)?;
 
     if profile.role.as_deref() != Some("admin") {
+        tracing::warn!("User {} is not admin (role={:?})", auth.user_id, profile.role);
         return Err(StatusCode::FORBIDDEN);
     }
 
@@ -474,9 +475,14 @@ async fn verify_admin(pool: &PgPool, auth: &AuthUser, headers: &axum::http::Head
             .unwrap_or("");
         
         let secret = profile.totp_secret.as_deref().unwrap_or("");
+        tracing::debug!("2FA check: totp_enabled=true, code_received='{}', secret_len={}", code, secret.len());
+        
         if !verify_totp_code(secret, code) {
+            tracing::warn!("2FA verification failed for user {}, code='{}', secret_first_chars='{}'", 
+                auth.user_id, code, &secret[..secret.len().min(4)]);
             return Err(StatusCode::UNAUTHORIZED); // 401 indicates 2FA needed or invalid
         }
+        tracing::info!("2FA verification passed for user {}", auth.user_id);
     }
 
     Ok(profile)
