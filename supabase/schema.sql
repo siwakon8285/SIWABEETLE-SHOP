@@ -122,7 +122,7 @@ VALUES (
         'ด้วงเฮอร์คิวลิส (เพศผู้)',
         'adult',
         1200,
-        'https://jamjamexotic.com/cdn/shop/files/Untitled_Artwork2_1024x1024@2x.png?v=1711688851',
+        '/images/placeholder.png',
         0,
         'ด้วงเฮอร์คิวลิส ขนาดใหญ่ แข็งแรง สุขภาพดี'
     ),
@@ -131,7 +131,7 @@ VALUES (
         'ด้วงเฮอร์คิวลิส (เพศเมีย)',
         'adult',
         800,
-        'https://scontent.fbkk12-5.fna.fbcdn.net/v/t1.6435-9/117899897_3166985993389230_3758748727876001929_n.jpg',
+        '/images/placeholder.png',
         0,
         'ด้วงเฮอร์คิวลิส ขนาดใหญ่ แข็งแรง สุขภาพดี'
     ),
@@ -140,7 +140,7 @@ VALUES (
         'ด้วงสามเขาคอคาซัส (เพศผู้)',
         'adult',
         900,
-        'https://upload.wikimedia.org/wikipedia/commons/9/98/Chalcosoma_caucasus.JPG',
+        '/images/placeholder.png',
         0,
         'ด้วงสามเขาคอคาซัส ขนาดใหญ่ แข็งแรง สุขภาพดี'
     ),
@@ -149,7 +149,7 @@ VALUES (
         'ด้วงสามเขาคอคาซัส (เพศเมีย)',
         'adult',
         650,
-        'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTjx_GamPOMfwXFyBHEr8mNpBD_mksT5NfUUQ&s',
+        '/images/placeholder.png',
         0,
         'ด้วงสามเขาคอคาซัส ขนาดใหญ่ แข็งแรง สุขภาพดี'
     ),
@@ -158,7 +158,7 @@ VALUES (
         'ด้วงคีมฟันเลือย (เพศผู้)',
         'adult',
         600,
-        'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSdxWNBJdT5ECrxZ5ss32PFwCbZMVli-ss-uA&s',
+        '/images/placeholder.png',
         0,
         'ด้วงคีมฟันเลือย ขนาดใหญ่ แข็งแรง สุขภาพดี'
     ),
@@ -167,7 +167,7 @@ VALUES (
         'ด้วงคีมฟันเลือย (เพศเมีย)',
         'adult',
         450,
-        'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjp4AgfcqlXp4LhJGaHGQqH2NKSU1R_czy_h7eCwHBts031TDy9mYPfTDCQtgZJ8ziIMLVQyfEgig13bqXbYPchZcUvAXNQNT-k7wDSRiANcr9WAgaRS6Hlpi-rrCBVw-MKIR0lpMNe4OU/s1600/SAM_3078+%2528Medium%2529.JPG',
+        '/images/placeholder.png',
         0,
         'ด้วงคีมฟันเลือย ขนาดใหญ่ แข็งแรง สุขภาพดี'
     ),
@@ -176,7 +176,7 @@ VALUES (
         'ตัวอ่อนด้วงสามเขาคอคาซัส (ระยะที่ 3)',
         'larva',
         750,
-        'https://preview.redd.it/goliath-beetle-larvae-dead-dying-v0-efjp7zp3cxac1.jpeg?width=640&crop=smart&auto=webp&s=0eb3c8c9573cb8a17096b6967788db86e57e263b',
+        '/images/placeholder.png',
         0,
         'ตัวอ่อนด้วงสามเขา ระยะที่ 3 พร้อมเข้าดักแด้'
     ),
@@ -203,7 +203,7 @@ VALUES (
         'คู่ด้วงเฮอร์คิวลิส (เพศผู้ 1 ตัว เพศเมีย 1 ตัว)',
         'set',
         2000,
-        'https://villagarden.decorexpro.com/wp-content/uploads/2018/03/zhuk-gerkules-foto-3.jpg',
+        '/images/placeholder.png',
         0,
         'คู่ด้วงเฮอร์คิวลิส (เพศผู้ 1 ตัว เพศเมีย 1 ตัว)'
     ),
@@ -212,7 +212,7 @@ VALUES (
         'คู่ด้วงสามเขาคอคาซัส (เพศผู้ 1 ตัว เพศเมีย 1 ตัว)',
         'set',
         1500,
-        'https://i.ytimg.com/vi/7z7UTB83YPQ/hq720.jpg',
+        '/images/placeholder.png',
         0,
         'คู่ด้วงสามเขาคอคาซัส (เพศผู้ 1 ตัว เพศเมีย 1 ตัว)'
     ),
@@ -221,7 +221,7 @@ VALUES (
         'คู่ด้วงคีมฟันเลือย (เพศผู้ 1 ตัว เพศเมีย 1 ตัว)',
         'set',
         800,
-        'https://lh4.googleusercontent.com/proxy/qLTXvRq9fOqJD1CsH4ilvyjC0PKS8iUKw4j7GV1BizS6M4EtoKFBL08txTdBF2XYfooDTtNLNKZC5JznMP2IRLMbpeojibt2P_FtHTL0HgB2ovyDFtJQEG4W5uJB5BrzvGnw2ndBG0qQrIE',
+        '/images/placeholder.png',
         0,
         'คู่ด้วงคีมฟันเลือย (เพศผู้ 1 ตัว เพศเมีย 1 ตัว)'
     ),
@@ -230,7 +230,7 @@ VALUES (
         'กล่องเลี้ยงด้วง',
         'accessory',
         280,
-        'https://filebroker-cdn.lazada.co.th/kf/S339519f961f240d38f530a003ff44e88a.jpg',
+        '/images/placeholder.png',
         0,
         'กล่องเลี้ยงด้วง พร้อมตู้ดิน และอาหาร'
     ),
@@ -239,7 +239,7 @@ VALUES (
         'แมทหมักคุณภาพสูงสำหรับด้วงกว่าง',
         'accessory',
         180,
-        'https://down-th.img.susercontent.com/file/44abb54911ce45ecee05754183b5669e_tn.webp',
+        '/images/placeholder.png',
         0,
         'แมทหมักคุณภาพสูงสำหรับด้วง'
     ),
@@ -248,7 +248,7 @@ VALUES (
         'แมทหมักคุณภาพสูงสำหรับด้วงกว่างขนาดเล็ก',
         'accessory',
         180,
-        'https://www.siaminsectzoo.com/wp-content/uploads/2024/05/12620519fa219127072194bd6fbf6556_tn.jpg',
+        '/images/placeholder.png',
         0,
         'แมทหมักคุณภาพสูงสำหรับด้วง'
     ),
@@ -257,7 +257,7 @@ VALUES (
         'แมทหมักคุณภาพสูงสำหรับด้วงคีม',
         'accessory',
         180,
-        'https://th-test-11.slatic.net/p/43fdc0ed1f90da09820e14d43133decb.jpg',
+        '/images/placeholder.png',
         0,
         'แมทหมักคุณภาพสูงสำหรับด้วง'
     ),
@@ -266,7 +266,7 @@ VALUES (
         'แมทหมักคุณภาพสูงสำหรับตัวอ่อนด้วงคีม',
         'accessory',
         180,
-        'https://www.siaminsectzoo.com/wp-content/uploads/2024/05/ff020ce2b8377164e07c15a8eac41ff2_tn-300x300.jpg',
+        '/images/placeholder.png',
         0,
         'แมทหมักคุณภาพสูงสำหรับด้วง'
     ) ON CONFLICT (id) DO NOTHING;
@@ -281,12 +281,15 @@ SELECT setval ('products_id_seq', 17);
 -- Profiles RLS
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON profiles;
 CREATE POLICY "Public profiles are viewable by everyone" ON profiles FOR
 SELECT USING (true);
 
+DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
 CREATE POLICY "Users can update own profile" ON profiles FOR
 UPDATE USING (auth.uid () = id);
 
+DROP POLICY IF EXISTS "Users can insert own profile" ON profiles;
 CREATE POLICY "Users can insert own profile" ON profiles FOR
 INSERT
 WITH
@@ -295,9 +298,11 @@ WITH
 -- Products RLS (public read, admin write)
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Products are viewable by everyone" ON products;
 CREATE POLICY "Products are viewable by everyone" ON products FOR
 SELECT USING (true);
 
+DROP POLICY IF EXISTS "Admin can manage products" ON products;
 CREATE POLICY "Admin can manage products" ON products FOR ALL USING (
     EXISTS (
         SELECT 1
@@ -311,14 +316,17 @@ CREATE POLICY "Admin can manage products" ON products FOR ALL USING (
 -- Orders RLS
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own orders" ON orders;
 CREATE POLICY "Users can view own orders" ON orders FOR
 SELECT USING (auth.uid () = user_id);
 
+DROP POLICY IF EXISTS "Users can create own orders" ON orders;
 CREATE POLICY "Users can create own orders" ON orders FOR
 INSERT
 WITH
     CHECK (auth.uid () = user_id);
 
+DROP POLICY IF EXISTS "Admin can view all orders" ON orders;
 CREATE POLICY "Admin can view all orders" ON orders FOR
 SELECT USING (
         EXISTS (
@@ -330,6 +338,7 @@ SELECT USING (
         )
     );
 
+DROP POLICY IF EXISTS "Admin can update orders" ON orders;
 CREATE POLICY "Admin can update orders" ON orders FOR
 UPDATE USING (
     EXISTS (
@@ -344,6 +353,7 @@ UPDATE USING (
 -- Order Items RLS
 ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own order items" ON order_items;
 CREATE POLICY "Users can view own order items" ON order_items FOR
 SELECT USING (
         EXISTS (
@@ -355,6 +365,7 @@ SELECT USING (
         )
     );
 
+DROP POLICY IF EXISTS "Users can insert own order items" ON order_items;
 CREATE POLICY "Users can insert own order items" ON order_items FOR
 INSERT
 WITH
@@ -368,6 +379,7 @@ WITH
         )
     );
 
+DROP POLICY IF EXISTS "Admin can view all order items" ON order_items;
 CREATE POLICY "Admin can view all order items" ON order_items FOR
 SELECT USING (
         EXISTS (
@@ -382,21 +394,25 @@ SELECT USING (
 -- Delivery Info RLS
 ALTER TABLE delivery_info ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage own delivery info" ON delivery_info;
 CREATE POLICY "Users can manage own delivery info" ON delivery_info FOR ALL USING (auth.uid () = user_id);
 
 -- Wishlist RLS
 ALTER TABLE wishlist ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage own wishlist" ON wishlist;
 CREATE POLICY "Users can manage own wishlist" ON wishlist FOR ALL USING (auth.uid () = user_id);
 
 -- Stock Notifications RLS
 ALTER TABLE stock_notifications ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Anyone can subscribe to notifications" ON stock_notifications;
 CREATE POLICY "Anyone can subscribe to notifications" ON stock_notifications FOR
 INSERT
 WITH
     CHECK (true);
 
+DROP POLICY IF EXISTS "Admin can view notifications" ON stock_notifications;
 CREATE POLICY "Admin can view notifications" ON stock_notifications FOR
 SELECT USING (
         EXISTS (
@@ -439,14 +455,17 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS update_profiles_updated_at ON profiles;
 CREATE TRIGGER update_profiles_updated_at
     BEFORE UPDATE ON profiles
     FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+DROP TRIGGER IF EXISTS update_products_updated_at ON products;
 CREATE TRIGGER update_products_updated_at
     BEFORE UPDATE ON products
     FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+DROP TRIGGER IF EXISTS update_orders_updated_at ON orders;
 CREATE TRIGGER update_orders_updated_at
     BEFORE UPDATE ON orders
     FOR EACH ROW EXECUTE FUNCTION update_updated_at();

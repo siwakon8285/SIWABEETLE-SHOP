@@ -38,11 +38,8 @@ async fn main() {
     tracing::info!("Connected to database");
 
     // CORS configuration
-    let frontend_url = std::env::var("FRONTEND_URL")
-        .unwrap_or_else(|_| "http://localhost:3000".to_string());
-
     let cors = CorsLayer::new()
-        .allow_origin(frontend_url.parse::<axum::http::HeaderValue>().unwrap())
+        .allow_origin(Any)
         .allow_methods(Any)
         .allow_headers(Any);
 

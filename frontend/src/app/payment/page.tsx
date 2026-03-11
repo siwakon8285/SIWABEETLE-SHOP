@@ -9,7 +9,7 @@ import { createOrder, generatePromptPayQR } from '@/lib/api';
 
 export default function PaymentPage() {
   const { cart, grandTotal, cartTotal, shipping, clearCart } = useCart();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
 
@@ -39,6 +39,15 @@ export default function PaymentPage() {
     }
     loadQrCode();
   }, [grandTotal]);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      showToast('กรุณาเข้าสู่ระบบก่อนชำระเงิน', 'warning');
+      router.push('/auth/login');
+    }
+  }, [user, loading, router, showToast]);
+
+  if (loading || !user) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner"></div></div>;
 
   if (cart.length === 0) {
     return (

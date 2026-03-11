@@ -156,13 +156,41 @@ export default function ProfilePage() {
   };
   
   const setup2FA = async () => {
+    // If 2FA is already enabled, ask for current TOTP code first
+    if (profile?.totp_enabled) {
+      const code = await new Promise<string | null>(resolve => {
+        setTimeout(() => {
+          resolve(window.prompt('คุณเปิดใช้งาน 2FA อยู่แล้ว\nกรุณากรอกรหัส Authenticator 6 หลักปัจจุบันเพื่อตั้งค่าใหม่:'));
+        }, 100);
+      });
+
+      if (!code || code.length !== 6) {
+        showToast('ยกเลิกการตั้งค่า 2FA ใหม่', 'warning');
+        return false;
+      }
+
+      const data = await admin2FASetup(code);
+      if (data) {
+        setQrBase64(data.qr_base64);
+        setTotpSecret(data.secret);
+        showToast('ยืนยันสำเร็จ! สร้าง QR Code ใหม่แล้ว');
+        return true;
+      } else {
+        showToast('รหัส TOTP ไม่ถูกต้อง หรือเกิดข้อผิดพลาด', 'error');
+        return false;
+      }
+    }
+
+    // First time setup — no verification needed
     const data = await admin2FASetup();
     if (data) {
       setQrBase64(data.qr_base64);
       setTotpSecret(data.secret);
       showToast('สร้าง QR Code สำหรับ 2FA เรียบร้อย');
+      return true;
     } else {
       showToast('ไม่สามารถสร้าง 2FA ได้', 'error');
+      return false;
     }
   };
 
@@ -173,6 +201,7 @@ export default function ProfilePage() {
     if (ok) {
       showToast('เปิดใช้งาน 2FA สำเร็จ!');
       setShow2FAModal(false);
+      await refreshProfile();
     } else {
       showToast('รหัส 2FA ไม่ถูกต้อง', 'error');
     }
@@ -266,9 +295,12 @@ export default function ProfilePage() {
         onClick: () => { setShowProductModal(true); loadProducts(); }
       },
       {
-        icon: 'fa-solid fa-shield-halved', label: 'ตั้งค่า 2FA', sub: 'ความปลอดภัย',
+        icon: 'fa-solid fa-shield-halved', label: 'ตั้งค่า 2FA', sub: profile?.totp_enabled ? '✓ เปิดใช้งานแล้ว' : 'ยังไม่ได้ตั้งค่า',
         color: '#ff9800', bg: 'rgba(255,152,0,0.08)', border: 'rgba(255,152,0,0.25)',
-        onClick: () => { setShow2FAModal(true); setup2FA(); }
+        onClick: async () => {
+          const ok = await setup2FA();
+          if (ok) setShow2FAModal(true);
+        }
       }
     ] : []),
     {

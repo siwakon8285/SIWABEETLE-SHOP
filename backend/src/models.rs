@@ -53,6 +53,7 @@ pub struct Profile {
     pub email: Option<String>,
     pub avatar: Option<String>,
     pub role: Option<String>,
+    #[serde(skip_serializing)]
     pub totp_secret: Option<String>,
     pub totp_enabled: Option<bool>,
     pub created_at: Option<DateTime<Utc>>,

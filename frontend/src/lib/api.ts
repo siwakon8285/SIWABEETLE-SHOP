@@ -41,12 +41,15 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
       
       if (code && code.length === 6) {
         localStorage.setItem('admin_totp_code', code);
+        // Auto-clear TOTP code after 60 seconds (codes expire every 30s, give buffer)
+        setTimeout(() => localStorage.removeItem('admin_totp_code'), 60000);
         const retryHeaders = await getAuthHeaders();
         const retryRes = await fetch(`${API_URL}${path}`, {
           ...options,
           headers: { ...retryHeaders, ...(options.headers as Record<string, string> || {}) },
         });
         if (!retryRes.ok) {
+          localStorage.removeItem('admin_totp_code');
           const text = await retryRes.text();
           return { success: false, message: text || `Error ${retryRes.status}` };
         }
@@ -238,9 +241,14 @@ export async function adminFetchAnalytics(): Promise<Analytics | null> {
   return res.data || null;
 }
 
-export async function admin2FASetup(): Promise<{ qr_base64: string; secret: string } | null> {
+export async function admin2FASetup(totpCode?: string): Promise<{ qr_base64: string; secret: string } | null> {
+  const extraHeaders: Record<string, string> = {};
+  if (totpCode) {
+    extraHeaders['X-TOTP-Code'] = totpCode;
+  }
   const res = await apiFetch<{ qr_base64: string; secret: string }>('/api/admin/2fa/setup', {
     method: 'POST',
+    headers: extraHeaders,
   });
   return res.data || null;
 }

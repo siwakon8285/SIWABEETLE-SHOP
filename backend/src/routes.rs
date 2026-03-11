@@ -211,12 +211,19 @@ pub async fn create_order(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
         // Reduce stock
-        sqlx::query("UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1")
+        let result = sqlx::query("UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1")
             .bind(item.quantity)
             .bind(item.product_id)
             .execute(&mut *tx)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            
+        if result.rows_affected() == 0 {
+            // Stock insufficient or product not found
+            tracing::warn!("Insufficient stock for product id {}", item.product_id);
+            tx.rollback().await.ok();
+            return Err(StatusCode::BAD_REQUEST);
+        }
     }
 
     tx.commit().await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -788,9 +795,9 @@ pub struct Verify2FaRequest {
 pub async fn admin_2fa_setup(
     State(pool): State<PgPool>,
     auth: AuthUser,
-    _headers: axum::http::HeaderMap,
+    headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, StatusCode> {
-    // Check if admin but bypass the TOTP itself for setup
+    // Check if admin
     let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
         .bind(auth.user_id)
         .fetch_optional(&pool)
@@ -802,20 +809,35 @@ pub async fn admin_2fa_setup(
         return Err(StatusCode::FORBIDDEN);
     }
 
+    // If 2FA is already enabled, require current TOTP code to re-setup
+    if profile.totp_enabled == Some(true) {
+        let code = headers.get("x-totp-code")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        
+        let secret = profile.totp_secret.as_deref().unwrap_or("");
+        
+        if code.is_empty() || !verify_totp_code(secret, code) {
+            tracing::warn!("2FA re-setup denied for user {}: invalid or missing TOTP code", auth.user_id);
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        tracing::info!("2FA re-setup authorized for user {}", auth.user_id);
+    }
+
     let email = profile.email.unwrap_or_else(|| "admin@siwabeetle".to_string());
     
     // generate TOTP
     let (secret, qr_base64) = generate_totp_secret(&email);
 
-    // save secret, keep disabled
-    sqlx::query("UPDATE profiles SET totp_secret = $1 WHERE id = $2")
+    // save secret, disable until verified with new code
+    sqlx::query("UPDATE profiles SET totp_secret = $1, totp_enabled = false WHERE id = $2")
         .bind(&secret)
         .bind(auth.user_id)
         .execute(&pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    log_admin_action(&pool, auth.user_id, "2fa_setup", "admin", &auth.user_id.to_string(), serde_json::json!({})).await;
+    log_admin_action(&pool, auth.user_id, "2fa_re_setup", "admin", &auth.user_id.to_string(), serde_json::json!({})).await;
 
     Ok(Json(ApiResponse::success(serde_json::json!({
         "qr_base64": qr_base64,

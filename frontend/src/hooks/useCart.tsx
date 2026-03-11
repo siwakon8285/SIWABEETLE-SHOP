@@ -22,14 +22,40 @@ const SHIPPING_COST = 100;
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
 
-  // Load cart from localStorage
+  // Load cart from localStorage and refresh data
   useEffect(() => {
-    const saved = localStorage.getItem('siwabeetle_cart');
-    if (saved) {
-      try {
-        setCart(JSON.parse(saved));
-      } catch { /* ignore */ }
+    async function loadAndRefreshCart() {
+      const saved = localStorage.getItem('siwabeetle_cart');
+      if (saved) {
+        try {
+          const parsedCart: CartItem[] = JSON.parse(saved);
+          if (parsedCart.length === 0) return;
+          
+          // Only run on client
+          if (typeof window !== 'undefined') {
+             // Dynamic import to avoid circular dependency issues at the top level
+             const { fetchProducts } = await import('@/lib/api');
+             const allProducts = await fetchProducts();
+             
+             // Refresh cart items with latest product data
+             const refreshedCart = parsedCart.map(item => {
+               const latestProduct = allProducts.find((p: Product) => p.id === item.product.id);
+               if (latestProduct) {
+                 // Ensure qty doesn't exceed new stock
+                 const newQty = Math.min(item.qty, latestProduct.stock);
+                 return newQty > 0 ? { product: latestProduct, qty: newQty } : null;
+               }
+               return null; // Product might have been deleted
+             }).filter(Boolean) as CartItem[];
+             
+             setCart(refreshedCart);
+          } else {
+             setCart(parsedCart);
+          }
+        } catch { /* ignore */ }
+      }
     }
+    loadAndRefreshCart();
   }, []);
 
   // Save cart to localStorage
@@ -43,9 +69,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const grandTotal = cartTotal + shipping;
 
   const addToCart = useCallback((product: Product) => {
+    if (product.stock <= 0) return;
     setCart(prev => {
       const existing = prev.find(item => item.product.id === product.id);
       if (existing) {
+        if (existing.qty + 1 > product.stock) return prev;
         return prev.map(item =>
           item.product.id === product.id
             ? { ...item, qty: item.qty + 1 }
@@ -65,6 +93,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (item.product.id !== productId) return item;
       const newQty = item.qty + delta;
       if (newQty <= 0) return item; // Use removeFromCart instead
+      if (newQty > item.product.stock) return item;
       return { ...item, qty: newQty };
     }));
   }, []);

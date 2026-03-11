@@ -37,15 +37,23 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       setWishlist(prev => prev.filter(id => id !== productId));
       if (user) await apiRemove(productId);
       else {
-        const updated = wishlist.filter(id => id !== productId);
-        localStorage.setItem('siwabeetle_wishlist', JSON.stringify(updated));
+        setWishlist(prev => {
+          const updated = prev.filter(id => id !== productId);
+          localStorage.setItem('siwabeetle_wishlist', JSON.stringify(updated));
+          return updated;
+        });
       }
     } else {
       setWishlist(prev => [...prev, productId]);
       if (user) await apiAdd(productId);
       else {
-        const updated = [...wishlist, productId];
-        localStorage.setItem('siwabeetle_wishlist', JSON.stringify(updated));
+        setWishlist(prev => {
+          // Prevent duplicates in localStorage
+          if (prev.includes(productId)) return prev;
+          const updated = [...prev, productId];
+          localStorage.setItem('siwabeetle_wishlist', JSON.stringify(updated));
+          return updated;
+        });
       }
     }
   }, [isInWishlist, user, wishlist]);

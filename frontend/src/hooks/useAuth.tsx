@@ -52,12 +52,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateAvatar = async (base64: string): Promise<boolean> => {
     if (!user) return false;
-    const { error } = await supabase
-      .from('profiles')
-      .update({ avatar: base64 })
-      .eq('id', user.id);
-    if (error) {
-      console.error('Avatar update error:', error);
+    const { updateProfile } = await import('@/lib/api');
+    const profile = await updateProfile({ avatar: base64 });
+    if (!profile) {
+      console.error('Avatar update error');
       return false;
     }
     await refreshProfile();
@@ -66,12 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateUsername = async (username: string): Promise<boolean> => {
     if (!user) return false;
-    const { error } = await supabase
-      .from('profiles')
-      .update({ username })
-      .eq('id', user.id);
-    if (error) {
-      console.error('Username update error:', error);
+    const { updateProfile } = await import('@/lib/api');
+    const profile = await updateProfile({ username });
+    if (!profile) {
+      console.error('Username update error');
       return false;
     }
     await refreshProfile();

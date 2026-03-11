@@ -13,7 +13,7 @@ import type { Product } from '@/types';
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { addToCart, cart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -55,7 +55,9 @@ export default function ProductDetailPage() {
 
   const images = [product.image, ...(product.gallery_images || [])];
   const inWishlist = isInWishlist(product.id);
-  const isOutOfStock = product.stock <= 0;
+  const cartQty = cart?.find(item => item.product.id === product.id)?.qty || 0;
+  const remainingStock = product.stock - cartQty;
+  const isOutOfStock = remainingStock <= 0;
 
   const handleAddToCart = () => {
     if (!user) {
