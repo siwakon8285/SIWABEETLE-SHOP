@@ -1,0 +1,21 @@
+# Environment variables
+.env
+.env.local
+.env.production
+.env*.local
+
+# Node
+node_modules/
+.next/
+out/
+
+# Rust
+target/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

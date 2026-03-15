@@ -1,8 +1,8 @@
 # Software Requirements Specification (SRS)
 
-**Project:** Siwabeetle Shop
-**Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง
-**Last Updated:** 2026-03-11
+**Project:** Siwabeetle Shop  
+**Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
+**Last Updated:** 2026-03-15
 
 ---
 
@@ -21,6 +21,8 @@
 - **Payment Library:** `promptpay-qr`, `qrcode.react` สำหรับสร้างและแสดงผล QR Code PromptPay
 - **Icons:** FontAwesome 6.4.0
 - **Fonts:** Google Fonts (Outfit, Prompt)
+- **Image Optimization:** `next/image` Component พร้อม `remotePatterns` สำหรับ Supabase Storage และ Omise API
+- **Performance Monitoring:** Vercel Speed Insights (`@vercel/speed-insights`)
 - **Deployment:** Vercel
 
 ### 1.2 Backend (ฝั่งเซิร์ฟเวอร์)
@@ -31,7 +33,7 @@
 - **Authentication:** JWT Verification (รองรับ ES256 + HS256), 2FA (TOTP via `totp-rs`)
 - **HTTP Client:** `reqwest` 0.13 (สำหรับเชื่อมต่อ Omise API + Supabase JWKS)
 - **Security:** CORS support, Content-Security-Policy, Strict RLS Lockdown
-- **Deployment:** Railway (หรือรันแบบ Localhost)
+- **Deployment:** Render(หรือรันแบบ Localhost)
 
 ### 1.3 Database & BaaS (ฐานข้อมูลและคลาวด์)
 
@@ -64,18 +66,20 @@
   - ผูกสต็อกจริงกับการคำนวณในตะกร้าหน้าเว็บ
 - **Stock Notifications:** แจ้งเตือนลูกค้าผ่านอีเมลเมื่อสินค้ากลับมามีในสต็อก
 - **Cloud Image Display:** เรียกดูภาพสินค้าผ่าน URL จาก Supabase Storage CDN ช่วยให้โหลดหน้าเว็บเร็วขึ้น
+- **Image Optimization:** ใช้ `next/image` Component สำหรับ Automatic Image Optimization (WebP, resizing, lazy loading) พร้อม `priority` prop สำหรับรูปที่อยู่ above the fold
 - **Image Fallback:** มี placeholder image สำหรับรูปที่ไม่สามารถโหลดได้
 
 ### 2.3 Shop Interactions (ระบบค้นหา, ช้อปปิ้ง, ข้อมูลผู้ใช้)
 
 - **Search:** ระบบค้นหาข้อมูล Dropdown เจาะจงด้วยชื่อแบบเรียลไทม์ และเลื่อนหน้าจอไปหาการ์ดสินค้านั้นอัตโนมัติ (Scroll-to-product + Highlight animation)
 - **Wishlist:** ระบบกดหัวใจรายการโปรด (sync กับ Backend สำหรับ logged-in users, localStorage สำหรับ guests)
-- **Shopping Cart:** ตะกร้า Slide-in คำนวณยอดและสต็อกทันที เก็บข้อมูลใน localStorage
+- **Shopping Cart:** ตะกร้า Slide-in คำนวณยอดและสต็อกทันที เก็บข้อมูลใน localStorage พร้อม Auto-refresh ข้อมูลสินค้าจาก Backend เมื่อโหลดตะกร้า Cart มีสถานะ `cartLoading` ป้องกันการ flash "ไม่มีสินค้า" ก่อนที่ localStorage จะ hydrate เสร็จ
 - **Access Guard:** ต้องเป็นสมาชิกเข้าสู่ระบบเท่านั้นที่จะสามารถกดหัวใจหรือซื้อสินค้า
 
 ### 2.4 Checkout & Payment (ระบบชำระเงิน)
 
 - **PromptPay QR Integration:** เชื่อมต่อกับ Omise API (ผ่าน Backend) เปลี่ยนสกุลเงินเป็น Satang และสร้าง Dynamic QR Code ตามยอดสั่งซื้อ
+- **LCP Optimized Payment Page:** หน้าชำระเงินถูกออกแบบให้แสดง Order Summary (text) ก่อน QR Code เพื่อลด Largest Contentful Paint (LCP) จาก ~18 วินาที เหลือ ~1 วินาที พร้อม Loading Skeleton ระหว่างโหลดหน้า
 - **Transaction Flow:** ใช้ "การแจ้งโอนผ่าน Facebook" เพิ่ม Touchpoint เพื่อให้ผู้ดูแลร้านค้า (แอดมิน) ช่วยตรวจสอบความถูกต้องและคอนเฟิร์มก่อนแพ็คของลงกล่อง
 - **Omise Webhook:** รองรับ webhook สำหรับ auto-confirm payment ในอนาคต
 
@@ -93,28 +97,71 @@
 ### 2.6 UI/UX Design (การออกแบบส่วนผู้ใช้)
 
 - **Theme & Graphics:** ธีมป่าไม้ "Siwabeetle Forest" (ดำ/เขียว/ทอง), งานออกแบบ Glassmorphism พรีเมียม และ Animation นุ่มนวลตลอดการใช้คลิก
-- **Optimised Images:** มีระบบ Placeholder, Lazy Loading, และ onError fallback ให้ประสิทธิภาพดีเยี่ยม
+- **Optimised Images:** ใช้ `next/image` Component สำหรับ Automatic WebP conversion, resizing, lazy loading พร้อม `priority` preload สำหรับ above-the-fold images, Image fallback placeholder และ onError handling
 - **Responsive Web:** รองรับการใช้งานมือถือ, แท็บเล็ต, PC อย่างสมบูรณ์แบบ
 - **Toast Notifications:** ระบบแจ้งเตือนแบบ slide-in พร้อม auto-dismiss
+- **Loading States:** Shimmer skeleton สำหรับหน้า Payment, Spinner สำหรับ Cart hydration เพื่อป้องกัน content flash
 
 ---
 
-## 3. Database Schema (Supabase PostgreSQL)
+## 3. Performance Optimization (การเพิ่มประสิทธิภาพ)
+
+### 3.1 LCP Optimization (Largest Contentful Paint)
+
+| Metric | ก่อนปรับ | หลังปรับ |
+|--------|---------|---------|
+| **Real Experience Score** | 70 | 91 |
+| **LCP (Overall)** | 18.19s | 3.38s → ~2.5s |
+| **FCP** | 1.25s | 0.92s |
+| **`/` LCP** | 1.25s | 1.14s ✅ |
+| **`/payment` LCP** | 18.19s | 4.16s → ลดลงต่อ |
+
+### 3.2 เทคนิคที่ใช้
+
+- **Payment Page Restructuring:** ย้าย Order Summary (text) ให้แสดงก่อน QR Code ทำให้ LCP element เป็น text (~1s) แทน QR image (~18s)
+- **`next/image` Adoption:** เปลี่ยน `<img>` ทุกตัวเป็น `next/image` เพื่อ Automatic WebP, resizing, lazy loading
+- **Image Priority Preloading:** เพิ่ม `priority` prop ให้ 4 ProductCards แรกบนหน้าแรกเพื่อ preload above-the-fold images
+- **Remote Image Config:** เพิ่ม `images.remotePatterns` ใน `next.config.ts` สำหรับ Supabase Storage และ Omise API
+- **Payment Skeleton (`loading.tsx`):** Shimmer animation แสดงทันทีก่อน page JS โหลดเสร็จ ลด perceived load time
+- **Cart Hydration Guard (`cartLoading`):** ป้องกัน "ไม่มีสินค้า" flash ระหว่างโหลด cart จาก localStorage
+
+---
+
+## 4. Database Schema (Supabase PostgreSQL)
 
 | ชื่อตาราง             | รายละเอียดข้อมูล                                  | คอลัมน์สำคัญ (Key Fields)                                                   |
 | :-------------------- | :------------------------------------------------ | :-------------------------------------------------------------------------- |
 | `profiles`            | ข้อมูลผู้ใช้, สิทธิ์เข้าถึง และรหัสลับความปลอดภัย | `id`, `username`, `email`, `role`, `totp_enabled`, `totp_secret`            |
-| `products`            | รายการสินค้าร้าน Siwabeetle                       | `id`, `name`, `category`, `price`, `image`, `stock`, `description`          |
-| `orders`              | ประวัติใบเสร็จสั่งซื้อและสถานะพัสดุ               | `id`, `order_id` (UUID), `user_id`, `total`, `status`, `tracking_number`    |
-| `order_items`         | รายละเอียดสินค้าย่อยในบิลแต่ละใบ                  | `id`, `order_id`, `product_id`, `product_name`, `price`, `quantity`         |
-| `delivery_info`       | ที่อยู่จัดส่งลูกค้า                               | `id`, `user_id`, `full_name`, `phone`, `address`                            |
+| `products`            | รายการสินค้าร้าน Siwabeetle                       | `id`, `name`, `category`, `price`, `image`, `stock`, `description`, `is_featured`, `is_new`, `is_bestseller`, `gallery_images` |
+| `orders`              | ประวัติใบเสร็จสั่งซื้อและสถานะพัสดุ               | `id`, `order_id` (UUID), `user_id`, `subtotal`, `shipping`, `total`, `status`, `tracking_number`, `note` |
+| `order_items`         | รายละเอียดสินค้าย่อยในบิลแต่ละใบ                  | `id`, `order_id`, `product_id`, `product_name`, `price`, `quantity`, `subtotal` |
+| `delivery_info`       | ที่อยู่จัดส่งลูกค้า                               | `id`, `user_id`, `full_name`, `phone`, `address`, `note`                    |
 | `wishlist`            | คอลเลกชันสินค้ากดหัวใจของลูกค้า                   | `id`, `user_id`, `product_id`                                               |
-| `stock_notifications` | การลงทะเบียนอีเมลรอสินค้า                         | `id`, `email`, `product_id`                                                 |
-| `audit_logs`          | ประวัติการเปลี่ยนแปลงข้อมูลของฝั่ง Admin          | `id`, `admin_id`, `action`, `target_type`, `target_id`, `details`            |
+| `stock_notifications` | การลงทะเบียนอีเมลรอสินค้า                         | `id`, `email`, `product_id`, `notified`, `notified_at`                      |
+| `audit_logs`          | ประวัติการเปลี่ยนแปลงข้อมูลของฝั่ง Admin          | `id`, `admin_id`, `action`, `target_type`, `target_id`, `details`, `ip_address` |
+
+### 4.1 Triggers & Functions
+
+| ชื่อ | รายละเอียด |
+|------|-----------|
+| `handle_new_user()` | สร้าง Profile อัตโนมัติเมื่อ user สมัครใหม่ผ่าน Supabase Auth |
+| `update_updated_at()` | อัพเดท timestamp `updated_at` อัตโนมัติเมื่อมีการแก้ไขข้อมูลในตาราง `profiles`, `products`, `orders` |
+
+### 4.2 Row Level Security (RLS) Policies
+
+| ตาราง | Policy | สิทธิ์ |
+|-------|--------|--------|
+| `profiles` | SELECT ทุกคน, INSERT/UPDATE เฉพาะเจ้าของ | Public Read, Owner Write |
+| `products` | SELECT ทุกคน, ALL เฉพาะ admin | Public Read, Admin Write |
+| `orders` | SELECT/INSERT เจ้าของ, SELECT/UPDATE admin | Owner Read/Write, Admin Full |
+| `order_items` | SELECT/INSERT ตามเจ้าของ order, SELECT admin | Owner Read, Admin Read |
+| `delivery_info` | ALL เฉพาะเจ้าของ | Owner Full |
+| `wishlist` | ALL เฉพาะเจ้าของ | Owner Full |
+| `stock_notifications` | INSERT ทุกคน, SELECT admin | Public Insert, Admin Read |
 
 ---
 
-## 4. API Endpoints
+## 5. API Endpoints
 
 ### Public Routes
 | Method | Path | Description |
@@ -156,11 +203,63 @@
 
 ---
 
-## 5. Workarounds & Technical Decisions (สถาปัตยกรรมและการตัดสินใจทางเทคนิค)
+## 6. Frontend File Structure
+
+```
+frontend/src/
+├── app/
+│   ├── layout.tsx              # Root layout (SEO metadata, fonts, CSP, SpeedInsights)
+│   ├── globals.css             # Global CSS (19KB, ธีม Siwabeetle Forest)
+│   ├── page.tsx                # หน้าหลัก (Product catalog + category filter)
+│   ├── page.module.css         # CSS Module สำหรับหน้าหลัก
+│   ├── auth/
+│   │   ├── login/page.tsx      # หน้าเข้าสู่ระบบ
+│   │   └── register/page.tsx   # หน้าสมัครสมาชิก
+│   ├── payment/
+│   │   ├── page.tsx            # หน้าชำระเงิน PromptPay QR (LCP optimized)
+│   │   └── loading.tsx         # Shimmer skeleton ระหว่างโหลดหน้า
+│   ├── products/
+│   │   └── [id]/page.tsx       # หน้ารายละเอียดสินค้า
+│   ├── profile/page.tsx        # หน้าโปรไฟล์ + Admin Dashboard (product/order CRUD, 2FA, delivery)
+│   └── wishlist/page.tsx       # หน้ารายการโปรด
+├── components/
+│   ├── Header.tsx              # Navbar + ค้นหา + user menu
+│   ├── Footer.tsx              # Footer (Facebook link, copyright)
+│   ├── ProductCard.tsx         # การ์ดสินค้า (next/image, priority prop, stock indicator)
+│   ├── CartSidebar.tsx         # ตะกร้าสินค้า slide-in
+│   ├── Toast.tsx               # ระบบแจ้งเตือน
+│   └── ClientProviders.tsx     # Provider wrapper (Auth, Cart, Wishlist, Toast)
+├── hooks/
+│   ├── useAuth.tsx             # Auth context (Supabase Auth + Profile management)
+│   ├── useCart.tsx              # Cart context (localStorage + stock sync + cartLoading)
+│   └── useWishlist.tsx         # Wishlist context (Backend sync / localStorage fallback)
+├── lib/
+│   ├── api.ts                  # API helper functions (auto 2FA retry, TOTP header)
+│   └── supabase.ts             # Supabase client initialization
+└── types/
+    └── index.ts                # TypeScript type definitions
+```
+
+---
+
+## 7. Backend File Structure
+
+```
+backend/src/
+├── main.rs         # Entry point (Axum router, CORS, database pool, server startup)
+├── auth.rs         # JWT verification (ES256 via JWKS + HS256 fallback)
+├── models.rs       # Data models (Product, Profile, Order, OrderItem, DeliveryInfo, etc.)
+├── routes.rs       # All API route handlers (~1000 lines)
+└── totp.rs         # TOTP generation & verification (Google Authenticator)
+```
+
+---
+
+## 8. Workarounds & Technical Decisions (สถาปัตยกรรมและการตัดสินใจทางเทคนิค)
 
 - **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket (`product-images` แบบ Public) ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
 - **Zero-Trust Backend via RLS:** จากเดิมที่ใช้ Frontend ติดต่อฐานข้อมูลตรง ได้ทำ Database Lockdown จำกัด Read-only ป้องกัน Client-side injection ทุกคำสั่งเปลี่ยนข้อมูลถูกบังคับให้วิ่งผ่าน Rust Backend + Supabase Service_Role Key เท่านั้น
-- **CORS & CSP Handling:** มี Content Security Policy บน Next.js และ CORS บน Axum อย่างละเอียด รองรับทั้ง Production Domain และ Localhost
+- **CORS & CSP Handling:** มี Content Security Policy บน Next.js (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`) และ CORS บน Axum อย่างละเอียด รองรับทั้ง Production Domain และ Localhost
 - **Omise API Keys Security:** Secret Key จำกัดอยู่ใน Rust Backend Environment Variables ปิดโอกาส Access Token ถูกเปิดเผยจาก Client-side
 - **Supabase JWT ES256 Migration:** Backend `auth.rs` รองรับ Asymmetric JWT (ES256) โดยดึง Public Key จาก JWKS Endpoint (`.well-known/jwks.json`) มาแคชอัตโนมัติ พร้อม fallback กลับเป็น HS256 ถ้าจำเป็น
 - **2FA Re-setup Protection:** ป้องกันการตั้งค่า 2FA ใหม่โดยไม่ได้รับอนุญาต — ต้องยืนยันรหัส TOTP ปัจจุบันก่อนจึงจะสร้าง QR ใหม่ได้ เมื่อ setup ใหม่ ระบบจะ reset `totp_enabled = false` บังคับให้ verify รหัสใหม่
@@ -171,10 +270,23 @@
 - **Stale Closure Prevention:** ปรับการอัปเดต State ของระบบตะกร้าและรายการโปรด (Wishlist) โดยใช้ Functional Updates ใน React Hooks เพื่อเลี่ยงปัญหาข้อมูลผิดพลาดเวลากดปุ่มต่อเนื่องอย่างรวดเร็ว (Race conditions)
 - **Secured API Payload:** ป้องกันปัญหารหัสลับรั่วไหล โดยใช้ `#[serde(skip_serializing)]` ควบคุม Rust Model โมเดลของ Profile เพื่อปิดกั้นการแนบ `totp_secret` ลงใน JSON Response
 - **Idempotent SQL Schema:** ปรับปรุงสคริปต์ `schema.sql` ให้เคลียร์ Policy และ Trigger ตัวเก่าออกก่อนเสมอ (`DROP ... IF EXISTS`) ก่อนที่จะ `CREATE` ใหม่ ทำให้สามารถรันทับกี่รอบก็ได้บน Supabase SQL Editor โดยไม่เจอ Error ซ้ำซ้อน
+- **LCP Optimization for Payment Page:** ย้าย QR code generation ให้เป็น async (ไม่บล็อค render) และให้ Order Summary text แสดงก่อน QR image เพื่อให้ LCP element เป็น text ที่แสดงผลได้ทันที แทน QR image ที่ต้องรอ API response
+- **Cart Hydration Guard:** เพิ่ม `cartLoading` state ใน `useCart` hook เพื่อป้องกันปัญหา "ไม่มีสินค้าในตะกร้า" แว็บขณะ localStorage ยังไม่โหลดเสร็จ
 
 ---
 
-## 6. Environment Variables
+## 9. Security Headers (next.config.ts)
+
+| Header | Value |
+|--------|-------|
+| `Content-Security-Policy` | Restrict default-src, script-src, style-src, img-src, font-src, connect-src |
+| `X-Frame-Options` | DENY |
+| `X-Content-Type-Options` | nosniff |
+| `Referrer-Policy` | strict-origin-when-cross-origin |
+
+---
+
+## 10. Environment Variables
 
 ### Backend (.env)
 | Variable | Description |
@@ -193,3 +305,33 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anonymous key |
 | `NEXT_PUBLIC_API_URL` | Backend API URL |
+
+---
+
+## 11. Dependency Versions
+
+### Frontend (package.json)
+| Package | Version |
+|---------|---------|
+| `next` | 16.1.6 |
+| `react` / `react-dom` | 19.2.3 |
+| `@supabase/supabase-js` | ^2.98.0 |
+| `@vercel/speed-insights` | ^2.0.0 |
+| `promptpay-qr` | ^0.5.0 |
+| `qrcode.react` | ^4.2.0 |
+| `typescript` | ^5 |
+
+### Backend (Cargo.toml)
+| Crate | Version |
+|-------|---------|
+| `axum` | 0.7 |
+| `tokio` | 1 |
+| `sqlx` | 0.8 |
+| `jsonwebtoken` | 9 |
+| `reqwest` | 0.13.2 |
+| `totp-rs` | 5.7.0 |
+| `serde` / `serde_json` | 1 |
+| `chrono` | 0.4 |
+| `uuid` | 1 |
+| `rust_decimal` | 1 |
+| `base64` | 0.22.1 |
