@@ -4,6 +4,19 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'hkfviknxdxdolmqdfzaw.supabase.co',
+        pathname: '/storage/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'api.omise.co',
+      },
+    ],
+  },
   async headers() {
     return [
       {

@@ -6,6 +6,7 @@ import { useWishlist } from '@/hooks/useWishlist';
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter, usePathname } from 'next/navigation';
 import CartSidebar from './CartSidebar';
+import Image from 'next/image';
 import { useState, useEffect, useRef } from 'react';
 import { fetchProducts } from '@/lib/api';
 import type { Product } from '@/types';
@@ -157,9 +158,9 @@ export default function Header() {
                             color: 'var(--white)', fontFamily: 'inherit' }}
                           onMouseEnter={e => (e.currentTarget.style.background = 'rgba(139,195,74,0.1)')}
                           onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
-                          <img src={p.image || '/images/placeholder.png'} alt={p.name}
-                            style={{ width: '36px', height: '36px', objectFit: 'cover', borderRadius: '6px', flexShrink: 0 }}
-                            onError={e => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }} />
+                          <Image src={p.image || '/images/placeholder.png'} alt={p.name}
+                            width={36} height={36}
+                            style={{ objectFit: 'cover', borderRadius: '6px', flexShrink: 0 }} />
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: '0.82rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
                             <div style={{ fontSize: '0.7rem', opacity: 0.45 }}>{CATEGORY_LABELS[p.category] || p.category}</div>
@@ -191,9 +192,11 @@ export default function Header() {
             {/* Profile / Login */}
             <Link href={user ? '/profile' : '/auth/login'} className="nav-btn" title={user ? 'โปรไฟล์' : 'เข้าสู่ระบบ'}>
               {user && profile?.avatar && profile.avatar.length > 20 && !avatarError ? (
-                <img
+                <Image
                   src={profile.avatar}
                   alt="Profile"
+                  width={32}
+                  height={32}
                   style={{ width: '100%', height: '100%', borderRadius: '8px', objectFit: 'cover' }}
                   onError={() => setAvatarError(true)}
                 />

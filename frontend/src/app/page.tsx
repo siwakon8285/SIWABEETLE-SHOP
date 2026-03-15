@@ -67,8 +67,8 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="product-grid">
-            {filteredProducts.map(product => (
-              <ProductCard key={product.id} product={product} />
+            {filteredProducts.map((product, index) => (
+              <ProductCard key={product.id} product={product} priority={index < 4} />
             ))}
             {filteredProducts.length === 0 && (
               <div className="empty-state" style={{ gridColumn: '1 / -1' }}>

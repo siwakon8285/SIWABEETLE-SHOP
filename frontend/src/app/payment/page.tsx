@@ -105,41 +105,7 @@ export default function PaymentPage() {
           ชำระเงินด้วย PromptPay
         </h2>
 
-        {/* QR Code Image */}
-        <div style={{ textAlign: 'center', marginBottom: '20px', minHeight: '280px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          {isLoadingQr ? (
-             <div style={{ 
-               width: '280px', height: '280px', 
-               display: 'flex', alignItems: 'center', justifyContent: 'center',
-               borderRadius: '16px', border: '2px solid var(--glass-border)',
-               background: 'rgba(255,255,255,0.05)'
-             }}>
-               <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '2rem', color: 'var(--light-moss)' }}></i>
-             </div>
-          ) : qrImageUrl ? (
-            <img
-              src={qrImageUrl}
-              alt="PromptPay QR"
-              style={{ maxWidth: '280px', width: '100%', borderRadius: '16px', border: '2px solid var(--glass-border)' }}
-            />
-          ) : (
-            <div style={{ 
-              width: '280px', height: '280px', 
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              borderRadius: '16px', border: '2px solid var(--glass-border)',
-              background: 'rgba(245,158,11,0.1)', color: '#f59e0b'
-            }}>
-               <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: '2rem', marginBottom: '10px' }}></i>
-               <p>ไม่สามารถโหลด QR Code ได้</p>
-            </div>
-          )}
-        </div>
-
-        <p style={{ textAlign: 'center', fontWeight: 600, marginBottom: '15px' }}>
-          ชื่อบัญชี: นายศิวกร บุณดี (PromptPay)
-        </p>
-
-        {/* Order Summary */}
+        {/* Order Summary — render first for fast LCP */}
         <div style={{ background: 'rgba(0,0,0,0.2)', padding: '15px', borderRadius: '12px', marginBottom: '20px' }}>
           {cart.map(item => (
             <div key={item.product.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
@@ -160,6 +126,41 @@ export default function PaymentPage() {
             <span style={{ color: 'var(--dappled-gold)', fontSize: '1.3rem' }}>{grandTotal.toLocaleString()} บาท</span>
           </div>
         </div>
+
+        {/* QR Code Image — loads async, no longer the LCP element */}
+        <div style={{ textAlign: 'center', marginBottom: '20px', minHeight: '280px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          {isLoadingQr ? (
+             <div style={{
+               width: '280px', height: '280px',
+               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+               borderRadius: '16px', border: '2px solid var(--glass-border)',
+               background: 'rgba(255,255,255,0.05)', gap: '12px'
+             }}>
+               <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '2rem', color: 'var(--light-moss)' }}></i>
+               <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>กำลังสร้าง QR Code...</span>
+             </div>
+          ) : qrImageUrl ? (
+            <img
+              src={qrImageUrl}
+              alt="PromptPay QR"
+              style={{ maxWidth: '280px', width: '100%', borderRadius: '16px', border: '2px solid var(--glass-border)' }}
+            />
+          ) : (
+            <div style={{
+              width: '280px', height: '280px',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              borderRadius: '16px', border: '2px solid var(--glass-border)',
+              background: 'rgba(245,158,11,0.1)', color: '#f59e0b'
+            }}>
+               <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: '2rem', marginBottom: '10px' }}></i>
+               <p>ไม่สามารถโหลด QR Code ได้</p>
+            </div>
+          )}
+        </div>
+
+        <p style={{ textAlign: 'center', fontWeight: 600, marginBottom: '15px' }}>
+          ชื่อบัญชี: นายศิวกร บุณดี (PromptPay)
+        </p>
 
         {/* Warning */}
         <div style={{ background: 'rgba(245,158,11,0.1)', padding: '12px', borderRadius: '8px', marginBottom: '20px', fontSize: '0.85rem', display: 'flex', gap: '10px', alignItems: 'center', border: '1px solid rgba(245,158,11,0.2)' }}>

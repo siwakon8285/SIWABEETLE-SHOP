@@ -8,12 +8,14 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 interface ProductCardProps {
   product: Product;
+  priority?: boolean;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, priority = false }: ProductCardProps) {
   const { addToCart, cart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { user } = useAuth();
@@ -62,14 +64,15 @@ export default function ProductCard({ product }: ProductCardProps) {
   return (
     <Link href={`/products/${product.id}`} className="product-card animate-in" id={`product-${product.id}`}>
       <div className="product-card-image-wrapper">
-        <img
-          src={product.image}
+        <Image
+          src={product.image || '/images/placeholder.png'}
           alt={product.name}
           className="product-card-image"
-          loading="lazy"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = '/images/placeholder.png';
-          }}
+          width={400}
+          height={400}
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          priority={priority}
+          style={{ objectFit: 'cover', width: '100%', height: '100%' }}
         />
         {remainingStock > 0 && remainingStock <= 3 && (
           <span className="stock-badge low-stock">เหลือ {remainingStock} ตัว</span>
