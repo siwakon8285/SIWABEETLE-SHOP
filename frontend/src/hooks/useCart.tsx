@@ -9,6 +9,7 @@ interface CartContextType {
   cartTotal: number;
   shipping: number;
   grandTotal: number;
+  cartLoading: boolean;
   addToCart: (product: Product) => void;
   removeFromCart: (productId: number) => void;
   updateQty: (productId: number, delta: number) => void;
@@ -21,6 +22,7 @@ const SHIPPING_COST = 100;
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartLoading, setCartLoading] = useState(true);
 
   // Load cart from localStorage and refresh data
   useEffect(() => {
@@ -48,15 +50,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
                return null; // Product might have been deleted
              }).filter(Boolean) as CartItem[];
              
-             setCart(refreshedCart);
-          } else {
-             setCart(parsedCart);
-          }
-        } catch { /* ignore */ }
-      }
-    }
-    loadAndRefreshCart();
-  }, []);
+              setCart(refreshedCart);
+           } else {
+              setCart(parsedCart);
+           }
+         } catch { /* ignore */ }
+       }
+       setCartLoading(false);
+     }
+     loadAndRefreshCart();
+   }, []);
 
   // Save cart to localStorage
   useEffect(() => {
@@ -104,7 +107,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <CartContext.Provider value={{ cart, cartCount, cartTotal, shipping, grandTotal, addToCart, removeFromCart, updateQty, clearCart }}>
+    <CartContext.Provider value={{ cart, cartCount, cartTotal, shipping, grandTotal, cartLoading, addToCart, removeFromCart, updateQty, clearCart }}>
       {children}
     </CartContext.Provider>
   );
