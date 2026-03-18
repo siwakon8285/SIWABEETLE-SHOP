@@ -271,6 +271,7 @@ backend/src/
 - **Omise API Keys Security:** Secret Key จำกัดอยู่ใน Rust Backend Environment Variables ปิดโอกาส Access Token ถูกเปิดเผยจาก Client-side
 - **Supabase JWT ES256 Migration:** Backend `auth.rs` รองรับ Asymmetric JWT (ES256) โดยดึง Public Key จาก JWKS Endpoint (`.well-known/jwks.json`) มาแคชอัตโนมัติ พร้อม fallback กลับเป็น HS256 ถ้าจำเป็น
 - **2FA Re-setup Protection:** ป้องกันการตั้งค่า 2FA ใหม่โดยไม่ได้รับอนุญาต — ต้องยืนยันรหัส TOTP ปัจจุบันก่อนจึงจะสร้าง QR ใหม่ได้ เมื่อ setup ใหม่ ระบบจะ reset `totp_enabled = false` บังคับให้ verify รหัสใหม่
+- **Encrypted 2FA Secrets (AES-256-GCM):** รหัสผ่าน `totp_secret` ในตาราง `profiles` จะไม่ถูกเก็บเป็น Plaintext อีกต่อไป แต่จะถูกเข้ารหัสผ่านอัลกอริทึม AES-256-GCM ฝั่ง Rust ก่อนโยนลง Database และใช้ตัวแปร `TOTP_ENCRYPTION_KEY` ใน `.env` เป็นเครื่องถอดรหัส (แม้ Database หลุด แฮกเกอร์ก็ไม่สามารถเอา Secret ไปเจนโค้ด 2FA ได้) พร้อมระบบ Explicit Error Handling คืนค่า `HTTP 500` และ Logging ทันทีหากถอดรหัสล้มเหลวเพื่อป้องกัน Silent Failures บน Production
 - **Unblocking 2FA Prompt Flow:** ปรับปรุง UX สำหรับเครื่องมือ Admin ให้ลื่นไหล โดยใช้ `Promise` + `setTimeout` ป้องกัน Browser บล็อก Popup กรอกรหัส TOTP
 - **TOTP Code Auto-expiry:** รหัส TOTP ที่เก็บใน localStorage จะถูกลบอัตโนมัติหลัง 60 วินาที และถูกลบทันทีถ้า retry ไม่สำเร็จ ป้องกันรหัสหมดอายุสร้าง 401 error ซ้ำ
 - **Strict Stock Guard (Cart & Checkout):** ป้องกันปัญหาสินค้าติดลบ — หน้าตะกร้ามีการ Sync สต๊อกล่าสุดจาก Backend เสมอเวลากดเพิ่มสินค้า และฝั่ง Rust มี Double-check แจ้งเตือนหากของหมดกะทันหัน (`rows_affected = 0`) ระบบจะ Rollback ธุรกรรมอัตโนมัติ
@@ -306,6 +307,7 @@ backend/src/
 | `HOST` | Server bind address (default: 0.0.0.0) |
 | `PORT` | Server port (default: 8080) |
 | `OMISE_SECRET_KEY` | Omise payment API key |
+| `TOTP_ENCRYPTION_KEY` | AES-256-GCM 32-byte hex key สำหรับเข้ารหัส `totp_secret` |
 
 ### Frontend (.env.local)
 | Variable | Description |
@@ -345,3 +347,20 @@ backend/src/
 | `uuid` | 1 |
 | `rust_decimal` | 1 |
 | `base64` | 0.22.1 |
+
+### Rust Backend (Axum)
+มีบางส่วนที่ Frontend ติดต่อกับ Supabase โดยตรงโดยไม่ผ่าน Rust Backend ครับ ขอสรุปให้ชัดเจนเลย:
+✅ ผ่าน Backend (Rust/Axum)
+สินค้า CRUD (เพิ่ม/แก้/ลบ/ดูสินค้า)
+ออเดอร์ทั้งหมด (สร้าง/ดึงรายการ/อัปเดตสถานะ)
+Wishlist (เพิ่ม/ลบ/ดึง)
+ที่อยู่จัดส่ง (Delivery Info)
+ชำระเงิน (Omise PromptPay QR)
+อัปเดตโปรไฟล์ (ชื่อ/รูป)
+Admin 2FA (Setup/Verify)
+Admin Actions ที่ต้องการ 2FA
+Webhook จาก Omise
+⚡ ติดต่อ Supabase โดยตรง (ไม่ผ่าน Backend)
+Authentication (Login/Signup/Logout) — ใช้ supabase.auth.signInWithPassword() จากฝั่ง Frontend ตรงๆ เลยครับ เพราะ Supabase Auth ถูกออกแบบมาให้ทำงานฝั่ง Client โดยเฉพาะ
+Session Management — การเช็ค/รีเฟรช Token ก็ทำผ่าน Supabase SDK ฝั่ง Client
+ส่วนการ เขียนข้อมูล (INSERT/UPDATE/DELETE) ทั้งหมดจะถูกบังคับให้ผ่าน Backend ครับ เพราะเราตั้ง RLS (Row Level Security) ไว้แบบ Read-only สำหรับ Client — หมายความว่า Frontend อ่านข้อมูลบางอย่างจาก Supabase ได้ แต่จะแก้ไขข้อมูลตรงไม่ได้เลย ต้องผ่าน Rust Backend ที่ใช้ service_role key เท่านั้นครับ 🛡️

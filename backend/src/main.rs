@@ -3,6 +3,7 @@ mod auth;
 mod totp;
 mod routes;
 mod rate_limit;
+mod crypto;
 
 use axum::{
     routing::{get, post, put, delete},

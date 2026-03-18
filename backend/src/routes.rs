@@ -482,11 +482,23 @@ async fn verify_admin(pool: &PgPool, auth: &AuthUser, headers: &axum::http::Head
             .unwrap_or("");
         
         let secret = profile.totp_secret.as_deref().unwrap_or("");
-        tracing::debug!("2FA check: totp_enabled=true, code_received='{}', secret_len={}", code, secret.len());
+        let decrypted_secret = if !secret.is_empty() {
+            let key = std::env::var("TOTP_ENCRYPTION_KEY").map_err(|_| {
+                tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?;
+            crate::crypto::decrypt(secret, &key).map_err(|e| {
+                tracing::error!("Failed to decrypt totp_secret: {}", e);
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?
+        } else {
+            "".to_string()
+        };
+
+        tracing::debug!("2FA check: totp_enabled=true, code_received='{}', secret_len={}", code, decrypted_secret.len());
         
-        if !verify_totp_code(secret, code) {
-            tracing::warn!("2FA verification failed for user {}, code='{}', secret_first_chars='{}'", 
-                auth.user_id, code, &secret[..secret.len().min(4)]);
+        if !verify_totp_code(&decrypted_secret, code) {
+            tracing::warn!("2FA verification failed for user {}, code='{}'", auth.user_id, code);
             return Err(StatusCode::UNAUTHORIZED); // 401 indicates 2FA needed or invalid
         }
         tracing::info!("2FA verification passed for user {}", auth.user_id);
@@ -816,8 +828,20 @@ pub async fn admin_2fa_setup(
             .unwrap_or("");
         
         let secret = profile.totp_secret.as_deref().unwrap_or("");
+        let decrypted_secret = if !secret.is_empty() {
+            let key = std::env::var("TOTP_ENCRYPTION_KEY").map_err(|_| {
+                tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?;
+            crate::crypto::decrypt(secret, &key).map_err(|e| {
+                tracing::error!("Failed to decrypt totp_secret: {}", e);
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?
+        } else {
+            "".to_string()
+        };
         
-        if code.is_empty() || !verify_totp_code(secret, code) {
+        if code.is_empty() || !verify_totp_code(&decrypted_secret, code) {
             tracing::warn!("2FA re-setup denied for user {}: invalid or missing TOTP code", auth.user_id);
             return Err(StatusCode::UNAUTHORIZED);
         }
@@ -829,9 +853,18 @@ pub async fn admin_2fa_setup(
     // generate TOTP
     let (secret, qr_base64) = generate_totp_secret(&email);
 
-    // save secret, disable until verified with new code
+    // save encrypted secret, disable until verified with new code
+    let key = std::env::var("TOTP_ENCRYPTION_KEY").map_err(|_| {
+        tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    let encrypted_secret = crate::crypto::encrypt(&secret, &key).map_err(|e| {
+        tracing::error!("Failed to encrypt totp_secret: {}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
     sqlx::query("UPDATE profiles SET totp_secret = $1, totp_enabled = false WHERE id = $2")
-        .bind(&secret)
+        .bind(&encrypted_secret)
         .bind(auth.user_id)
         .execute(&pool)
         .await
@@ -869,7 +902,18 @@ pub async fn admin_2fa_verify(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    if verify_totp_code(secret, &req.code) {
+    let decrypted_secret = {
+        let key = std::env::var("TOTP_ENCRYPTION_KEY").map_err(|_| {
+            tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+        crate::crypto::decrypt(secret, &key).map_err(|e| {
+            tracing::error!("Failed to decrypt totp_secret: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?
+    };
+
+    if verify_totp_code(&decrypted_secret, &req.code) {
         sqlx::query("UPDATE profiles SET totp_enabled = true WHERE id = $1")
             .bind(auth.user_id)
             .execute(&pool)
