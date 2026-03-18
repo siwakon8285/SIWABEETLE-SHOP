@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-03-15
+**Last Updated:** 2026-03-18
 
 ---
 
@@ -32,7 +32,11 @@
 - **Database ORM:** SQLx 0.8 (PostgreSQL driver)
 - **Authentication:** JWT Verification (รองรับ ES256 + HS256), 2FA (TOTP via `totp-rs`)
 - **HTTP Client:** `reqwest` 0.13 (สำหรับเชื่อมต่อ Omise API + Supabase JWKS)
-- **Security:** CORS support, Content-Security-Policy, Strict RLS Lockdown
+- **Security:** 
+  - CORS อนุญาตเฉพาะ `ALLOWED_ORIGINS`
+  - Rate Limiting 2 ชั้น (Global 100/min, Sensitive 20/min per IP) ผ่าน `governor` + `dashmap`
+  - API Security Headers (`X-Content-Type-Options`, `X-Frame-Options`)
+  - Strict RLS Lockdown
 - **Deployment:** Render(หรือรันแบบ Localhost)
 
 ### 1.3 Database & BaaS (ฐานข้อมูลและคลาวด์)
@@ -259,7 +263,11 @@ backend/src/
 
 - **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket (`product-images` แบบ Public) ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
 - **Zero-Trust Backend via RLS:** จากเดิมที่ใช้ Frontend ติดต่อฐานข้อมูลตรง ได้ทำ Database Lockdown จำกัด Read-only ป้องกัน Client-side injection ทุกคำสั่งเปลี่ยนข้อมูลถูกบังคับให้วิ่งผ่าน Rust Backend + Supabase Service_Role Key เท่านั้น
-- **CORS & CSP Handling:** มี Content Security Policy บน Next.js (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`) และ CORS บน Axum อย่างละเอียด รองรับทั้ง Production Domain และ Localhost
+- **CORS & CSP Handling:** นำไปใช้จริงอย่างเข้มงวด
+  - **CORS บน Axum:** จำกัดเฉพาะระบุโดเมน (ผ่าน `ALLOWED_ORIGINS`) ไม่เปิด Any ป้องกันการดึงข้อมูลจากเว็บเถื่อน
+  - **CSP บน Next.js:** ล็อก `img-src` แบบชี้เจาะจงไปที่ `*.supabase.co` และ `*.omise.co` รวมถึงล็อก `connect-src` เฉพาะ Server ของระบบ ปิดช่องโหว่ XSS ระดับสูง
+- **DDoS & Brute Force Protection (Rate Limiting):** เขียน Custom Middleware บน Axum ทำงานคู่กับ In-memory store `dashmap` มัดรวมกับ `governor` crate (แทนที่ tower_governor เนื่องจากปัญหาติด Compatibility กับ Axum 0.7) แบ่งโควต้า Global (100 ครั้ง/นาที) และ Strict สำหรับหน้า Sensitive อย่าง Payment/Admin (20 ครั้ง/นาที) บล็อกตาม IP
+- **Security Headers Injection:** ซ้อน Layer ป้องกัน Clickjacking และ MIME-sniffing ลงในทุก API response ของ Backend (`X-Content-Type-Options` และ `X-Frame-Options`)
 - **Omise API Keys Security:** Secret Key จำกัดอยู่ใน Rust Backend Environment Variables ปิดโอกาส Access Token ถูกเปิดเผยจาก Client-side
 - **Supabase JWT ES256 Migration:** Backend `auth.rs` รองรับ Asymmetric JWT (ES256) โดยดึง Public Key จาก JWKS Endpoint (`.well-known/jwks.json`) มาแคชอัตโนมัติ พร้อม fallback กลับเป็น HS256 ถ้าจำเป็น
 - **2FA Re-setup Protection:** ป้องกันการตั้งค่า 2FA ใหม่โดยไม่ได้รับอนุญาต — ต้องยืนยันรหัส TOTP ปัจจุบันก่อนจึงจะสร้าง QR ใหม่ได้ เมื่อ setup ใหม่ ระบบจะ reset `totp_enabled = false` บังคับให้ verify รหัสใหม่
@@ -279,7 +287,7 @@ backend/src/
 
 | Header | Value |
 |--------|-------|
-| `Content-Security-Policy` | Restrict default-src, script-src, style-src, img-src, font-src, connect-src |
+| `Content-Security-Policy` | Restrict `img-src` (เฉพาะ Supabase/Omise) และ `connect-src` (เฉพาะ Backend/Omise) ป้องกัน XSS |
 | `X-Frame-Options` | DENY |
 | `X-Content-Type-Options` | nosniff |
 | `Referrer-Policy` | strict-origin-when-cross-origin |
@@ -330,6 +338,8 @@ backend/src/
 | `jsonwebtoken` | 9 |
 | `reqwest` | 0.13.2 |
 | `totp-rs` | 5.7.0 |
+| `governor` | 0.8 |
+| `dashmap` | 6 |
 | `serde` / `serde_json` | 1 |
 | `chrono` | 0.4 |
 | `uuid` | 1 |
