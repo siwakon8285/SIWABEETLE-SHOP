@@ -68,11 +68,10 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
           src={product.image || '/images/placeholder.png'}
           alt={product.name}
           className="product-card-image"
-          width={400}
-          height={400}
+          fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           priority={priority}
-          style={{ objectFit: 'cover', width: '100%', height: '100%' }}
+          style={{ objectFit: 'cover' }}
         />
         {remainingStock > 0 && remainingStock <= 3 && (
           <span className="stock-badge low-stock">เหลือ {remainingStock} ตัว</span>

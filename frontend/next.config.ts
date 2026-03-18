@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; img-src 'self' data: blob: https://hkfviknxdxdolmqdfzaw.supabase.co https://*.omise.co; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; connect-src 'self' http://localhost:8080 https://siwabeetle-shop.onrender.com https://api.omise.co https://hkfviknxdxdolmqdfzaw.supabase.co https://va.vercel-scripts.com; frame-src 'self';",
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; img-src 'self' data: blob: https://hkfviknxdxdolmqdfzaw.supabase.co https:; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; connect-src 'self' http://localhost:8080 https://siwabeetle-shop.onrender.com https://api.omise.co https://hkfviknxdxdolmqdfzaw.supabase.co https://va.vercel-scripts.com; frame-src 'self';",
           },
           {
             key: "X-Frame-Options",

@@ -365,6 +365,7 @@ input, textarea, select {
 .product-card-image-wrapper {
   overflow: hidden;
   position: relative;
+  aspect-ratio: 1 / 1;
 }
 
 .product-card-body {

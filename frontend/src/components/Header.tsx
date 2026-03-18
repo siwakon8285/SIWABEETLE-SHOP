@@ -160,7 +160,7 @@ export default function Header() {
                           onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
                           <Image src={p.image || '/images/placeholder.png'} alt={p.name}
                             width={36} height={36}
-                            style={{ objectFit: 'cover', borderRadius: '6px', flexShrink: 0 }} />
+                            style={{ objectFit: 'cover', borderRadius: '6px', flexShrink: 0, width: 'auto', height: 'auto' }} />
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: '0.82rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
                             <div style={{ fontSize: '0.7rem', opacity: 0.45 }}>{CATEGORY_LABELS[p.category] || p.category}</div>
@@ -197,7 +197,7 @@ export default function Header() {
                   alt="Profile"
                   width={32}
                   height={32}
-                  style={{ width: '100%', height: '100%', borderRadius: '8px', objectFit: 'cover' }}
+                  style={{ width: '100%', height: '100%', borderRadius: '8px', objectFit: 'cover', maxWidth: '32px', maxHeight: '32px' }}
                   onError={() => setAvatarError(true)}
                 />
               ) : (
