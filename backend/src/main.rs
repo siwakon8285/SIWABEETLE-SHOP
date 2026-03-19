@@ -1,13 +1,10 @@
 mod models;
-mod auth;
-mod totp;
+mod middleware;
 mod routes;
-mod rate_limit;
-mod crypto;
+mod utils;
 
 use axum::{
     routing::{get, post, put, delete},
-    middleware,
     Router,
 };
 use sqlx::postgres::PgPoolOptions;
@@ -96,7 +93,7 @@ async fn main() {
         .route("/api/admin/audit-logs", get(routes::admin_list_audit_logs))
         .route("/api/admin/2fa/setup", post(routes::admin_2fa_setup))
         .route("/api/admin/2fa/verify", post(routes::admin_2fa_verify))
-        .layer(middleware::from_fn(rate_limit::strict_rate_limit));
+        .layer(axum::middleware::from_fn(crate::middleware::rate_limit::strict_rate_limit));
 
     // Security Headers layer
     let security_headers = ServiceBuilder::new()
@@ -129,7 +126,7 @@ async fn main() {
         // Merge sensitive routes (with strict rate limit)
         .merge(sensitive_routes)
         // Global rate limiting middleware (100 req/min/IP)
-        .layer(middleware::from_fn(rate_limit::global_rate_limit))
+        .layer(axum::middleware::from_fn(crate::middleware::rate_limit::global_rate_limit))
         // CORS & Tracing & Security Headers
         .layer(cors)
         .layer(security_headers)

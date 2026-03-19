@@ -7,9 +7,9 @@ use sqlx::PgPool;
 use chrono::Utc;
 use base64::Engine;
 
-use crate::auth::AuthUser;
+use crate::middleware::auth::AuthUser;
 use crate::models::*;
-use crate::totp::*;
+use crate::utils::totp::*;
 
 // ==========================================
 // UTILS
@@ -487,7 +487,7 @@ async fn verify_admin(pool: &PgPool, auth: &AuthUser, headers: &axum::http::Head
                 tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
                 StatusCode::INTERNAL_SERVER_ERROR
             })?;
-            crate::crypto::decrypt(secret, &key).map_err(|e| {
+            crate::utils::crypto::decrypt(secret, &key).map_err(|e| {
                 tracing::error!("Failed to decrypt totp_secret: {}", e);
                 StatusCode::INTERNAL_SERVER_ERROR
             })?
@@ -833,7 +833,7 @@ pub async fn admin_2fa_setup(
                 tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
                 StatusCode::INTERNAL_SERVER_ERROR
             })?;
-            crate::crypto::decrypt(secret, &key).map_err(|e| {
+            crate::utils::crypto::decrypt(secret, &key).map_err(|e| {
                 tracing::error!("Failed to decrypt totp_secret: {}", e);
                 StatusCode::INTERNAL_SERVER_ERROR
             })?
@@ -858,7 +858,7 @@ pub async fn admin_2fa_setup(
         tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let encrypted_secret = crate::crypto::encrypt(&secret, &key).map_err(|e| {
+    let encrypted_secret = crate::utils::crypto::encrypt(&secret, &key).map_err(|e| {
         tracing::error!("Failed to encrypt totp_secret: {}", e);
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
@@ -907,7 +907,7 @@ pub async fn admin_2fa_verify(
             tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
-        crate::crypto::decrypt(secret, &key).map_err(|e| {
+        crate::utils::crypto::decrypt(secret, &key).map_err(|e| {
             tracing::error!("Failed to decrypt totp_secret: {}", e);
             StatusCode::INTERNAL_SERVER_ERROR
         })?
