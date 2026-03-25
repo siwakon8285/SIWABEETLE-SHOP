@@ -10,6 +10,7 @@ export interface Product {
   image: string;
   stock: number;
   description?: string;
+  additional_info?: string;
   is_featured?: boolean;
   is_new?: boolean;
   is_bestseller?: boolean;

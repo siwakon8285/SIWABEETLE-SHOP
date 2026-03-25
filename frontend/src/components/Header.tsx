@@ -61,24 +61,31 @@ export default function Header() {
   const goToProduct = (id: number) => {
     setSearchOpen(false);
     setQuery('');
-    // If we're on the homepage, scroll to the product card
-    if (pathname === '/') {
-      const el = document.getElementById(`product-${id}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        // Flash highlight
-        el.style.transition = 'box-shadow 0.3s, transform 0.3s';
-        el.style.boxShadow = '0 0 30px rgba(139,195,74,0.5)';
-        el.style.transform = 'scale(1.03)';
-        setTimeout(() => {
-          el.style.boxShadow = '';
-          el.style.transform = '';
-        }, 1500);
-        return;
+    
+    // Always dispatch resetFilter event to ensure the target product is visible on homepage
+    window.dispatchEvent(new Event('resetFilter'));
+
+    setTimeout(() => {
+      // If we're on the homepage, scroll to the product card
+      if (pathname === '/') {
+        const el = document.getElementById(`product-${id}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          // Flash highlight
+          el.style.transition = 'box-shadow 0.3s, transform 0.3s';
+          el.style.boxShadow = '0 0 30px rgba(139,195,74,0.5)';
+          el.style.transform = 'scale(1.03)';
+          setTimeout(() => {
+            el.style.boxShadow = '';
+            el.style.transform = '';
+          }, 1500);
+          return;
+        }
       }
-    }
-    // If not on homepage or card not found, go to homepage and scroll
-    router.push(`/?scrollTo=${id}`);
+      
+      // If not on homepage or card not found yet, push route and scroll param
+      router.push(`/?scrollTo=${id}`);
+    }, 50); // wait for React to re-render the filtered list
   };
 
   // Handle scrollTo param after navigation
@@ -190,7 +197,7 @@ export default function Header() {
             </Link>
 
             {/* Profile / Login */}
-            <Link href={user ? '/profile' : '/auth/login'} className="nav-btn" title={user ? 'โปรไฟล์' : 'เข้าสู่ระบบ'}>
+            <Link href={user ? '/profile' : '/auth/login'} prefetch={false} className="nav-btn" title={user ? 'โปรไฟล์' : 'เข้าสู่ระบบ'}>
               {user && profile?.avatar && profile.avatar.length > 20 && !avatarError ? (
                 <Image
                   src={profile.avatar}

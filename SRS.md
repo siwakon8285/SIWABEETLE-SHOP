@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-03-18
+**Last Updated:** 2026-03-26
 
 ---
 
@@ -17,7 +17,7 @@
 - **Language:** TypeScript
 - **Styling:** Custom Vanilla CSS (Global variables, Glassmorphism design, ธีม "Siwabeetle Forest")
 - **State Management:** React Hooks Context (`useCart`, `useWishlist`, `useAuth`)
-- **Authentication:** Supabase Auth (ยืนยันอีเมล/รหัสผ่าน)
+- **Authentication:** Supabase Auth (ยืนยันอีเมล/รหัสผ่าน และ Google OAuth)
 - **Payment Library:** `promptpay-qr`, `qrcode.react` สำหรับสร้างและแสดงผล QR Code PromptPay
 - **Icons:** FontAwesome 6.4.0
 - **Fonts:** Google Fonts (Outfit, Prompt)
@@ -52,7 +52,7 @@
 
 ### 2.1 User Authentication & Profile (ระบบโปรไฟล์และความปลอดภัย)
 
-- **Registration/Login:** เข้าสู่ระบบและสมัครสมาชิกด้วยอีเมลและรหัสผ่านผ่าน Supabase Auth
+- **Registration/Login:** เข้าสู่ระบบและสมัครสมาชิกด้วยอีเมลรหัสผ่าน และระบบ Google Single Sign-On (OAuth) ผ่าน Supabase Auth
 - **User Profiles:** เปลี่ยนแปลงชื่อ (Username) และรูปโปรไฟล์ (Avatar) ได้
 - **Two-Factor Authentication (2FA):**
   - ระบบยืนยันตัวตนแบบ 2 ขั้นตอน (TOTP 6 หลัก) พิเศษสำหรับบัญชี `role: admin`
@@ -72,6 +72,7 @@
 - **Cloud Image Display:** เรียกดูภาพสินค้าผ่าน URL จาก Supabase Storage CDN ช่วยให้โหลดหน้าเว็บเร็วขึ้น
 - **Image Optimization:** ใช้ `next/image` Component สำหรับ Automatic Image Optimization (WebP, resizing, lazy loading) พร้อม `priority` prop สำหรับรูปที่อยู่ above the fold
 - **Image Fallback:** มี placeholder image สำหรับรูปที่ไม่สามารถโหลดได้
+- **Additional Info Display:** แสดงข้อมูลเทคนิคหรือรายละเอียดเพิ่มเติมพิเศษ (เช่น วิธีการเลี้ยง, ถิ่นกำเนิด) ในกล่องข้อความสีแดง/ขาวแบบเต็มความกว้าง (Full-width) ใต้รูปภาพสินค้า เพื่อให้ข้อมูลที่ชัดเจนและอ่านง่ายบนทุกอุปกรณ์
 
 ### 2.3 Shop Interactions (ระบบค้นหา, ช้อปปิ้ง, ข้อมูลผู้ใช้)
 
@@ -94,6 +95,7 @@
 - **Image Upload via Backend:** Admin อัปโหลดรูปสินค้าแบบ Base64 → Backend แปลงและอัปโหลดเข้า Supabase Storage ให้อัตโนมัติ
 - **Analytics:** สรุปยอดขาย, จำนวนคำสั่งซื้อ (วันนี้/เดือนนี้/ทั้งหมด) และสินค้ายอดฮิต (Top 5)
 - **Tracking Updates:** อัปเดตสถานะขนส่งพัสดุ (Tracking Numbers) ลงระบบให้ลูกค้าตรวจสอบได้
+- **Flexible Product Fields:** รองรับฟิลด์ `additional_info` (ข้อมูลเพิ่มเติม) สำหรับแนบรายละเอียดพิเศษใต้รูปภาพสินค้า
 - **Audit Logging System:**
   - เก็บบันทึกประวัติการเปลี่ยนแปลงข้อมูลทั้งหมดของร้านค้า (Audit Log)
   - ติดตามว่า Admin คนใด (User ID), ช่วงเวลาไหน, ทำ Action อะไร (เช่น CREATE_PRODUCT, UPDATE_ORDER, 2FA_RE_SETUP) ไว้ตรวจสอบย้อนหลังได้
@@ -136,7 +138,7 @@
 | ชื่อตาราง             | รายละเอียดข้อมูล                                  | คอลัมน์สำคัญ (Key Fields)                                                   |
 | :-------------------- | :------------------------------------------------ | :-------------------------------------------------------------------------- |
 | `profiles`            | ข้อมูลผู้ใช้, สิทธิ์เข้าถึง และรหัสลับความปลอดภัย | `id`, `username`, `email`, `role`, `totp_enabled`, `totp_secret`            |
-| `products`            | รายการสินค้าร้าน Siwabeetle                       | `id`, `name`, `category`, `price`, `image`, `stock`, `description`, `is_featured`, `is_new`, `is_bestseller`, `gallery_images` |
+| `products`            | รายการสินค้าร้าน Siwabeetle                       | `id`, `name`, `category`, `price`, `image`, `stock`, `description`, `additional_info`, `is_featured`, `is_new`, `is_bestseller`, `gallery_images` |
 | `orders`              | ประวัติใบเสร็จสั่งซื้อและสถานะพัสดุ               | `id`, `order_id` (UUID), `user_id`, `subtotal`, `shipping`, `total`, `status`, `tracking_number`, `note` |
 | `order_items`         | รายละเอียดสินค้าย่อยในบิลแต่ละใบ                  | `id`, `order_id`, `product_id`, `product_name`, `price`, `quantity`, `subtotal` |
 | `delivery_info`       | ที่อยู่จัดส่งลูกค้า                               | `id`, `user_id`, `full_name`, `phone`, `address`, `note`                    |
@@ -281,6 +283,8 @@ backend/src/
 - **Idempotent SQL Schema:** ปรับปรุงสคริปต์ `schema.sql` ให้เคลียร์ Policy และ Trigger ตัวเก่าออกก่อนเสมอ (`DROP ... IF EXISTS`) ก่อนที่จะ `CREATE` ใหม่ ทำให้สามารถรันทับกี่รอบก็ได้บน Supabase SQL Editor โดยไม่เจอ Error ซ้ำซ้อน
 - **LCP Optimization for Payment Page:** ย้าย QR code generation ให้เป็น async (ไม่บล็อค render) และให้ Order Summary text แสดงก่อน QR image เพื่อให้ LCP element เป็น text ที่แสดงผลได้ทันที แทน QR image ที่ต้องรอ API response
 - **Cart Hydration Guard:** เพิ่ม `cartLoading` state ใน `useCart` hook เพื่อป้องกันปัญหา "ไม่มีสินค้าในตะกร้า" แว็บขณะ localStorage ยังไม่โหลดเสร็จ
+- **Request Loop Prevention (Stability Fix):** แก้ไขปัญหา Infinite Request Loop ในหน้า Profile โดยเปลี่ยนการเช็ค Dependency จาก Object `user` เป็น `user.id` เพื่อป้องกัน HTTP 429 Error และลดภาระของเซิร์ฟเวอร์
+- **Responsive Layout Optimization:** ปรับปรุงหน้า Product Detail ให้รองรับหน้าจอคอมพิวเตอร์กว้างถึง `1200px` และจัดวางรูปภาพแบบ Top-left เพื่อให้เนื้อหาและปุ่มสั่งซื้ออยู่ในตำแหน่งที่เข้าถึงง่ายที่สุด (Above the fold)
 
 ---
 

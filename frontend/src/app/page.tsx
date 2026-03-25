@@ -15,6 +15,9 @@ export default function HomePage() {
 
   useEffect(() => {
     loadProducts();
+    const handleReset = () => setActiveFilter('all');
+    window.addEventListener('resetFilter', handleReset);
+    return () => window.removeEventListener('resetFilter', handleReset);
   }, []);
 
   const loadProducts = async () => {

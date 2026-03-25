@@ -569,10 +569,11 @@ pub async fn admin_create_product(
 
     let stock: i32 = req.get("stock").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
     let description = req.get("description").and_then(|v| v.as_str()).unwrap_or("");
+    let additional_info = req.get("additional_info").and_then(|v| v.as_str()).unwrap_or("");
 
     let product = sqlx::query_as::<_, Product>(
-        "INSERT INTO products (name, category, price, image, stock, description)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        "INSERT INTO products (name, category, price, image, stock, description, additional_info)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING *"
     )
     .bind(name)
@@ -581,6 +582,7 @@ pub async fn admin_create_product(
     .bind(final_image_url)
     .bind(stock)
     .bind(description)
+    .bind(additional_info)
     .fetch_one(&pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -623,6 +625,9 @@ pub async fn admin_update_product(
     }
     if let Some(desc) = req.get("description").and_then(|v| v.as_str()) {
         sqlx::query("UPDATE products SET description = $1 WHERE id = $2").bind(desc).bind(id).execute(&pool).await.ok();
+    }
+    if let Some(add_info) = req.get("additional_info").and_then(|v| v.as_str()) {
+        sqlx::query("UPDATE products SET additional_info = $1 WHERE id = $2").bind(add_info).bind(id).execute(&pool).await.ok();
     }
 
     let product = sqlx::query_as::<_, Product>("SELECT * FROM products WHERE id = $1")

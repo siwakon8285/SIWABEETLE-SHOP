@@ -84,12 +84,12 @@ export default function ProfilePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [editProductTarget, setEditProductTarget] = useState<Product | null>(null);
-  const [productForm, setProductForm] = useState({ name: '', category: 'adult', price: 0, image: '', stock: 0, description: '' });
+  const [productForm, setProductForm] = useState({ name: '', category: 'adult', price: 0, image: '', stock: 0, description: '', additional_info: '' });
 
   const isAdmin = profile?.role === 'admin';
 
-  useEffect(() => { if (!loading && !user) router.push('/auth/login'); }, [user, loading, router]);
-  useEffect(() => { if (user) loadData(); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!loading && !user) router.push('/auth/login'); }, [user?.id, loading, router]);
+  useEffect(() => { if (user?.id) loadData(); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (isAdmin) loadProducts(); }, [isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadData = async () => {
@@ -136,7 +136,7 @@ export default function ProfilePage() {
   // Admin CRUD
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await adminCreateProduct(productForm)) { showToast('เพิ่มสินค้าสำเร็จ!'); setShowAddProduct(false); setProductForm({ name: '', category: 'adult', price: 0, image: '', stock: 0, description: '' }); loadProducts(); }
+    if (await adminCreateProduct(productForm)) { showToast('เพิ่มสินค้าสำเร็จ!'); setShowAddProduct(false); setProductForm({ name: '', category: 'adult', price: 0, image: '', stock: 0, description: '', additional_info: '' }); loadProducts(); }
     else showToast('ไม่สามารถเพิ่มได้', 'error');
   };
   const handleEditProduct = async (e: React.FormEvent) => {
@@ -152,7 +152,7 @@ export default function ProfilePage() {
   };
   const openEditProduct = (p: Product) => {
     setEditProductTarget(p); setShowAddProduct(false);
-    setProductForm({ name: p.name, category: p.category, price: p.price, image: p.image, stock: p.stock, description: p.description || '' });
+    setProductForm({ name: p.name, category: p.category, price: p.price, image: p.image, stock: p.stock, description: p.description || '', additional_info: p.additional_info || '' });
   };
   
   const setup2FA = async () => {
@@ -280,6 +280,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="form-group"><label>รายละเอียด</label><textarea value={productForm.description} onChange={e => setProductForm({ ...productForm, description: e.target.value })} placeholder="รายละเอียดสินค้า..." /></div>
+      <div className="form-group"><label>ข้อมูลเพิ่มเติม <span style={{fontSize: '0.75rem', color: '#ef4444'}}>(แสดงเป็นตัวหนังสือสีแดงใต้รูปภาพ)</span></label><textarea value={productForm.additional_info} onChange={e => setProductForm({ ...productForm, additional_info: e.target.value })} placeholder="ข้อมูลเพิ่มเติม..." /></div>
       <div style={{ display: 'flex', gap: '10px' }}>
         <button type="submit" className="btn-primary" style={{ flex: 2 }}><i className="fa-solid fa-check"></i> {submitLabel}</button>
         <button type="button" className="btn-secondary" style={{ flex: 1 }} onClick={() => { setShowAddProduct(false); setEditProductTarget(null); }}>ยกเลิก</button>
@@ -409,7 +410,7 @@ export default function ProfilePage() {
         title={`จัดการสินค้า (${products.length})`} icon="fa-solid fa-boxes-stacked">
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '15px' }}>
           <button className="btn-primary" style={{ padding: '8px 16px', fontSize: '0.85rem' }}
-            onClick={() => { setShowAddProduct(true); setEditProductTarget(null); setProductForm({ name: '', category: 'adult', price: 0, image: '', stock: 0, description: '' }); }}>
+            onClick={() => { setShowAddProduct(true); setEditProductTarget(null); setProductForm({ name: '', category: 'adult', price: 0, image: '', stock: 0, description: '', additional_info: '' }); }}>
             <i className="fa-solid fa-plus"></i> เพิ่มสินค้า
           </button>
         </div>

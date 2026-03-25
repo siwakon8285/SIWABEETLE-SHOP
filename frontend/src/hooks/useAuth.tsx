@@ -16,6 +16,7 @@ interface AuthContextType {
   refreshProfile: () => Promise<void>;
   updateAvatar: (base64: string) => Promise<boolean>;
   updateUsername: (username: string) => Promise<boolean>;
+  signInWithGoogle: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -139,6 +140,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {};
   };
 
+  const signInWithGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`
+      }
+    });
+    if (error) console.error('Error signing in with Google:', error.message);
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setUser(null);
@@ -147,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, signIn, signUp, signOut, refreshProfile, updateAvatar, updateUsername }}>
+    <AuthContext.Provider value={{ user, profile, session, loading, signIn, signUp, signOut, refreshProfile, updateAvatar, updateUsername, signInWithGoogle }}>
       {children}
     </AuthContext.Provider>
   );

@@ -200,7 +200,7 @@ export async function adminUpdateStock(productId: number, stock: number): Promis
   return res.data || null;
 }
 
-export async function adminCreateProduct(input: { name: string; category: string; price: number; image: string; stock: number; description: string }): Promise<Product | null> {
+export async function adminCreateProduct(input: { name: string; category: string; price: number; image: string; stock: number; description: string; additional_info?: string }): Promise<Product | null> {
   const res = await apiFetch<Product>('/api/admin/products', {
     method: 'POST',
     body: JSON.stringify(input),

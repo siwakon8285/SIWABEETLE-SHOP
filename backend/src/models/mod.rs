@@ -16,6 +16,7 @@ pub struct Product {
     pub image: String,
     pub stock: i32,
     pub description: Option<String>,
+    pub additional_info: Option<String>,
     pub is_featured: Option<bool>,
     pub is_new: Option<bool>,
     pub is_bestseller: Option<bool>,
