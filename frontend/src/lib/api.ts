@@ -25,10 +25,17 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
   const headers = await getAuthHeaders();
-  const res = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: { ...headers, ...(options.headers as Record<string, string> || {}) },
-  });
+  // กันกรณี backend ปลายทางต่อไม่ได้ (เช่น deploy แล้ว env ยังไม่ชี้ถูกโดเมน)
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers: { ...headers, ...(options.headers as Record<string, string> || {}) },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Network request failed';
+    return { success: false, message };
+  }
 
   if (res.status === 401 && path.startsWith('/api/admin') && !path.includes('/2fa')) {
     if (typeof window !== 'undefined') {
@@ -44,26 +51,62 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
         // Auto-clear TOTP code after 60 seconds (codes expire every 30s, give buffer)
         setTimeout(() => localStorage.removeItem('admin_totp_code'), 60000);
         const retryHeaders = await getAuthHeaders();
-        const retryRes = await fetch(`${API_URL}${path}`, {
-          ...options,
-          headers: { ...retryHeaders, ...(options.headers as Record<string, string> || {}) },
-        });
+        let retryRes: Response;
+        try {
+          retryRes = await fetch(`${API_URL}${path}`, {
+            ...options,
+            headers: { ...retryHeaders, ...(options.headers as Record<string, string> || {}) },
+          });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : 'Network request failed';
+          return { success: false, message };
+        }
         if (!retryRes.ok) {
           localStorage.removeItem('admin_totp_code');
-          const text = await retryRes.text();
+          let text = '';
+          try {
+            text = await retryRes.text();
+          } catch {
+            // ignore
+          }
           return { success: false, message: text || `Error ${retryRes.status}` };
         }
-        return retryRes.json();
+        try {
+          return await retryRes.json();
+        } catch {
+          let text = '';
+          try {
+            text = await retryRes.text();
+          } catch {
+            // ignore
+          }
+          return { success: false, message: text || `Invalid JSON response (${retryRes.status})` };
+        }
       }
     }
   }
 
   if (!res.ok) {
-    const text = await res.text();
+    let text = '';
+    try {
+      text = await res.text();
+    } catch {
+      // ignore
+    }
     return { success: false, message: text || `Error ${res.status}` };
   }
 
-  return res.json();
+  try {
+    return await res.json();
+  } catch {
+    let text = '';
+    try {
+      text = await res.text();
+    } catch {
+      // ignore
+    }
+    return { success: false, message: text || `Invalid JSON response (${res.status})` };
+  }
 }
 
 // ==========================================

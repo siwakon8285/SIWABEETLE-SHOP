@@ -19,9 +19,14 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   // Load wishlist
   useEffect(() => {
     if (user) {
-      fetchWishlist().then(items => {
-        setWishlist(items.map(i => i.product_id));
-      });
+      fetchWishlist()
+        .then(items => {
+          setWishlist(items.map(i => i.product_id));
+        })
+        .catch((err: unknown) => {
+          console.error('Failed to fetch wishlist:', err);
+          setWishlist([]);
+        });
     } else {
       const saved = localStorage.getItem('siwabeetle_wishlist');
       if (saved) {
