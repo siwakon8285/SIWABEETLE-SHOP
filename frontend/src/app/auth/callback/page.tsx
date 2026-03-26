@@ -2,19 +2,46 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
 
 export default function AuthCallbackPage() {
   const router = useRouter();
 
   useEffect(() => {
-    // Supabase client automatically handles the OAuth code exchange
-    // and stores the session (handled globally by useAuth hook).
-    // We just wait a brief moment and redirect to home.
-    const timeout = setTimeout(() => {
-      router.push('/');
-    }, 1500);
+    // รอให้ Supabase exchange OAuth code เสร็จและ session พร้อมก่อนค่อย redirect
+    let isCancelled = false;
 
-    return () => clearTimeout(timeout);
+    const start = Date.now();
+    const maxWaitMs = 10_000;
+    const intervalMs = 300;
+
+    const tick = async () => {
+      while (!isCancelled && Date.now() - start < maxWaitMs) {
+        try {
+          const { data } = await supabase.auth.getSession();
+          const session = data.session;
+          if (session) {
+            router.push('/');
+            return;
+          }
+        } catch {
+          // ignore - รอ retry
+        }
+
+        await new Promise<void>((resolve) => {
+          setTimeout(() => resolve(), intervalMs);
+        });
+      }
+
+      // ถ้ายังไม่เจอ session ภายในเวลาที่กำหนด ให้พาไปหน้า login
+      if (!isCancelled) router.push('/auth/login');
+    };
+
+    void tick();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [router]);
 
   return (
