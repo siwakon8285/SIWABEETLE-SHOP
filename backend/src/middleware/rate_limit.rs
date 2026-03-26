@@ -18,8 +18,8 @@ pub struct RateLimitStore {
 impl RateLimitStore {
     pub fn new(requests_per_minute: u32) -> Self {
         let quota = Quota::with_period(Duration::from_secs(60))
-            .unwrap()
-            .allow_burst(NonZeroU32::new(requests_per_minute).unwrap());
+            .expect("60-second quota period must be valid")
+            .allow_burst(NonZeroU32::new(requests_per_minute).expect("requests_per_minute must be > 0"));
 
         Self {
             limiters: DashMap::new(),

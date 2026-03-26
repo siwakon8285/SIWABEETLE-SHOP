@@ -37,7 +37,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
     return { success: false, message };
   }
 
-  if (res.status === 401 && path.startsWith('/api/admin') && !path.includes('/2fa')) {
+  if (res.status === 401 && path.startsWith('/api/v1/admin') && !path.includes('/2fa')) {
     if (typeof window !== 'undefined') {
       // Use setTimeout to break the call stack, preventing browser blocks if called right after confirm()
       const code = await new Promise<string | null>(resolve => {
@@ -132,7 +132,7 @@ export async function fetchProduct(id: number): Promise<Product | null> {
 // ==========================================
 
 export async function createOrder(items: { product_id: number; product_name: string; price: number; quantity: number }[], note?: string): Promise<Order | null> {
-  const res = await apiFetch<Order>('/api/orders', {
+  const res = await apiFetch<Order>('/api/v1/orders', {
     method: 'POST',
     body: JSON.stringify({ items, note }),
   });
@@ -140,12 +140,12 @@ export async function createOrder(items: { product_id: number; product_name: str
 }
 
 export async function fetchOrders(): Promise<Order[]> {
-  const res = await apiFetch<Order[]>('/api/orders');
+  const res = await apiFetch<Order[]>('/api/v1/orders');
   return res.data || [];
 }
 
 export async function fetchOrder(orderId: string): Promise<Order | null> {
-  const res = await apiFetch<Order>(`/api/orders/${orderId}`);
+  const res = await apiFetch<Order>(`/api/v1/orders/${orderId}`);
   return res.data || null;
 }
 
@@ -154,7 +154,7 @@ export async function fetchOrder(orderId: string): Promise<Order | null> {
 // ==========================================
 
 export async function generatePromptPayQR(amount: number): Promise<{ qr_image_url: string; charge_id: string } | null> {
-  const res = await apiFetch<{ qr_image_url: string; charge_id: string }>('/api/payment/promptpay', {
+  const res = await apiFetch<{ qr_image_url: string; charge_id: string }>('/api/v1/payment/promptpay', {
     method: 'POST',
     body: JSON.stringify({ amount }),
   });
@@ -166,12 +166,12 @@ export async function generatePromptPayQR(amount: number): Promise<{ qr_image_ur
 // ==========================================
 
 export async function fetchDeliveryInfo(): Promise<DeliveryInfo | null> {
-  const res = await apiFetch<DeliveryInfo | null>('/api/delivery');
+  const res = await apiFetch<DeliveryInfo | null>('/api/v1/delivery');
   return res.data || null;
 }
 
 export async function upsertDeliveryInfo(data: Omit<DeliveryInfo, 'id' | 'user_id' | 'updated_at'>): Promise<DeliveryInfo | null> {
-  const res = await apiFetch<DeliveryInfo>('/api/delivery', {
+  const res = await apiFetch<DeliveryInfo>('/api/v1/delivery', {
     method: 'POST',
     body: JSON.stringify(data),
   });
@@ -183,12 +183,12 @@ export async function upsertDeliveryInfo(data: Omit<DeliveryInfo, 'id' | 'user_i
 // ==========================================
 
 export async function fetchWishlist(): Promise<WishlistItem[]> {
-  const res = await apiFetch<WishlistItem[]>('/api/wishlist');
+  const res = await apiFetch<WishlistItem[]>('/api/v1/wishlist');
   return res.data || [];
 }
 
 export async function addToWishlist(productId: number): Promise<boolean> {
-  const res = await apiFetch<WishlistItem>('/api/wishlist', {
+  const res = await apiFetch<WishlistItem>('/api/v1/wishlist', {
     method: 'POST',
     body: JSON.stringify({ product_id: productId }),
   });
@@ -196,7 +196,7 @@ export async function addToWishlist(productId: number): Promise<boolean> {
 }
 
 export async function removeFromWishlist(productId: number): Promise<boolean> {
-  const res = await apiFetch<boolean>(`/api/wishlist/${productId}`, {
+  const res = await apiFetch<boolean>(`/api/v1/wishlist/${productId}`, {
     method: 'DELETE',
   });
   return res.success;
@@ -207,12 +207,12 @@ export async function removeFromWishlist(productId: number): Promise<boolean> {
 // ==========================================
 
 export async function fetchProfile(): Promise<Profile | null> {
-  const res = await apiFetch<Profile>('/api/profile');
+  const res = await apiFetch<Profile>('/api/v1/profile');
   return res.data || null;
 }
 
 export async function updateProfile(data: { username?: string; avatar?: string }): Promise<Profile | null> {
-  const res = await apiFetch<Profile>('/api/profile', {
+  const res = await apiFetch<Profile>('/api/v1/profile', {
     method: 'PUT',
     body: JSON.stringify(data),
   });
@@ -224,7 +224,7 @@ export async function updateProfile(data: { username?: string; avatar?: string }
 // ==========================================
 
 export async function subscribeStockNotification(email: string, productId: number): Promise<boolean> {
-  const res = await apiFetch<boolean>('/api/notifications/stock', {
+  const res = await apiFetch<boolean>('/api/v1/notifications/stock', {
     method: 'POST',
     body: JSON.stringify({ email, product_id: productId }),
   });
@@ -236,7 +236,7 @@ export async function subscribeStockNotification(email: string, productId: numbe
 // ==========================================
 
 export async function adminUpdateStock(productId: number, stock: number): Promise<Product | null> {
-  const res = await apiFetch<Product>(`/api/admin/stock/${productId}`, {
+  const res = await apiFetch<Product>(`/api/v1/admin/stock/${productId}`, {
     method: 'PUT',
     body: JSON.stringify({ stock }),
   });
@@ -244,7 +244,7 @@ export async function adminUpdateStock(productId: number, stock: number): Promis
 }
 
 export async function adminCreateProduct(input: { name: string; category: string; price: number; image: string; stock: number; description: string; additional_info?: string }): Promise<Product | null> {
-  const res = await apiFetch<Product>('/api/admin/products', {
+  const res = await apiFetch<Product>('/api/v1/admin/products', {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -252,7 +252,7 @@ export async function adminCreateProduct(input: { name: string; category: string
 }
 
 export async function adminUpdateProduct(productId: number, updates: Record<string, unknown>): Promise<Product | null> {
-  const res = await apiFetch<Product>(`/api/admin/products/${productId}`, {
+  const res = await apiFetch<Product>(`/api/v1/admin/products/${productId}`, {
     method: 'PUT',
     body: JSON.stringify(updates),
   });
@@ -260,19 +260,19 @@ export async function adminUpdateProduct(productId: number, updates: Record<stri
 }
 
 export async function adminDeleteProduct(productId: number): Promise<boolean> {
-  const res = await apiFetch<boolean>(`/api/admin/products/${productId}`, {
+  const res = await apiFetch<boolean>(`/api/v1/admin/products/${productId}`, {
     method: 'DELETE',
   });
   return res.success;
 }
 
 export async function adminFetchOrders(): Promise<Order[]> {
-  const res = await apiFetch<Order[]>('/api/admin/orders');
+  const res = await apiFetch<Order[]>('/api/v1/admin/orders');
   return res.data || [];
 }
 
 export async function adminUpdateOrder(orderId: string, updates: { status?: string; tracking_number?: string }): Promise<Order | null> {
-  const res = await apiFetch<Order>(`/api/admin/orders/${orderId}`, {
+  const res = await apiFetch<Order>(`/api/v1/admin/orders/${orderId}`, {
     method: 'PUT',
     body: JSON.stringify(updates),
   });
@@ -280,7 +280,7 @@ export async function adminUpdateOrder(orderId: string, updates: { status?: stri
 }
 
 export async function adminFetchAnalytics(): Promise<Analytics | null> {
-  const res = await apiFetch<Analytics>('/api/admin/analytics');
+  const res = await apiFetch<Analytics>('/api/v1/admin/analytics');
   return res.data || null;
 }
 
@@ -289,7 +289,7 @@ export async function admin2FASetup(totpCode?: string): Promise<{ qr_base64: str
   if (totpCode) {
     extraHeaders['X-TOTP-Code'] = totpCode;
   }
-  const res = await apiFetch<{ qr_base64: string; secret: string }>('/api/admin/2fa/setup', {
+  const res = await apiFetch<{ qr_base64: string; secret: string }>('/api/v1/admin/2fa/setup', {
     method: 'POST',
     headers: extraHeaders,
   });
@@ -297,7 +297,7 @@ export async function admin2FASetup(totpCode?: string): Promise<{ qr_base64: str
 }
 
 export async function admin2FAVerify(code: string): Promise<boolean> {
-  const res = await apiFetch<boolean>('/api/admin/2fa/verify', {
+  const res = await apiFetch<boolean>('/api/v1/admin/2fa/verify', {
     method: 'POST',
     body: JSON.stringify({ code }),
   });

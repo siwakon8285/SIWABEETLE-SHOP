@@ -1,3 +1,4 @@
+mod config;
 mod models;
 mod middleware;
 mod routes;
@@ -14,6 +15,16 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use axum::http::{HeaderName, HeaderValue, Method, header::X_CONTENT_TYPE_OPTIONS};
 use tower::ServiceBuilder;
 use std::net::SocketAddr;
+use std::sync::Arc;
+
+use crate::config::AppConfig;
+
+/// Shared application state passed to all handlers
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: sqlx::PgPool,
+    pub config: Arc<AppConfig>,
+}
 
 #[tokio::main]
 async fn main() {
@@ -28,23 +39,27 @@ async fn main() {
         )
         .init();
 
-    // Database connection
-    let database_url = std::env::var("DATABASE_URL")
-        .expect("DATABASE_URL must be set");
+    // Load typed config (panics early with clear messages if required vars are missing)
+    let config = AppConfig::from_env();
+    tracing::info!("Configuration loaded successfully");
 
+    // Database connection
     let pool = PgPoolOptions::new()
         .max_connections(10)
-        .connect(&database_url)
+        .connect(&config.database_url)
         .await
         .expect("Failed to connect to database");
 
     tracing::info!("Connected to database");
 
-    // CORS configuration — restricted to allowed origins only
-    let allowed_origins_str = std::env::var("ALLOWED_ORIGINS")
-        .unwrap_or_else(|_| "http://localhost:3000".to_string());
+    // Build shared application state
+    let app_state = AppState {
+        pool,
+        config: Arc::new(config.clone()),
+    };
 
-    let origins: Vec<HeaderValue> = allowed_origins_str
+    // CORS configuration — restricted to allowed origins only
+    let origins: Vec<HeaderValue> = config.allowed_origins
         .split(',')
         .filter_map(|s| {
             let trimmed = s.trim();
@@ -83,16 +98,16 @@ async fn main() {
 
     // Sensitive routes with STRICT rate limiting (20 req/min/IP)
     let sensitive_routes = Router::new()
-        .route("/api/payment/promptpay", post(routes::generate_promptpay))
-        .route("/api/admin/stock/:id", put(routes::update_stock))
-        .route("/api/admin/products", post(routes::admin_create_product))
-        .route("/api/admin/products/:id", put(routes::admin_update_product).delete(routes::admin_delete_product))
-        .route("/api/admin/orders", get(routes::admin_list_orders))
-        .route("/api/admin/orders/:order_id", put(routes::admin_update_order))
-        .route("/api/admin/analytics", get(routes::admin_analytics))
-        .route("/api/admin/audit-logs", get(routes::admin_list_audit_logs))
-        .route("/api/admin/2fa/setup", post(routes::admin_2fa_setup))
-        .route("/api/admin/2fa/verify", post(routes::admin_2fa_verify))
+        .route("/api/v1/payment/promptpay", post(routes::generate_promptpay))
+        .route("/api/v1/admin/stock/:id", put(routes::update_stock))
+        .route("/api/v1/admin/products", post(routes::admin_create_product))
+        .route("/api/v1/admin/products/:id", put(routes::admin_update_product).delete(routes::admin_delete_product))
+        .route("/api/v1/admin/orders", get(routes::admin_list_orders))
+        .route("/api/v1/admin/orders/:order_id", put(routes::admin_update_order))
+        .route("/api/v1/admin/analytics", get(routes::admin_analytics))
+        .route("/api/v1/admin/audit-logs", get(routes::admin_list_audit_logs))
+        .route("/api/v1/admin/2fa/setup", post(routes::admin_2fa_setup))
+        .route("/api/v1/admin/2fa/verify", post(routes::admin_2fa_verify))
         .layer(axum::middleware::from_fn(crate::middleware::rate_limit::strict_rate_limit));
 
     // Security Headers layer
@@ -109,18 +124,18 @@ async fn main() {
     // Build router with GLOBAL rate limiting (100 req/min/IP)
     let app = Router::new()
         // Public routes
-        .route("/api/products", get(routes::list_products))
-        .route("/api/products/:id", get(routes::get_product))
-        .route("/api/notifications/stock", post(routes::subscribe_stock_notification))
+        .route("/api/v1/products", get(routes::list_products))
+        .route("/api/v1/products/:id", get(routes::get_product))
+        .route("/api/v1/notifications/stock", post(routes::subscribe_stock_notification))
         // Authenticated routes
-        .route("/api/profile", get(routes::get_profile).put(routes::update_profile))
-        .route("/api/orders", get(routes::list_user_orders).post(routes::create_order))
-        .route("/api/orders/:order_id", get(routes::get_order))
-        .route("/api/delivery", get(routes::get_delivery_info).post(routes::upsert_delivery_info))
-        .route("/api/wishlist", get(routes::get_wishlist).post(routes::add_to_wishlist))
-        .route("/api/wishlist/:product_id", delete(routes::remove_from_wishlist))
+        .route("/api/v1/profile", get(routes::get_profile).put(routes::update_profile))
+        .route("/api/v1/orders", get(routes::list_user_orders).post(routes::create_order))
+        .route("/api/v1/orders/:order_id", get(routes::get_order))
+        .route("/api/v1/delivery", get(routes::get_delivery_info).post(routes::upsert_delivery_info))
+        .route("/api/v1/wishlist", get(routes::get_wishlist).post(routes::add_to_wishlist))
+        .route("/api/v1/wishlist/:product_id", delete(routes::remove_from_wishlist))
         // Webhooks (no rate limit — Omise needs reliable delivery)
-        .route("/api/webhooks/omise", post(routes::omise_webhook))
+        .route("/api/v1/webhooks/omise", post(routes::omise_webhook))
         // Health check
         .route("/health", get(|| async { "OK" }))
         // Merge sensitive routes (with strict rate limit)
@@ -131,24 +146,23 @@ async fn main() {
         .layer(cors)
         .layer(security_headers)
         .layer(TraceLayer::new_for_http())
-        .with_state(pool);
+        .with_state(app_state);
 
     // Start server
-    let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
-    let port: u16 = std::env::var("PORT")
-        .unwrap_or_else(|_| "8080".to_string())
-        .parse()
-        .expect("PORT must be a number");
-
-    let addr = SocketAddr::new(host.parse().unwrap(), port);
+    let addr = SocketAddr::new(
+        config.host.parse().expect("HOST must be a valid IP address"),
+        config.port,
+    );
     tracing::info!("🚀 Siwabeetle API running at http://{}", addr);
     tracing::info!("🛡️ Rate limiting active: Global=100/min, Sensitive=20/min per IP");
 
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .expect("Failed to bind TCP listener");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
     .await
-    .unwrap();
+    .expect("Server error");
 }

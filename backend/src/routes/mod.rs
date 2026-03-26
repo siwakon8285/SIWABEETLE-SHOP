@@ -7,6 +7,7 @@ use sqlx::PgPool;
 use chrono::Utc;
 use base64::Engine;
 
+use crate::AppState;
 use crate::middleware::auth::AuthUser;
 use crate::models::*;
 use crate::utils::totp::*;
@@ -37,13 +38,13 @@ async fn log_admin_action(
     }
 }
 
-async fn upload_to_supabase_storage(base64_data: &str) -> Option<String> {
+async fn upload_to_supabase_storage(base64_data: &str, supabase_url: &str, service_key: &str) -> Option<String> {
     if base64_data.starts_with("http") {
         return Some(base64_data.to_string());
     }
 
     if base64_data.is_empty() {
-        return Some("".to_string());
+        return Some(String::new());
     }
 
     let parts: Vec<&str> = base64_data.splitn(2, ',').collect();
@@ -73,8 +74,6 @@ async fn upload_to_supabase_storage(base64_data: &str) -> Option<String> {
 
     let decoded = base64::engine::general_purpose::STANDARD.decode(b64_content).ok()?;
     
-    let supabase_url = std::env::var("SUPABASE_URL").ok()?;
-    let service_key = std::env::var("SUPABASE_SERVICE_KEY").ok()?;
     let bucket = "product-images";
     let filename = format!("{}.{}", uuid::Uuid::new_v4(), extension);
 
@@ -104,23 +103,23 @@ async fn upload_to_supabase_storage(base64_data: &str) -> Option<String> {
 
 /// GET /api/products?category=adult
 pub async fn list_products(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     Query(params): Query<ProductQuery>,
 ) -> Result<Json<ApiResponse<Vec<Product>>>, StatusCode> {
     let products = if let Some(cat) = &params.category {
         if cat == "all" {
             sqlx::query_as::<_, Product>("SELECT * FROM products ORDER BY id")
-                .fetch_all(&pool)
+                .fetch_all(&state.pool)
                 .await
         } else {
             sqlx::query_as::<_, Product>("SELECT * FROM products WHERE category = $1 ORDER BY id")
                 .bind(cat)
-                .fetch_all(&pool)
+                .fetch_all(&state.pool)
                 .await
         }
     } else {
         sqlx::query_as::<_, Product>("SELECT * FROM products ORDER BY id")
-            .fetch_all(&pool)
+            .fetch_all(&state.pool)
             .await
     };
 
@@ -135,12 +134,12 @@ pub async fn list_products(
 
 /// GET /api/products/:id
 pub async fn get_product(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     Path(id): Path<i32>,
 ) -> Result<Json<ApiResponse<Product>>, StatusCode> {
     let product = sqlx::query_as::<_, Product>("SELECT * FROM products WHERE id = $1")
         .bind(id)
-        .fetch_optional(&pool)
+        .fetch_optional(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -156,7 +155,7 @@ pub async fn get_product(
 
 /// POST /api/orders
 pub async fn create_order(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     Json(req): Json<CreateOrderRequest>,
 ) -> Result<Json<ApiResponse<Order>>, StatusCode> {
@@ -171,7 +170,7 @@ pub async fn create_order(
     let total = subtotal + shipping;
 
     // Start transaction
-    let mut tx = pool.begin().await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut tx = state.pool.begin().await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     // Insert order
     let order = sqlx::query_as::<_, Order>(
@@ -233,14 +232,14 @@ pub async fn create_order(
 
 /// GET /api/orders
 pub async fn list_user_orders(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<ApiResponse<Vec<Order>>>, StatusCode> {
     let orders = sqlx::query_as::<_, Order>(
         "SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20"
     )
     .bind(auth.user_id)
-    .fetch_all(&pool)
+    .fetch_all(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -249,7 +248,7 @@ pub async fn list_user_orders(
 
 /// GET /api/orders/:order_id
 pub async fn get_order(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     Path(order_id): Path<String>,
 ) -> Result<Json<ApiResponse<OrderWithItems>>, StatusCode> {
@@ -258,7 +257,7 @@ pub async fn get_order(
     )
     .bind(&order_id)
     .bind(auth.user_id)
-    .fetch_optional(&pool)
+    .fetch_optional(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
     .ok_or(StatusCode::NOT_FOUND)?;
@@ -267,7 +266,7 @@ pub async fn get_order(
         "SELECT * FROM order_items WHERE order_id = $1"
     )
     .bind(order.id)
-    .fetch_all(&pool)
+    .fetch_all(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -280,14 +279,14 @@ pub async fn get_order(
 
 /// GET /api/delivery
 pub async fn get_delivery_info(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<ApiResponse<Option<DeliveryInfo>>>, StatusCode> {
     let info = sqlx::query_as::<_, DeliveryInfo>(
         "SELECT * FROM delivery_info WHERE user_id = $1"
     )
     .bind(auth.user_id)
-    .fetch_optional(&pool)
+    .fetch_optional(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -296,7 +295,7 @@ pub async fn get_delivery_info(
 
 /// POST /api/delivery
 pub async fn upsert_delivery_info(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     Json(req): Json<UpsertDeliveryRequest>,
 ) -> Result<Json<ApiResponse<DeliveryInfo>>, StatusCode> {
@@ -312,7 +311,7 @@ pub async fn upsert_delivery_info(
     .bind(&req.phone)
     .bind(&req.address)
     .bind(&req.note)
-    .fetch_one(&pool)
+    .fetch_one(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -325,14 +324,14 @@ pub async fn upsert_delivery_info(
 
 /// GET /api/wishlist
 pub async fn get_wishlist(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<ApiResponse<Vec<WishlistItem>>>, StatusCode> {
     let items = sqlx::query_as::<_, WishlistItem>(
         "SELECT * FROM wishlist WHERE user_id = $1 ORDER BY created_at DESC"
     )
     .bind(auth.user_id)
-    .fetch_all(&pool)
+    .fetch_all(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -341,7 +340,7 @@ pub async fn get_wishlist(
 
 /// POST /api/wishlist
 pub async fn add_to_wishlist(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     Json(req): Json<WishlistRequest>,
 ) -> Result<Json<ApiResponse<WishlistItem>>, StatusCode> {
@@ -353,7 +352,7 @@ pub async fn add_to_wishlist(
     )
     .bind(auth.user_id)
     .bind(req.product_id)
-    .fetch_optional(&pool)
+    .fetch_optional(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -365,14 +364,14 @@ pub async fn add_to_wishlist(
 
 /// DELETE /api/wishlist/:product_id
 pub async fn remove_from_wishlist(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     Path(product_id): Path<i32>,
 ) -> Result<Json<ApiResponse<bool>>, StatusCode> {
     sqlx::query("DELETE FROM wishlist WHERE user_id = $1 AND product_id = $2")
         .bind(auth.user_id)
         .bind(product_id)
-        .execute(&pool)
+        .execute(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -385,7 +384,7 @@ pub async fn remove_from_wishlist(
 
 /// POST /api/notifications/stock
 pub async fn subscribe_stock_notification(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     Json(req): Json<StockNotificationRequest>,
 ) -> Result<Json<ApiResponse<bool>>, StatusCode> {
     sqlx::query(
@@ -393,7 +392,7 @@ pub async fn subscribe_stock_notification(
     )
     .bind(&req.email)
     .bind(req.product_id)
-    .execute(&pool)
+    .execute(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -406,14 +405,14 @@ pub async fn subscribe_stock_notification(
 
 /// GET /api/profile
 pub async fn get_profile(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<ApiResponse<Profile>>, StatusCode> {
     let profile = sqlx::query_as::<_, Profile>(
         "SELECT * FROM profiles WHERE id = $1"
     )
     .bind(auth.user_id)
-    .fetch_optional(&pool)
+    .fetch_optional(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
     .ok_or(StatusCode::NOT_FOUND)?;
@@ -423,7 +422,7 @@ pub async fn get_profile(
 
 /// PUT /api/profile
 pub async fn update_profile(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     Json(req): Json<serde_json::Value>,
 ) -> Result<Json<ApiResponse<Profile>>, StatusCode> {
@@ -435,7 +434,7 @@ pub async fn update_profile(
         sqlx::query("UPDATE profiles SET username = $1 WHERE id = $2")
             .bind(name)
             .bind(auth.user_id)
-            .execute(&pool)
+            .execute(&state.pool)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     }
@@ -444,14 +443,14 @@ pub async fn update_profile(
         sqlx::query("UPDATE profiles SET avatar = $1 WHERE id = $2")
             .bind(av)
             .bind(auth.user_id)
-            .execute(&pool)
+            .execute(&state.pool)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     }
 
     let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
         .bind(auth.user_id)
-        .fetch_one(&pool)
+        .fetch_one(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -462,10 +461,10 @@ pub async fn update_profile(
 // ADMIN UTILS
 // ==========================================
 
-async fn verify_admin(pool: &PgPool, auth: &AuthUser, headers: &axum::http::HeaderMap, require_2fa: bool) -> Result<Profile, StatusCode> {
+async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::HeaderMap, require_2fa: bool) -> Result<Profile, StatusCode> {
     let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
         .bind(auth.user_id)
-        .fetch_optional(pool)
+        .fetch_optional(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::FORBIDDEN)?;
@@ -483,7 +482,7 @@ async fn verify_admin(pool: &PgPool, auth: &AuthUser, headers: &axum::http::Head
         
         let secret = profile.totp_secret.as_deref().unwrap_or("");
         let decrypted_secret = if !secret.is_empty() {
-            let key = std::env::var("TOTP_ENCRYPTION_KEY").map_err(|_| {
+            let key = Ok::<String, std::env::VarError>(state.config.totp_encryption_key.clone()).map_err(|_| {
                 tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
                 StatusCode::INTERNAL_SERVER_ERROR
             })?;
@@ -513,7 +512,7 @@ async fn verify_admin(pool: &PgPool, auth: &AuthUser, headers: &axum::http::Head
 
 /// PUT /api/admin/stock/:id
 pub async fn update_stock(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     Path(id): Path<i32>,
     Json(req): Json<UpdateStockRequest>,
@@ -521,7 +520,7 @@ pub async fn update_stock(
     // Verify admin
     let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
         .bind(auth.user_id)
-        .fetch_optional(&pool)
+        .fetch_optional(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::FORBIDDEN)?;
@@ -535,25 +534,25 @@ pub async fn update_stock(
     )
     .bind(req.stock)
     .bind(id)
-    .fetch_optional(&pool)
+    .fetch_optional(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
     .ok_or(StatusCode::NOT_FOUND)?;
 
-    log_admin_action(&pool, auth.user_id, "update_stock", "product", &id.to_string(), serde_json::json!({"new_stock": req.stock})).await;
+    log_admin_action(&state.pool, auth.user_id, "update_stock", "product", &id.to_string(), serde_json::json!({"new_stock": req.stock})).await;
 
     Ok(Json(ApiResponse::success(product)))
 }
 
 /// POST /api/admin/products
 pub async fn admin_create_product(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
     Json(req): Json<serde_json::Value>,
 ) -> Result<Json<ApiResponse<Product>>, StatusCode> {
     
-    let _profile = verify_admin(&pool, &auth, &headers, true).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
 
     let name = req.get("name").and_then(|v| v.as_str()).unwrap_or("");
     let category = req.get("category").and_then(|v| v.as_str()).unwrap_or("accessory");
@@ -562,7 +561,7 @@ pub async fn admin_create_product(
     
     // Process image upload
     let final_image_url = if !image.is_empty() {
-        upload_to_supabase_storage(image).await.unwrap_or_else(|| image.to_string())
+        upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key).await.unwrap_or_else(|| image.to_string())
     } else {
         "".to_string()
     };
@@ -583,98 +582,98 @@ pub async fn admin_create_product(
     .bind(stock)
     .bind(description)
     .bind(additional_info)
-    .fetch_one(&pool)
+    .fetch_one(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    log_admin_action(&pool, auth.user_id, "create_product", "product", &product.id.to_string(), serde_json::json!({"name": name})).await;
+    log_admin_action(&state.pool, auth.user_id, "create_product", "product", &product.id.to_string(), serde_json::json!({"name": name})).await;
 
     Ok(Json(ApiResponse::success(product)))
 }
 
 /// PUT /api/admin/products/:id
 pub async fn admin_update_product(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
     Path(id): Path<i32>,
     Json(req): Json<serde_json::Value>,
 ) -> Result<Json<ApiResponse<Product>>, StatusCode> {
     
-    let _profile = verify_admin(&pool, &auth, &headers, true).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
 
     if let Some(name) = req.get("name").and_then(|v| v.as_str()) {
-        sqlx::query("UPDATE products SET name = $1 WHERE id = $2").bind(name).bind(id).execute(&pool).await.ok();
+        sqlx::query("UPDATE products SET name = $1 WHERE id = $2").bind(name).bind(id).execute(&state.pool).await.ok();
     }
     if let Some(category) = req.get("category").and_then(|v| v.as_str()) {
-        sqlx::query("UPDATE products SET category = $1 WHERE id = $2").bind(category).bind(id).execute(&pool).await.ok();
+        sqlx::query("UPDATE products SET category = $1 WHERE id = $2").bind(category).bind(id).execute(&state.pool).await.ok();
     }
     if let Some(price) = req.get("price").and_then(|v| v.as_f64()) {
-        sqlx::query("UPDATE products SET price = $1 WHERE id = $2").bind(rust_decimal::Decimal::try_from(price).unwrap_or_default()).bind(id).execute(&pool).await.ok();
+        sqlx::query("UPDATE products SET price = $1 WHERE id = $2").bind(rust_decimal::Decimal::try_from(price).unwrap_or_default()).bind(id).execute(&state.pool).await.ok();
     }
     if let Some(image) = req.get("image").and_then(|v| v.as_str()) {
         let final_image_url = if !image.is_empty() {
-            upload_to_supabase_storage(image).await.unwrap_or_else(|| image.to_string())
+            upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key).await.unwrap_or_else(|| image.to_string())
         } else {
             "".to_string()
         };
-        sqlx::query("UPDATE products SET image = $1 WHERE id = $2").bind(final_image_url).bind(id).execute(&pool).await.ok();
+        sqlx::query("UPDATE products SET image = $1 WHERE id = $2").bind(final_image_url).bind(id).execute(&state.pool).await.ok();
     }
     if let Some(stock) = req.get("stock").and_then(|v| v.as_i64()) {
-        sqlx::query("UPDATE products SET stock = $1 WHERE id = $2").bind(stock as i32).bind(id).execute(&pool).await.ok();
+        sqlx::query("UPDATE products SET stock = $1 WHERE id = $2").bind(stock as i32).bind(id).execute(&state.pool).await.ok();
     }
     if let Some(desc) = req.get("description").and_then(|v| v.as_str()) {
-        sqlx::query("UPDATE products SET description = $1 WHERE id = $2").bind(desc).bind(id).execute(&pool).await.ok();
+        sqlx::query("UPDATE products SET description = $1 WHERE id = $2").bind(desc).bind(id).execute(&state.pool).await.ok();
     }
     if let Some(add_info) = req.get("additional_info").and_then(|v| v.as_str()) {
-        sqlx::query("UPDATE products SET additional_info = $1 WHERE id = $2").bind(add_info).bind(id).execute(&pool).await.ok();
+        sqlx::query("UPDATE products SET additional_info = $1 WHERE id = $2").bind(add_info).bind(id).execute(&state.pool).await.ok();
     }
 
     let product = sqlx::query_as::<_, Product>("SELECT * FROM products WHERE id = $1")
         .bind(id)
-        .fetch_optional(&pool)
+        .fetch_optional(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    log_admin_action(&pool, auth.user_id, "update_product", "product", &id.to_string(), serde_json::json!({"updates": "partial_update"})).await;
+    log_admin_action(&state.pool, auth.user_id, "update_product", "product", &id.to_string(), serde_json::json!({"updates": "partial_update"})).await;
 
     Ok(Json(ApiResponse::success(product)))
 }
 
 /// DELETE /api/admin/products/:id
 pub async fn admin_delete_product(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
     Path(id): Path<i32>,
 ) -> Result<Json<ApiResponse<bool>>, StatusCode> {
 
-    let _profile = verify_admin(&pool, &auth, &headers, true).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
 
     sqlx::query("DELETE FROM products WHERE id = $1")
         .bind(id)
-        .execute(&pool)
+        .execute(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    log_admin_action(&pool, auth.user_id, "delete_product", "product", &id.to_string(), serde_json::json!({})).await;
+    log_admin_action(&state.pool, auth.user_id, "delete_product", "product", &id.to_string(), serde_json::json!({})).await;
 
     Ok(Json(ApiResponse::success(true)))
 }
 
 /// GET /api/admin/orders
 pub async fn admin_list_orders(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<Order>>>, StatusCode> {
-    let _profile = verify_admin(&pool, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
 
     let orders = sqlx::query_as::<_, Order>(
         "SELECT * FROM orders ORDER BY created_at DESC"
     )
-    .fetch_all(&pool)
+    .fetch_all(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -683,19 +682,19 @@ pub async fn admin_list_orders(
 
 /// PUT /api/admin/orders/:order_id
 pub async fn admin_update_order(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
     Path(order_id): Path<String>,
     Json(req): Json<UpdateOrderRequest>,
 ) -> Result<Json<ApiResponse<Order>>, StatusCode> {
-    let _profile = verify_admin(&pool, &auth, &headers, true).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
 
     if let Some(status) = &req.status {
         sqlx::query("UPDATE orders SET status = $1 WHERE order_id = $2")
             .bind(status)
             .bind(&order_id)
-            .execute(&pool)
+            .execute(&state.pool)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     }
@@ -704,31 +703,31 @@ pub async fn admin_update_order(
         sqlx::query("UPDATE orders SET tracking_number = $1 WHERE order_id = $2")
             .bind(tracking)
             .bind(&order_id)
-            .execute(&pool)
+            .execute(&state.pool)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     }
 
     let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1")
         .bind(&order_id)
-        .fetch_optional(&pool)
+        .fetch_optional(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    log_admin_action(&pool, auth.user_id, "update_order", "order", &order_id, serde_json::json!({"status": req.status, "tracking": req.tracking_number})).await;
+    log_admin_action(&state.pool, auth.user_id, "update_order", "order", &order_id, serde_json::json!({"status": req.status, "tracking": req.tracking_number})).await;
 
     Ok(Json(ApiResponse::success(order)))
 }
 
 /// GET /api/admin/analytics
 pub async fn admin_analytics(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Analytics>>, StatusCode> {
 
-    let _profile = verify_admin(&pool, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
 
     let today = Utc::now().format("%Y-%m-%d").to_string();
     let month = Utc::now().format("%Y-%m").to_string();
@@ -737,7 +736,7 @@ pub async fn admin_analytics(
     let total: (i64, rust_decimal::Decimal) = sqlx::query_as(
         "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders"
     )
-    .fetch_one(&pool)
+    .fetch_one(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -746,7 +745,7 @@ pub async fn admin_analytics(
         "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders WHERE created_at::date = $1::date"
     )
     .bind(&today)
-    .fetch_one(&pool)
+    .fetch_one(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -755,7 +754,7 @@ pub async fn admin_analytics(
         "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders WHERE to_char(created_at, 'YYYY-MM') = $1"
     )
     .bind(&month)
-    .fetch_one(&pool)
+    .fetch_one(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -767,7 +766,7 @@ pub async fn admin_analytics(
          ORDER BY qty DESC
          LIMIT 5"
     )
-    .fetch_all(&pool)
+    .fetch_all(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
     .into_iter()
@@ -787,16 +786,16 @@ pub async fn admin_analytics(
 
 /// GET /api/admin/audit-logs
 pub async fn admin_list_audit_logs(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<AuditLog>>>, StatusCode> {
-    let _profile = verify_admin(&pool, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
 
     let logs = sqlx::query_as::<_, AuditLog>(
         "SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 50"
     )
-    .fetch_all(&pool)
+    .fetch_all(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -810,14 +809,14 @@ pub struct Verify2FaRequest {
 
 /// POST /api/admin/2fa/setup
 pub async fn admin_2fa_setup(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, StatusCode> {
     // Check if admin
     let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
         .bind(auth.user_id)
-        .fetch_optional(&pool)
+        .fetch_optional(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::FORBIDDEN)?;
@@ -834,7 +833,7 @@ pub async fn admin_2fa_setup(
         
         let secret = profile.totp_secret.as_deref().unwrap_or("");
         let decrypted_secret = if !secret.is_empty() {
-            let key = std::env::var("TOTP_ENCRYPTION_KEY").map_err(|_| {
+            let key = Ok::<String, std::env::VarError>(state.config.totp_encryption_key.clone()).map_err(|_| {
                 tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
                 StatusCode::INTERNAL_SERVER_ERROR
             })?;
@@ -856,13 +855,13 @@ pub async fn admin_2fa_setup(
     let email = profile.email.unwrap_or_else(|| "admin@siwabeetle".to_string());
     
     // generate TOTP
-    let (secret, qr_base64) = generate_totp_secret(&email);
-
-    // save encrypted secret, disable until verified with new code
-    let key = std::env::var("TOTP_ENCRYPTION_KEY").map_err(|_| {
-        tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
+    let (secret, qr_base64) = generate_totp_secret(&email).map_err(|e| {
+        tracing::error!("Failed to generate TOTP secret: {}", e);
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
+
+    // save encrypted secret, disable until verified with new code
+    let key = state.config.totp_encryption_key.clone();
     let encrypted_secret = crate::utils::crypto::encrypt(&secret, &key).map_err(|e| {
         tracing::error!("Failed to encrypt totp_secret: {}", e);
         StatusCode::INTERNAL_SERVER_ERROR
@@ -871,11 +870,11 @@ pub async fn admin_2fa_setup(
     sqlx::query("UPDATE profiles SET totp_secret = $1, totp_enabled = false WHERE id = $2")
         .bind(&encrypted_secret)
         .bind(auth.user_id)
-        .execute(&pool)
+        .execute(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    log_admin_action(&pool, auth.user_id, "2fa_re_setup", "admin", &auth.user_id.to_string(), serde_json::json!({})).await;
+    log_admin_action(&state.pool, auth.user_id, "2fa_re_setup", "admin", &auth.user_id.to_string(), serde_json::json!({})).await;
 
     Ok(Json(ApiResponse::success(serde_json::json!({
         "qr_base64": qr_base64,
@@ -885,7 +884,7 @@ pub async fn admin_2fa_setup(
 
 /// POST /api/admin/2fa/verify
 pub async fn admin_2fa_verify(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     auth: AuthUser,
     _headers: axum::http::HeaderMap,
     Json(req): Json<Verify2FaRequest>,
@@ -893,7 +892,7 @@ pub async fn admin_2fa_verify(
     
     let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
         .bind(auth.user_id)
-        .fetch_optional(&pool)
+        .fetch_optional(&state.pool)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::FORBIDDEN)?;
@@ -908,7 +907,7 @@ pub async fn admin_2fa_verify(
     }
 
     let decrypted_secret = {
-        let key = std::env::var("TOTP_ENCRYPTION_KEY").map_err(|_| {
+        let key = Ok::<String, std::env::VarError>(state.config.totp_encryption_key.clone()).map_err(|_| {
             tracing::error!("TOTP_ENCRYPTION_KEY missing from environment");
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
@@ -921,11 +920,11 @@ pub async fn admin_2fa_verify(
     if verify_totp_code(&decrypted_secret, &req.code) {
         sqlx::query("UPDATE profiles SET totp_enabled = true WHERE id = $1")
             .bind(auth.user_id)
-            .execute(&pool)
+            .execute(&state.pool)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
             
-        log_admin_action(&pool, auth.user_id, "2fa_enabled", "admin", &auth.user_id.to_string(), serde_json::json!({})).await;
+        log_admin_action(&state.pool, auth.user_id, "2fa_enabled", "admin", &auth.user_id.to_string(), serde_json::json!({})).await;
         Ok(Json(ApiResponse::success(true)))
     } else {
         Err(StatusCode::UNAUTHORIZED)
@@ -938,10 +937,10 @@ pub async fn admin_2fa_verify(
 
 /// POST /api/payment/promptpay
 pub async fn generate_promptpay(
+    State(state): State<AppState>,
     Json(req): Json<GenerateQrRequest>,
 ) -> Result<Json<ApiResponse<GenerateQrResponse>>, StatusCode> {
-    let secret_key = std::env::var("OMISE_SECRET_KEY")
-        .unwrap_or_else(|_| "".to_string());
+    let secret_key = state.config.omise_secret_key.clone();
 
     if secret_key.is_empty() {
         tracing::error!("OMISE_SECRET_KEY is not configured");
@@ -1025,7 +1024,7 @@ pub async fn generate_promptpay(
 
 /// POST /api/webhooks/omise
 pub async fn omise_webhook(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     Json(payload): Json<OmiseWebhookPayload>,
 ) -> Result<StatusCode, StatusCode> {
     if payload.key == "charge.complete" {
@@ -1041,7 +1040,7 @@ pub async fn omise_webhook(
                 "UPDATE orders SET status = 'paid' WHERE note LIKE $1 AND status = 'pending_payment'"
             )
             .bind(&note_str)
-            .execute(&pool)
+            .execute(&state.pool)
             .await;
         }
     }

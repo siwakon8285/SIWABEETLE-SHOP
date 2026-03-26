@@ -8,18 +8,14 @@ use tokio::sync::OnceCell;
 
 use crate::models::Claims;
 
+use crate::AppState;
+
 /// Cached JWKS decoding key for ES256 verification
 static JWKS_DECODING_KEY: OnceCell<DecodingKey> = OnceCell::const_new();
 
 /// Fetch the JWKS from Supabase and extract the ES256 public key
-async fn get_jwks_key() -> Result<&'static DecodingKey, StatusCode> {
+async fn get_jwks_key(supabase_url: &str) -> Result<&'static DecodingKey, StatusCode> {
     JWKS_DECODING_KEY.get_or_try_init(|| async {
-        let supabase_url = std::env::var("SUPABASE_URL")
-            .unwrap_or_else(|_| {
-                std::env::var("NEXT_PUBLIC_SUPABASE_URL")
-                    .unwrap_or_else(|_| "https://hkfviknxdxdolmqdfzaw.supabase.co".to_string())
-            });
-
         let jwks_url = format!("{}/auth/v1/.well-known/jwks.json", supabase_url);
         tracing::info!("Fetching JWKS from: {}", jwks_url);
 
@@ -68,15 +64,13 @@ pub struct AuthUser {
     pub role: Option<String>,
 }
 
-impl<S> FromRequestParts<S> for AuthUser
-where
-    S: Send + Sync,
+impl FromRequestParts<AppState> for AuthUser
 {
     type Rejection = StatusCode;
 
     fn from_request_parts<'life0, 'life1, 'async_trait>(
         parts: &'life0 mut Parts,
-        _state: &'life1 S,
+        state: &'life1 AppState,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Self, Self::Rejection>> + Send + 'async_trait>>
     where
         'life0: 'async_trait,
@@ -111,13 +105,12 @@ where
             let token_data = match algorithm {
                 // Asymmetric algorithms - use JWKS public key
                 Algorithm::ES256 | Algorithm::ES384 => {
-                    let key = get_jwks_key().await?;
+                    let key = get_jwks_key(&state.config.supabase_url).await?;
                     decode::<Claims>(token, key, &validation)
                 }
                 // Symmetric algorithms - use JWT secret
                 Algorithm::HS256 | Algorithm::HS384 | Algorithm::HS512 => {
-                    let jwt_secret = std::env::var("SUPABASE_JWT_SECRET")
-                        .unwrap_or_else(|_| "super-secret-jwt-token-with-at-least-32-characters-long".to_string());
+                    let jwt_secret = &state.config.supabase_jwt_secret;
                     let key = DecodingKey::from_secret(jwt_secret.as_bytes());
                     decode::<Claims>(token, &key, &validation)
                 }
@@ -148,15 +141,13 @@ where
 #[allow(dead_code)]
 pub struct OptionalAuth(pub Option<AuthUser>);
 
-impl<S> FromRequestParts<S> for OptionalAuth
-where
-    S: Send + Sync,
+impl FromRequestParts<AppState> for OptionalAuth
 {
     type Rejection = StatusCode;
 
     fn from_request_parts<'life0, 'life1, 'async_trait>(
         parts: &'life0 mut Parts,
-        state: &'life1 S,
+        state: &'life1 AppState,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Self, Self::Rejection>> + Send + 'async_trait>>
     where
         'life0: 'async_trait,

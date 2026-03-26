@@ -172,40 +172,40 @@
 ### Public Routes
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/products` | ดึงรายการสินค้าทั้งหมด (filter by `?category=`) |
-| GET | `/api/products/:id` | ดึงสินค้าตาม ID |
-| POST | `/api/notifications/stock` | สมัครรับแจ้งเตือนสินค้ากลับมามีสต็อก |
+| GET | `/api/v1/products` | ดึงรายการสินค้าทั้งหมด (filter by `?category=`) |
+| GET | `/api/v1/products/:id` | ดึงสินค้าตาม ID |
+| POST | `/api/v1/notifications/stock` | สมัครรับแจ้งเตือนสินค้ากลับมามีสต็อก |
 | GET | `/health` | Health check |
 
 ### Authenticated Routes (ต้อง Bearer Token)
 | Method | Path | Description |
 |--------|------|-------------|
-| GET/PUT | `/api/profile` | ดึง/แก้ไขโปรไฟล์ |
-| GET/POST | `/api/orders` | ดูประวัติ/สร้างคำสั่งซื้อ |
-| GET | `/api/orders/:order_id` | ดูรายละเอียดคำสั่งซื้อ |
-| GET/POST | `/api/delivery` | ดู/บันทึกข้อมูลจัดส่ง |
-| GET/POST | `/api/wishlist` | ดู/เพิ่มรายการโปรด |
-| DELETE | `/api/wishlist/:product_id` | ลบรายการโปรด |
-| POST | `/api/payment/promptpay` | สร้าง QR Code PromptPay (ผ่าน Omise) |
+| GET/PUT | `/api/v1/profile` | ดึง/แก้ไขโปรไฟล์ |
+| GET/POST | `/api/v1/orders` | ดูประวัติ/สร้างคำสั่งซื้อ |
+| GET | `/api/v1/orders/:order_id` | ดูรายละเอียดคำสั่งซื้อ |
+| GET/POST | `/api/v1/delivery` | ดู/บันทึกข้อมูลจัดส่ง |
+| GET/POST | `/api/v1/wishlist` | ดู/เพิ่มรายการโปรด |
+| DELETE | `/api/v1/wishlist/:product_id` | ลบรายการโปรด |
+| POST | `/api/v1/payment/promptpay` | สร้าง QR Code PromptPay (ผ่าน Omise) |
 
 ### Admin Routes (ต้อง Bearer Token + role: admin + 2FA)
 | Method | Path | 2FA Required | Description |
 |--------|------|:---:|-------------|
-| PUT | `/api/admin/stock/:id` | ❌ | อัปเดตสต็อก |
-| POST | `/api/admin/products` | ✅ | เพิ่มสินค้า |
-| PUT | `/api/admin/products/:id` | ✅ | แก้ไขสินค้า |
-| DELETE | `/api/admin/products/:id` | ✅ | ลบสินค้า |
-| GET | `/api/admin/orders` | ❌ | ดูคำสั่งซื้อทั้งหมด |
-| PUT | `/api/admin/orders/:order_id` | ✅ | อัปเดตสถานะ/tracking |
-| GET | `/api/admin/analytics` | ❌ | สรุปยอดขาย |
-| GET | `/api/admin/audit-logs` | ❌ | ดูประวัติ audit |
-| POST | `/api/admin/2fa/setup` | ✅* | ตั้งค่า 2FA (ต้องยืนยัน TOTP เดิมถ้าเปิดไว้แล้ว) |
-| POST | `/api/admin/2fa/verify` | ❌ | ยืนยันรหัส 2FA |
+| PUT | `/api/v1/admin/stock/:id` | ❌ | อัปเดตสต็อก |
+| POST | `/api/v1/admin/products` | ✅ | เพิ่มสินค้า |
+| PUT | `/api/v1/admin/products/:id` | ✅ | แก้ไขสินค้า |
+| DELETE | `/api/v1/admin/products/:id` | ✅ | ลบสินค้า |
+| GET | `/api/v1/admin/orders` | ❌ | ดูคำสั่งซื้อทั้งหมด |
+| PUT | `/api/v1/admin/orders/:order_id` | ✅ | อัปเดตสถานะ/tracking |
+| GET | `/api/v1/admin/analytics` | ❌ | สรุปยอดขาย |
+| GET | `/api/v1/admin/audit-logs` | ❌ | ดูประวัติ audit |
+| POST | `/api/v1/admin/2fa/setup` | ✅* | ตั้งค่า 2FA (ต้องยืนยัน TOTP เดิมถ้าเปิดไว้แล้ว) |
+| POST | `/api/v1/admin/2fa/verify` | ❌ | ยืนยันรหัส 2FA |
 
 ### Webhook
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/api/webhooks/omise` | รับ webhook จาก Omise เมื่อชำระเงินสำเร็จ |
+| POST | `/api/v1/webhooks/omise` | รับ webhook จาก Omise เมื่อชำระเงินสำเร็จ |
 
 ---
 
@@ -253,10 +253,11 @@ frontend/src/
 ```
 backend/src/
 ├── main.rs         # Entry point (Axum router, CORS, database pool, server startup)
-├── auth.rs         # JWT verification (ES256 via JWKS + HS256 fallback)
-├── models.rs       # Data models (Product, Profile, Order, OrderItem, DeliveryInfo, etc.)
-├── routes.rs       # All API route handlers (~1000 lines)
-└── totp.rs         # TOTP generation & verification (Google Authenticator)
+├── config.rs       # Typed configuration struct (ศูนย์รวม Environment Variables)
+├── middleware/     # Auth (JWT verification) และ Rate limiting
+├── models/         # Data models (Product, Profile, Order, DeliveryInfo)
+├── routes/         # API route handlers ทั้งหมด
+└── utils/          # TOTP generation & verification และ Crypto functions
 ```
 
 ---
@@ -265,6 +266,7 @@ backend/src/
 
 - **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket (`product-images` แบบ Public) ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
 - **Zero-Trust Backend via RLS:** จากเดิมที่ใช้ Frontend ติดต่อฐานข้อมูลตรง ได้ทำ Database Lockdown จำกัด Read-only ป้องกัน Client-side injection ทุกคำสั่งเปลี่ยนข้อมูลถูกบังคับให้วิ่งผ่าน Rust Backend + Supabase Service_Role Key เท่านั้น
+- **AGENTS.md & OWASP Strict Compliance:** โค้ด Backend ถูกคลีนอัปอย่างสมบูรณ์แบบ ไร้ `unwrap()` ในส่วน Production logic (เปลี่ยนเป็น `Result` เพื่อป้องกัน Server Panic), ดึง Environment Variables ผ่าน `config.rs` (Typed Config) เพียงจุดเดียว, และบังคับใช้ API Versioning (`/api/v1/`) ทุกเส้นทาง
 - **CORS & CSP Handling:** นำไปใช้จริงอย่างเข้มงวด
   - **CORS บน Axum:** จำกัดเฉพาะระบุโดเมน (ผ่าน `ALLOWED_ORIGINS`) ไม่เปิด Any ป้องกันการดึงข้อมูลจากเว็บเถื่อน
   - **CSP บน Next.js:** ล็อก `img-src` แบบชี้เจาะจงไปที่ `*.supabase.co` และ `*.omise.co` รวมถึงล็อก `connect-src` เฉพาะ Server ของระบบ ปิดช่องโหว่ XSS ระดับสูง
@@ -352,19 +354,25 @@ backend/src/
 | `rust_decimal` | 1 |
 | `base64` | 0.22.1 |
 
-### Rust Backend (Axum)
-มีบางส่วนที่ Frontend ติดต่อกับ Supabase โดยตรงโดยไม่ผ่าน Rust Backend ครับ ขอสรุปให้ชัดเจนเลย:
-✅ ผ่าน Backend (Rust/Axum)
-สินค้า CRUD (เพิ่ม/แก้/ลบ/ดูสินค้า)
-ออเดอร์ทั้งหมด (สร้าง/ดึงรายการ/อัปเดตสถานะ)
-Wishlist (เพิ่ม/ลบ/ดึง)
-ที่อยู่จัดส่ง (Delivery Info)
-ชำระเงิน (Omise PromptPay QR)
-อัปเดตโปรไฟล์ (ชื่อ/รูป)
-Admin 2FA (Setup/Verify)
-Admin Actions ที่ต้องการ 2FA
-Webhook จาก Omise
-⚡ ติดต่อ Supabase โดยตรง (ไม่ผ่าน Backend)
-Authentication (Login/Signup/Logout) — ใช้ supabase.auth.signInWithPassword() จากฝั่ง Frontend ตรงๆ เลยครับ เพราะ Supabase Auth ถูกออกแบบมาให้ทำงานฝั่ง Client โดยเฉพาะ
-Session Management — การเช็ค/รีเฟรช Token ก็ทำผ่าน Supabase SDK ฝั่ง Client
-ส่วนการ เขียนข้อมูล (INSERT/UPDATE/DELETE) ทั้งหมดจะถูกบังคับให้ผ่าน Backend ครับ เพราะเราตั้ง RLS (Row Level Security) ไว้แบบ Read-only สำหรับ Client — หมายความว่า Frontend อ่านข้อมูลบางอย่างจาก Supabase ได้ แต่จะแก้ไขข้อมูลตรงไม่ได้เลย ต้องผ่าน Rust Backend ที่ใช้ service_role key เท่านั้นครับ 🛡️
+
+---
+
+## 12. Trust Boundaries & Data Flow
+
+เพื่ออธิบายขอบเขตการเข้าถึงข้อมูลของระบบ (Zero-Trust Architecture) การเชื่อมต่อระหว่างแหล่งข้อมูลขอกำหนดรูปแบบให้ชัดเจนดังนี้:
+
+### 12.1 การสื่อสารที่ผ่าน Backend (Rust/Axum)
+การกระทำที่มีผลต่อข้อมูลที่มีความท้าทายด้านความปลอดภัย ทรานแซคชันหลัก และการจัดการสิทธิ์ ต้องวิ่งผ่าน Backend เพื่อตรวจสอบผ่าน JWT Auth และ 2FA เท่านั้น:
+- สินค้า (Product CRUD)
+- คำสั่งซื้อทั้งหมด (Order Creation, Syncing, Status update)
+- รายการโปรดแบบ Sync (Wishlist ข้ามอุปกรณ์)
+- บันทึกส่วนบุคคล (ที่อยู่จัดส่ง, อัปเดตข้อมูล Profile)
+- การสร้างและแฮนด์เดิล Payment QR
+- เครื่องมือ Admin (รวมตรวจสอบ 2FA/Audit Logs)
+
+### 12.2 การสื่อสารกับ Supabase ฝั่ง Client (Frontend)
+เพื่อลดภาระของ Backend ระบบมีการใช้งาน Supabase Client SDK เฉพาะเท่าที่จำเป็นสำหรับการจัดการเซสชั่น:
+- **Authentication:** `signInWithPassword()`, ล็อกอินด้วย Google, Log out
+- **Session Management:** การเช็คและรีเฟรช Token อัตโนมัติด้วย Supabase Auth
+
+**หมายเหตุสำคัญด้าน RLS:** การเขียนข้อมูล (INSERT/UPDATE/DELETE) บนตารางหลักทั้งหมดถูกตั้งค่า Row Level Security (RLS) ไว้ให้เป็น Read-only สำหรับ Client ดังนั้น Client แม้จะมี Token ก็ไม่สามารถปรับแก้ข้อมูลใน Database ตรงๆ ได้ จะต้องไป Execute ผ่าน API ฝั่ง Backend ที่ถือสิทธิ์ระดับ Service_Role Key เท่านั้น 🛡️
