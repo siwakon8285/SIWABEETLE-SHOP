@@ -1,0 +1,122 @@
+use axum::{
+    extract::{Path, State},
+    Json,
+};
+use crate::{
+    state::AppState,
+    errors::AppError,
+    middleware::auth::AuthUser,
+    models::{Order, OrderItem},
+    schemas::{ApiResponse, CreateOrderRequest, OrderWithItems},
+};
+
+/// POST /api/v1/orders
+pub async fn create_order(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<CreateOrderRequest>,
+) -> Result<Json<ApiResponse<Order>>, AppError> {
+    // Generate order ID: use UUID to prevent guessing order ID
+    let order_id_str = uuid::Uuid::new_v4().to_string();
+
+    // Calculate totals
+    let subtotal: rust_decimal::Decimal = req.items.iter()
+        .map(|i| i.price * rust_decimal::Decimal::from(i.quantity))
+        .sum();
+    let shipping = rust_decimal::Decimal::from(100);
+    let total = subtotal + shipping;
+
+    // Start transaction
+    let mut tx = state.pool.begin().await?;
+
+    // Insert order
+    let order = sqlx::query_as::<_, Order>(
+        "INSERT INTO orders (order_id, user_id, subtotal, shipping, total, status, note)
+         VALUES ($1, $2, $3, $4, $5, 'pending_payment', $6)
+         RETURNING *"
+    )
+    .bind(&order_id_str)
+    .bind(auth.user_id)
+    .bind(subtotal)
+    .bind(shipping)
+    .bind(total)
+    .bind(&req.note)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    // Insert order items and reduce stock
+    for item in &req.items {
+        let item_subtotal = item.price * rust_decimal::Decimal::from(item.quantity);
+
+        sqlx::query(
+            "INSERT INTO order_items (order_id, product_id, product_name, price, quantity, subtotal)
+             VALUES ($1, $2, $3, $4, $5, $6)"
+        )
+        .bind(order.id)
+        .bind(item.product_id)
+        .bind(&item.product_name)
+        .bind(item.price)
+        .bind(item.quantity)
+        .bind(item_subtotal)
+        .execute(&mut *tx)
+        .await?;
+
+        // Reduce stock
+        let result = sqlx::query("UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1")
+            .bind(item.quantity)
+            .bind(item.product_id)
+            .execute(&mut *tx)
+            .await?;
+            
+        if result.rows_affected() == 0 {
+            // Stock insufficient or product not found
+            tracing::warn!("Insufficient stock for product id {}", item.product_id);
+            tx.rollback().await.ok();
+            return Err(AppError::BadRequest("Insufficient stock".to_string()));
+        }
+    }
+
+    tx.commit().await?;
+
+    Ok(Json(ApiResponse::success(order)))
+}
+
+/// GET /api/v1/orders
+pub async fn list_user_orders(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<ApiResponse<Vec<Order>>>, AppError> {
+    let orders = sqlx::query_as::<_, Order>(
+        "SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20"
+    )
+    .bind(auth.user_id)
+    .fetch_all(&state.pool)
+    .await?;
+
+    Ok(Json(ApiResponse::success(orders)))
+}
+
+/// GET /api/v1/orders/:order_id
+pub async fn get_order(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(order_id): Path<String>,
+) -> Result<Json<ApiResponse<OrderWithItems>>, AppError> {
+    let order = sqlx::query_as::<_, Order>(
+        "SELECT * FROM orders WHERE order_id = $1 AND user_id = $2"
+    )
+    .bind(&order_id)
+    .bind(auth.user_id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(AppError::NotFound("Order not found".to_string()))?;
+
+    let items = sqlx::query_as::<_, OrderItem>(
+        "SELECT * FROM order_items WHERE order_id = $1"
+    )
+    .bind(order.id)
+    .fetch_all(&state.pool)
+    .await?;
+
+    Ok(Json(ApiResponse::success(OrderWithItems { order, items })))
+}

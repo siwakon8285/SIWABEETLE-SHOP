@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-03-26
+**Last Updated:** 2026-03-30
 
 ---
 
@@ -252,12 +252,14 @@ frontend/src/
 
 ```
 backend/src/
-├── main.rs         # Entry point (Axum router, CORS, database pool, server startup)
+├── main.rs         # Entry point (Axum router, CORS, API wiring, server startup)
 ├── config.rs       # Typed configuration struct (ศูนย์รวม Environment Variables)
+├── errors.rs       # Centralized AppError (แปลง Internal/DB Error ไม่ให้ Leak ออกไปสู่ Client)
+├── state.rs        # AppState สำหรับแชร์ Database Pool และ Config ไปยัง Handlers
+├── handlers/       # Business logic แยกตามโดเมนแบบ 1 งานต่อ 1 ไฟล์ (products, orders, admin ฯลฯ)
 ├── middleware/     # Auth (JWT verification) และ Rate limiting
-├── models/         # Data models (Product, Profile, Order, DeliveryInfo)
-├── routes/         # API route handlers ทั้งหมด
-└── utils/          # TOTP generation & verification และ Crypto functions
+├── models/         # Database Models (เฉพาะ Data Object ที่ดึงจาก DB ด้วย FromRow)
+├── schemas/        # API Request/Response Schemas (DTO) ปิดกั้นฟิลด์อ่อนไหว
 ```
 
 ---
@@ -267,6 +269,8 @@ backend/src/
 - **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket (`product-images` แบบ Public) ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
 - **Zero-Trust Backend via RLS:** จากเดิมที่ใช้ Frontend ติดต่อฐานข้อมูลตรง ได้ทำ Database Lockdown จำกัด Read-only ป้องกัน Client-side injection ทุกคำสั่งเปลี่ยนข้อมูลถูกบังคับให้วิ่งผ่าน Rust Backend + Supabase Service_Role Key เท่านั้น
 - **AGENTS.md & OWASP Strict Compliance:** โค้ด Backend ถูกคลีนอัปอย่างสมบูรณ์แบบ ไร้ `unwrap()` ในส่วน Production logic (เปลี่ยนเป็น `Result` เพื่อป้องกัน Server Panic), ดึง Environment Variables ผ่าน `config.rs` (Typed Config) เพียงจุดเดียว, และบังคับใช้ API Versioning (`/api/v1/`) ทุกเส้นทาง
+- **Modular Domain Architecture:** เปลี่ยนจากการเขียน Handler รวมศูนย์เป็นโฟลเดอร์ `handlers/` แยกตามแต่ละโดเมนอย่างชัดเจน รวมถึงแยก `models/` (โครงสร้าง DB) ออกจาก `schemas/` (โครงสร้าง Request/Response Payload) ป้องกันปัญหา Data Leakagem ที่ไม่ได้ตั้งใจ
+- **Centralized AppError:** ปรับการทำงานของการขว้าง Error เป็น `AppError` ส่วนกลาง เพื่อให้ HTTP Response มีมาตรฐานเดียวกัน และซ่อนเร้น Error Log จริงของ Database บน Backend ไม่ให้ส่งถึง Client
 - **CORS & CSP Handling:** นำไปใช้จริงอย่างเข้มงวด
   - **CORS บน Axum:** จำกัดเฉพาะระบุโดเมน (ผ่าน `ALLOWED_ORIGINS`) ไม่เปิด Any ป้องกันการดึงข้อมูลจากเว็บเถื่อน
   - **CSP บน Next.js:** ล็อก `img-src` แบบชี้เจาะจงไปที่ `*.supabase.co` และ `*.omise.co` รวมถึงล็อก `connect-src` เฉพาะ Server ของระบบ ปิดช่องโหว่ XSS ระดับสูง
@@ -313,6 +317,7 @@ backend/src/
 | `HOST` | Server bind address (default: 0.0.0.0) |
 | `PORT` | Server port (default: 8080) |
 | `OMISE_SECRET_KEY` | Omise payment API key |
+| `OMISE_WEBHOOK_SECRET` | Secret สำหรับตรวจสอบ Webhook Signature จาก Omise |
 | `TOTP_ENCRYPTION_KEY` | AES-256-GCM 32-byte hex key สำหรับเข้ารหัส `totp_secret` |
 
 ### Frontend (.env.local)

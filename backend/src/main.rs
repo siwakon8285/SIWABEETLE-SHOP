@@ -1,8 +1,13 @@
 mod config;
-mod models;
+mod errors;
+mod handlers;
 mod middleware;
+mod models;
 mod routes;
-mod utils;
+mod schemas;
+mod state;
+
+pub use state::AppState;
 
 use axum::{
     routing::{get, post, put, delete},
@@ -19,12 +24,7 @@ use std::sync::Arc;
 
 use crate::config::AppConfig;
 
-/// Shared application state passed to all handlers
-#[derive(Clone)]
-pub struct AppState {
-    pub pool: sqlx::PgPool,
-    pub config: Arc<AppConfig>,
-}
+
 
 #[tokio::main]
 async fn main() {
@@ -98,16 +98,16 @@ async fn main() {
 
     // Sensitive routes with STRICT rate limiting (20 req/min/IP)
     let sensitive_routes = Router::new()
-        .route("/api/v1/payment/promptpay", post(routes::generate_promptpay))
-        .route("/api/v1/admin/stock/:id", put(routes::update_stock))
-        .route("/api/v1/admin/products", post(routes::admin_create_product))
-        .route("/api/v1/admin/products/:id", put(routes::admin_update_product).delete(routes::admin_delete_product))
-        .route("/api/v1/admin/orders", get(routes::admin_list_orders))
-        .route("/api/v1/admin/orders/:order_id", put(routes::admin_update_order))
-        .route("/api/v1/admin/analytics", get(routes::admin_analytics))
-        .route("/api/v1/admin/audit-logs", get(routes::admin_list_audit_logs))
-        .route("/api/v1/admin/2fa/setup", post(routes::admin_2fa_setup))
-        .route("/api/v1/admin/2fa/verify", post(routes::admin_2fa_verify))
+        .route("/api/v1/payment/promptpay", post(handlers::generate_promptpay))
+        .route("/api/v1/admin/stock/:id", put(handlers::update_stock))
+        .route("/api/v1/admin/products", post(handlers::admin_create_product))
+        .route("/api/v1/admin/products/:id", put(handlers::admin_update_product).delete(handlers::admin_delete_product))
+        .route("/api/v1/admin/orders", get(handlers::admin_list_orders))
+        .route("/api/v1/admin/orders/:order_id", put(handlers::admin_update_order))
+        .route("/api/v1/admin/analytics", get(handlers::admin_analytics))
+        .route("/api/v1/admin/audit-logs", get(handlers::admin_list_audit_logs))
+        .route("/api/v1/admin/2fa/setup", post(handlers::admin_2fa_setup))
+        .route("/api/v1/admin/2fa/verify", post(handlers::admin_2fa_verify))
         .layer(axum::middleware::from_fn(crate::middleware::rate_limit::strict_rate_limit));
 
     // Security Headers layer
@@ -124,18 +124,18 @@ async fn main() {
     // Build router with GLOBAL rate limiting (100 req/min/IP)
     let app = Router::new()
         // Public routes
-        .route("/api/v1/products", get(routes::list_products))
-        .route("/api/v1/products/:id", get(routes::get_product))
-        .route("/api/v1/notifications/stock", post(routes::subscribe_stock_notification))
+        .route("/api/v1/products", get(handlers::list_products))
+        .route("/api/v1/products/:id", get(handlers::get_product))
+        .route("/api/v1/notifications/stock", post(handlers::subscribe_stock_notification))
         // Authenticated routes
-        .route("/api/v1/profile", get(routes::get_profile).put(routes::update_profile))
-        .route("/api/v1/orders", get(routes::list_user_orders).post(routes::create_order))
-        .route("/api/v1/orders/:order_id", get(routes::get_order))
-        .route("/api/v1/delivery", get(routes::get_delivery_info).post(routes::upsert_delivery_info))
-        .route("/api/v1/wishlist", get(routes::get_wishlist).post(routes::add_to_wishlist))
-        .route("/api/v1/wishlist/:product_id", delete(routes::remove_from_wishlist))
+        .route("/api/v1/profile", get(handlers::get_profile).put(handlers::update_profile))
+        .route("/api/v1/orders", get(handlers::list_user_orders).post(handlers::create_order))
+        .route("/api/v1/orders/:order_id", get(handlers::get_order))
+        .route("/api/v1/delivery", get(handlers::get_delivery_info).post(handlers::upsert_delivery_info))
+        .route("/api/v1/wishlist", get(handlers::get_wishlist).post(handlers::add_to_wishlist))
+        .route("/api/v1/wishlist/:product_id", delete(handlers::remove_from_wishlist))
         // Webhooks (no rate limit — Omise needs reliable delivery)
-        .route("/api/v1/webhooks/omise", post(routes::omise_webhook))
+        .route("/api/v1/webhooks/omise", post(handlers::omise_webhook))
         // Health check
         .route("/health", get(|| async { "OK" }))
         // Merge sensitive routes (with strict rate limit)
