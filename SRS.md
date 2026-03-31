@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-03-30
+**Last Updated:** 2026-03-31
 
 ---
 
@@ -257,10 +257,23 @@ backend/src/
 ├── errors.rs       # Centralized AppError (แปลง Internal/DB Error ไม่ให้ Leak ออกไปสู่ Client)
 ├── state.rs        # AppState สำหรับแชร์ Database Pool และ Config ไปยัง Handlers
 ├── handlers/       # Business logic แยกตามโดเมนแบบ 1 งานต่อ 1 ไฟล์ (products, orders, admin ฯลฯ)
-├── middleware/     # Auth (JWT verification) และ Rate limiting
+├── middleware/     # Auth (JWT), Rate limiting, Crypto (AES-256-GCM) และ TOTP
 ├── models/         # Database Models (เฉพาะ Data Object ที่ดึงจาก DB ด้วย FromRow)
 ├── schemas/        # API Request/Response Schemas (DTO) ปิดกั้นฟิลด์อ่อนไหว
 ```
+
+### 7.1 Handler Files
+| ไฟล์ | ความรับผิดชอบ |
+|------|---------------|
+| `products.rs` | ดึงรายการสินค้า, สินค้ารายตัว |
+| `orders.rs` | สร้างคำสั่งซื้อ, ดูประวัติ, ดูรายละเอียด |
+| `admin.rs` | CRUD สินค้า, จัดการออเดอร์, Analytics, 2FA, Audit Logs |
+| `payment.rs` | สร้าง PromptPay QR ผ่าน Omise API |
+| `webhooks.rs` | รับ Omise webhook เพื่อ auto-confirm payment |
+| `profile.rs` | ดู/แก้ไขโปรไฟล์ผู้ใช้ |
+| `delivery.rs` | CRUD ที่อยู่จัดส่ง |
+| `wishlist.rs` | CRUD รายการโปรด |
+| `notifications.rs` | ลงทะเบียนแจ้งเตือนสินค้ากลับมามีสต็อก |
 
 ---
 
@@ -291,6 +304,8 @@ backend/src/
 - **Cart Hydration Guard:** เพิ่ม `cartLoading` state ใน `useCart` hook เพื่อป้องกันปัญหา "ไม่มีสินค้าในตะกร้า" แว็บขณะ localStorage ยังไม่โหลดเสร็จ
 - **Request Loop Prevention (Stability Fix):** แก้ไขปัญหา Infinite Request Loop ในหน้า Profile โดยเปลี่ยนการเช็ค Dependency จาก Object `user` เป็น `user.id` เพื่อป้องกัน HTTP 429 Error และลดภาระของเซิร์ฟเวอร์
 - **Responsive Layout Optimization:** ปรับปรุงหน้า Product Detail ให้รองรับหน้าจอคอมพิวเตอร์กว้างถึง `1200px` และจัดวางรูปภาพแบบ Top-left เพื่อให้เนื้อหาและปุ่มสั่งซื้ออยู่ในตำแหน่งที่เข้าถึงง่ายที่สุด (Above the fold)
+- **Auth Refresh Token Recovery:** ป้องกัน `AuthApiError: Invalid Refresh Token` จากการแสดงผล Error บนหน้าจอ โดยเพิ่มการตรวจ error จาก `getSession()` ใน `useAuth` hook — หาก refresh token หมดอายุหรือ invalid ระบบจะ sign out เงียบๆ และเคลียร์ session ทั้งหมดทันที แทนที่จะ throw error ให้ผู้ใช้เห็น
+- **Crypto & TOTP Consolidation:** ย้ายไฟล์ `crypto.rs` (AES-256-GCM encryption) และ `totp.rs` (TOTP generation/verification) จากโฟลเดอร์ `utils/` เข้ารวมอยู่ใน `middleware/` เพื่อให้โครงสร้างของ Backend ตรงตาม AGENTS.md อย่างสมบูรณ์ โดยไม่มีโมดูลนอกเหนือจากที่ระบุไว้
 
 ---
 

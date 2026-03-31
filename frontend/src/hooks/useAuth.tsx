@@ -76,8 +76,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    // Get initial session — handle stale refresh tokens gracefully
+    supabase.auth.getSession().then(({ data: { session }, error }) => {
+      if (error) {
+        // Invalid or expired refresh token — clear session silently
+        console.warn('Session expired or invalid, clearing auth state:', error.message);
+        supabase.auth.signOut().catch(() => {});
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
@@ -86,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }).catch((err) => {
       console.warn('Failed to get session:', err);
+      supabase.auth.signOut().catch(() => {});
       setSession(null);
       setUser(null);
       setProfile(null);
