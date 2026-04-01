@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import { useCart } from '@/hooks/useCart';
@@ -14,31 +14,9 @@ export default function PaymentPage() {
   const router = useRouter();
 
   const [qrImageUrl, setQrImageUrl] = useState<string | null>(null);
-  const [isLoadingQr, setIsLoadingQr] = useState(true);
+  const [isLoadingQr, setIsLoadingQr] = useState(false);
   const [chargeId, setChargeId] = useState<string | null>(null);
-
-  useEffect(() => {
-    async function loadQrCode() {
-      if (grandTotal > 0) {
-        setIsLoadingQr(true);
-        try {
-          const res = await generatePromptPayQR(grandTotal);
-          if (res && res.qr_image_url) {
-            setQrImageUrl(res.qr_image_url);
-            setChargeId(res.charge_id);
-          } else {
-            showToast('ไม่สามารถสร้าง QR Code ได้', 'error');
-          }
-        } catch (error) {
-          console.error("Error loading QR:", error);
-          showToast('เกิดข้อผิดพลาดในการเชื่อมต่อระบบชำระเงิน', 'error');
-        } finally {
-          setIsLoadingQr(false);
-        }
-      }
-    }
-    loadQrCode();
-  }, [grandTotal]);
+  const [orderId, setOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -47,9 +25,11 @@ export default function PaymentPage() {
     }
   }, [user, loading, router, showToast]);
 
-  if (loading || !user || cartLoading) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner"></div></div>;
+  if (loading || !user || cartLoading) {
+    return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner"></div></div>;
+  }
 
-  if (cart.length === 0) {
+  if (cart.length === 0 && !orderId) {
     return (
       <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
         <div className="glass" style={{ padding: '40px 30px', textAlign: 'center', maxWidth: '400px' }}>
@@ -64,7 +44,7 @@ export default function PaymentPage() {
     );
   }
 
-  const handleConfirmPayment = async () => {
+  const handleCreateOrderAndQr = async () => {
     if (!user) {
       showToast('กรุณาเข้าสู่ระบบก่อนทำการสั่งซื้อ', 'warning');
       router.push('/auth/login');
@@ -72,29 +52,45 @@ export default function PaymentPage() {
     }
 
     try {
+      setIsLoadingQr(true);
       const items = cart.map(item => ({
         product_id: item.product.id,
-        product_name: item.product.name,
-        price: item.product.price,
         quantity: item.qty,
       }));
 
-      // NOTE: Here you could ideally pass the chargeId into the database order if you wanted to track it
-      const note = chargeId ? `Charge ID: ${chargeId}` : '';
-      const order = await createOrder(items, note);
-
-      if (order) {
-        clearCart();
-        showToast(`สั่งซื้อสำเร็จ! รหัสคำสั่งซื้อ: ${order.order_id}`);
-        // Open Facebook for payment confirmation
-        window.open('https://www.facebook.com/siwakorn.bunde.2024', '_blank');
-        router.push('/profile');
-      } else {
+      const order = await createOrder(items);
+      if (!order) {
         showToast('ไม่สามารถสร้างคำสั่งซื้อได้', 'error');
+        return;
       }
-    } catch {
+
+      const payment = await generatePromptPayQR(order.order_id);
+      if (!payment?.qr_image_url) {
+        showToast('ไม่สามารถสร้าง QR Code ได้', 'error');
+        return;
+      }
+
+      setOrderId(order.order_id);
+      setQrImageUrl(payment.qr_image_url);
+      setChargeId(payment.charge_id);
+      clearCart();
+      showToast(`สร้างคำสั่งซื้อและ QR สำเร็จ: ${order.order_id}`);
+    } catch (error) {
+      console.error('Error creating order payment:', error);
       showToast('เกิดข้อผิดพลาด กรุณาลองใหม่', 'error');
+    } finally {
+      setIsLoadingQr(false);
     }
+  };
+
+  const handleOpenFacebook = () => {
+    if (!orderId) {
+      showToast('กรุณาสร้างคำสั่งซื้อก่อน', 'warning');
+      return;
+    }
+
+    window.open('https://www.facebook.com/siwakorn.bunde.2024', '_blank');
+    showToast(`ส่งเลขคำสั่งซื้อ ${orderId} ให้ร้านเพื่อตรวจสอบการชำระเงินได้เลย`);
   };
 
   return (
@@ -105,7 +101,6 @@ export default function PaymentPage() {
           ชำระเงินด้วย PromptPay
         </h2>
 
-        {/* Order Summary — render first for fast LCP */}
         <div style={{ background: 'rgba(0,0,0,0.2)', padding: '15px', borderRadius: '12px', marginBottom: '20px' }}>
           {cart.map(item => (
             <div key={item.product.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
@@ -127,18 +122,23 @@ export default function PaymentPage() {
           </div>
         </div>
 
-        {/* QR Code Image — loads async, no longer the LCP element */}
         <div style={{ textAlign: 'center', marginBottom: '20px', minHeight: '280px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           {isLoadingQr ? (
-             <div style={{
-               width: '280px', height: '280px',
-               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-               borderRadius: '16px', border: '2px solid var(--glass-border)',
-               background: 'rgba(255,255,255,0.05)', gap: '12px'
-             }}>
-               <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '2rem', color: 'var(--light-moss)' }}></i>
-               <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>กำลังสร้าง QR Code...</span>
-             </div>
+            <div style={{
+              width: '280px',
+              height: '280px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '16px',
+              border: '2px solid var(--glass-border)',
+              background: 'rgba(255,255,255,0.05)',
+              gap: '12px',
+            }}>
+              <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '2rem', color: 'var(--light-moss)' }}></i>
+              <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>กำลังสร้างคำสั่งซื้อและ QR Code...</span>
+            </div>
           ) : qrImageUrl ? (
             <img
               src={qrImageUrl}
@@ -147,30 +147,53 @@ export default function PaymentPage() {
             />
           ) : (
             <div style={{
-              width: '280px', height: '280px',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              borderRadius: '16px', border: '2px solid var(--glass-border)',
-              background: 'rgba(245,158,11,0.1)', color: '#f59e0b'
+              width: '280px',
+              height: '280px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '16px',
+              border: '2px solid var(--glass-border)',
+              background: 'rgba(245,158,11,0.1)',
+              color: '#f59e0b',
             }}>
-               <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: '2rem', marginBottom: '10px' }}></i>
-               <p>ไม่สามารถโหลด QR Code ได้</p>
+              <i className="fa-solid fa-receipt" style={{ fontSize: '2rem', marginBottom: '10px' }}></i>
+              <p>กดปุ่มด้านล่างเพื่อสร้าง QR Code ที่ผูกกับออเดอร์จริง</p>
             </div>
           )}
         </div>
 
+        {orderId && (
+          <p style={{ textAlign: 'center', marginBottom: '12px', fontSize: '0.9rem' }}>
+            เลขคำสั่งซื้อ: <strong>{orderId}</strong>
+          </p>
+        )}
+
+        {chargeId && (
+          <p style={{ textAlign: 'center', marginBottom: '12px', fontSize: '0.8rem', opacity: 0.7 }}>
+            Charge ID: {chargeId}
+          </p>
+        )}
+
         <p style={{ textAlign: 'center', fontWeight: 600, marginBottom: '15px' }}>
-          ชื่อบัญชี: นายศิวกร บุณดี (PromptPay)
+          ชื่อบัญชี: นายศิวกร บุนดี (PromptPay)
         </p>
 
-        {/* Warning */}
         <div style={{ background: 'rgba(245,158,11,0.1)', padding: '12px', borderRadius: '8px', marginBottom: '20px', fontSize: '0.85rem', display: 'flex', gap: '10px', alignItems: 'center', border: '1px solid rgba(245,158,11,0.2)' }}>
           <i className="fa-solid fa-triangle-exclamation" style={{ color: '#f59e0b' }}></i>
-          <span>กรุณาชำระยอดเงินด้วย PromptPay ให้เรียบร้อยก่อนกดยืนยัน</span>
+          <span>ระบบจะสร้าง QR จากยอดของออเดอร์จริงเท่านั้น และร้านจะยืนยันการชำระเงินจากเลขคำสั่งซื้อกับรายการโอน</span>
         </div>
 
-        <button className="btn-primary" style={{ width: '100%' }} onClick={handleConfirmPayment}>
-          <i className="fa-solid fa-check"></i> ยืนยันการชำระเงินที่ Facebook
-        </button>
+        {!qrImageUrl ? (
+          <button className="btn-primary" style={{ width: '100%' }} onClick={handleCreateOrderAndQr} disabled={isLoadingQr}>
+            <i className="fa-solid fa-receipt"></i> สร้างคำสั่งซื้อและ QR PromptPay
+          </button>
+        ) : (
+          <button className="btn-primary" style={{ width: '100%' }} onClick={handleOpenFacebook}>
+            <i className="fa-solid fa-check"></i> แจ้งร้านหลังโอนผ่าน Facebook
+          </button>
+        )}
       </div>
     </div>
   );

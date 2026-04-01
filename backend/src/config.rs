@@ -8,6 +8,7 @@ pub struct AppConfig {
     pub supabase_service_key: String,
     pub supabase_jwt_secret: String,
     pub omise_secret_key: String,
+    pub omise_webhook_secret: String,
     pub totp_encryption_key: String,
     pub allowed_origins: String,
     pub host: String,
@@ -30,6 +31,8 @@ impl AppConfig {
                 .unwrap_or_else(|_| "super-secret-jwt-token-with-at-least-32-characters-long".to_string()),
             omise_secret_key: std::env::var("OMISE_SECRET_KEY")
                 .expect("OMISE_SECRET_KEY must be set"),
+            omise_webhook_secret: std::env::var("OMISE_WEBHOOK_SECRET")
+                .unwrap_or_default(),
             totp_encryption_key: std::env::var("TOTP_ENCRYPTION_KEY")
                 .expect("TOTP_ENCRYPTION_KEY must be set"),
             allowed_origins: std::env::var("ALLOWED_ORIGINS")

@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-03-31
+**Last Updated:** 2026-04-01
 
 ---
 
@@ -83,7 +83,7 @@
 
 ### 2.4 Checkout & Payment (ระบบชำระเงิน)
 
-- **PromptPay QR Integration:** เชื่อมต่อกับ Omise API (ผ่าน Backend) เปลี่ยนสกุลเงินเป็น Satang และสร้าง Dynamic QR Code ตามยอดสั่งซื้อ
+- **PromptPay QR Integration:** เชื่อมต่อกับ Omise API (ผ่าน Backend) เปลี่ยนสกุลเงินเป็น Satang และสร้าง Dynamic QR Code ตามยอดสั่งซื้อ พร้อมระบบเช็คออเดอร์ซ้ำซ้อน (Idempotent Payment) เพื่อหลีกเลี่ยงการสร้าง Charge ID ใหม่ให้เปลืองทรัพยากร
 - **LCP Optimized Payment Page:** หน้าชำระเงินถูกออกแบบให้แสดง Order Summary (text) ก่อน QR Code เพื่อลด Largest Contentful Paint (LCP) จาก ~18 วินาที เหลือ ~1 วินาที พร้อม Loading Skeleton ระหว่างโหลดหน้า
 - **Transaction Flow:** ใช้ "การแจ้งโอนผ่าน Facebook" เพิ่ม Touchpoint เพื่อให้ผู้ดูแลร้านค้า (แอดมิน) ช่วยตรวจสอบความถูกต้องและคอนเฟิร์มก่อนแพ็คของลงกล่อง
 - **Omise Webhook:** รองรับ webhook สำหรับ auto-confirm payment ในอนาคต
@@ -139,7 +139,7 @@
 | :-------------------- | :------------------------------------------------ | :-------------------------------------------------------------------------- |
 | `profiles`            | ข้อมูลผู้ใช้, สิทธิ์เข้าถึง และรหัสลับความปลอดภัย | `id`, `username`, `email`, `role`, `totp_enabled`, `totp_secret`            |
 | `products`            | รายการสินค้าร้าน Siwabeetle                       | `id`, `name`, `category`, `price`, `image`, `stock`, `description`, `additional_info`, `is_featured`, `is_new`, `is_bestseller`, `gallery_images` |
-| `orders`              | ประวัติใบเสร็จสั่งซื้อและสถานะพัสดุ               | `id`, `order_id` (UUID), `user_id`, `subtotal`, `shipping`, `total`, `status`, `tracking_number`, `note` |
+| `orders`              | ประวัติใบเสร็จสั่งซื้อและสถานะพัสดุ               | `id`, `order_id` (UUID), `user_id`, `subtotal`, `shipping`, `total`, `status`, `tracking_number`, `note`, `omise_charge_id`, `omise_qr_image_url`, `payment_amount`, `paid_at` |
 | `order_items`         | รายละเอียดสินค้าย่อยในบิลแต่ละใบ                  | `id`, `order_id`, `product_id`, `product_name`, `price`, `quantity`, `subtotal` |
 | `delivery_info`       | ที่อยู่จัดส่งลูกค้า                               | `id`, `user_id`, `full_name`, `phone`, `address`, `note`                    |
 | `wishlist`            | คอลเลกชันสินค้ากดหัวใจของลูกค้า                   | `id`, `user_id`, `product_id`                                               |
@@ -306,7 +306,7 @@ backend/src/
 - **Responsive Layout Optimization:** ปรับปรุงหน้า Product Detail ให้รองรับหน้าจอคอมพิวเตอร์กว้างถึง `1200px` และจัดวางรูปภาพแบบ Top-left เพื่อให้เนื้อหาและปุ่มสั่งซื้ออยู่ในตำแหน่งที่เข้าถึงง่ายที่สุด (Above the fold)
 - **Auth Refresh Token Recovery:** ป้องกัน `AuthApiError: Invalid Refresh Token` จากการแสดงผล Error บนหน้าจอ โดยเพิ่มการตรวจ error จาก `getSession()` ใน `useAuth` hook — หาก refresh token หมดอายุหรือ invalid ระบบจะ sign out เงียบๆ และเคลียร์ session ทั้งหมดทันที แทนที่จะ throw error ให้ผู้ใช้เห็น
 - **Crypto & TOTP Consolidation:** ย้ายไฟล์ `crypto.rs` (AES-256-GCM encryption) และ `totp.rs` (TOTP generation/verification) จากโฟลเดอร์ `utils/` เข้ารวมอยู่ใน `middleware/` เพื่อให้โครงสร้างของ Backend ตรงตาม AGENTS.md อย่างสมบูรณ์ โดยไม่มีโมดูลนอกเหนือจากที่ระบุไว้
-
+- **Idempotent Payment Generation:** ออกแบบให้ระบบชำระเงิน PromptPay (Omise) มีการตรวจสอบ `omise_charge_id` ที่เคยถูกสร้างไว้แล้ว หากมีระบบจะทำการ Return รูป QR Code อันเดิมกลับไปให้ Client เพื่อไม่ให้ระบบต้องเสียเวลาและโควต้า API สร้าง Charge ใหม่สำหรับ Order เดิมซ้ำซ้อน
 ---
 
 ## 9. Security Headers (next.config.ts)

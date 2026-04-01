@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS orders (
     -- statuses: pending_payment, confirmed, preparing, shipped, delivered, cancelled
     tracking_number VARCHAR(100),
     note TEXT,
+    omise_charge_id TEXT UNIQUE,
+    omise_qr_image_url TEXT,
+    payment_amount DECIMAL(10, 2),
+    paid_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );

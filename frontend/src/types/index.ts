@@ -1,4 +1,4 @@
-// ==========================================
+﻿// ==========================================
 // TypeScript Types for Siwabeetle Shop
 // ==========================================
 
@@ -30,6 +30,15 @@ export interface Profile {
   updated_at?: string;
 }
 
+export type OrderStatus =
+  | 'pending_payment'
+  | 'paid'
+  | 'confirmed'
+  | 'preparing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
+
 export interface Order {
   id: string;
   order_id: string;
@@ -40,18 +49,14 @@ export interface Order {
   status: OrderStatus;
   tracking_number?: string;
   note?: string;
+  omise_charge_id?: string;
+  omise_qr_image_url?: string;
+  payment_amount?: number;
+  paid_at?: string;
   created_at?: string;
   updated_at?: string;
   items?: OrderItem[];
 }
-
-export type OrderStatus =
-  | 'pending_payment'
-  | 'confirmed'
-  | 'preparing'
-  | 'shipped'
-  | 'delivered'
-  | 'cancelled';
 
 export interface OrderItem {
   id: number;
@@ -107,7 +112,6 @@ export interface TopProduct {
   revenue: number;
 }
 
-// Category labels
 export const CATEGORY_LABELS: Record<string, string> = {
   all: 'ทั้งหมด',
   adult: 'เต็มวัย',
@@ -116,9 +120,9 @@ export const CATEGORY_LABELS: Record<string, string> = {
   accessory: 'อุปกรณ์',
 };
 
-// Order status labels
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   pending_payment: 'รอชำระเงิน',
+  paid: 'ชำระเงินแล้ว',
   confirmed: 'ยืนยันแล้ว',
   preparing: 'กำลังเตรียมจัดส่ง',
   shipped: 'จัดส่งแล้ว',
@@ -128,6 +132,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 
 export const STATUS_COLORS: Record<OrderStatus, string> = {
   pending_payment: '#f59e0b',
+  paid: '#14b8a6',
   confirmed: '#3b82f6',
   preparing: '#8b5cf6',
   shipped: '#06b6d4',

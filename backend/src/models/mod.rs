@@ -60,6 +60,10 @@ pub struct Order {
     pub status: String,
     pub tracking_number: Option<String>,
     pub note: Option<String>,
+    pub omise_charge_id: Option<String>,
+    pub omise_qr_image_url: Option<String>,
+    pub payment_amount: Option<rust_decimal::Decimal>,
+    pub paid_at: Option<DateTime<Utc>>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
 }

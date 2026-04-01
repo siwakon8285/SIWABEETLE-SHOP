@@ -17,8 +17,6 @@ pub struct CreateOrderRequest {
 #[derive(Debug, Deserialize)]
 pub struct CreateOrderItemRequest {
     pub product_id: i32,
-    pub product_name: String,
-    pub price: rust_decimal::Decimal,
     pub quantity: i32,
 }
 

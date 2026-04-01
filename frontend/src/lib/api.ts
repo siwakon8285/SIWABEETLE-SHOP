@@ -131,7 +131,7 @@ export async function fetchProduct(id: number): Promise<Product | null> {
 // Order API
 // ==========================================
 
-export async function createOrder(items: { product_id: number; product_name: string; price: number; quantity: number }[], note?: string): Promise<Order | null> {
+export async function createOrder(items: { product_id: number; quantity: number }[], note?: string): Promise<Order | null> {
   const res = await apiFetch<Order>('/api/v1/orders', {
     method: 'POST',
     body: JSON.stringify({ items, note }),
@@ -153,10 +153,10 @@ export async function fetchOrder(orderId: string): Promise<Order | null> {
 // Payment API
 // ==========================================
 
-export async function generatePromptPayQR(amount: number): Promise<{ qr_image_url: string; charge_id: string } | null> {
-  const res = await apiFetch<{ qr_image_url: string; charge_id: string }>('/api/v1/payment/promptpay', {
+export async function generatePromptPayQR(orderId: string): Promise<{ order_id: string; qr_image_url: string; charge_id: string } | null> {
+  const res = await apiFetch<{ order_id: string; qr_image_url: string; charge_id: string }>('/api/v1/payment/promptpay', {
     method: 'POST',
-    body: JSON.stringify({ amount }),
+    body: JSON.stringify({ order_id: orderId }),
   });
   return res.data || null;
 }
