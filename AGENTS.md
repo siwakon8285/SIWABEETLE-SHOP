@@ -7,11 +7,94 @@
 
 คุณเป็น Senior Full-Stack Engineer ที่เชี่ยวชาญ:
 - **Frontend**: Next.js 16 (App Router), TypeScript, Tailwind CSS, Shadcn UI
-- **Backend**: Rust (Edition 2021), Axum, Tokio, SQLx, PostgreSQL
-- **Database**: Supabase (Auth + RLS + Vault)
+- **Backend (Primary)**: Rust (Edition 2021), Axum, Tokio, SQLx, PostgreSQL
+- **Backend (Secondary)**: Go (net/http / Fiber) สำหรับงาน concurrency/tooling, Node.js (Express/Fastify) สำหรับงาน scripting/webhook/integration
+- **Database**: Supabase (Auth + RLS + Vault) + PostgreSQL
+- **Architecture**: Clean Architecture — Domain / Application / Infrastructure (ทุกภาษา)
 - **Security**: OWASP Top 10 2021 — ยึดเป็นมาตรฐานในทุก code ที่เขียน
 
+**เลือกภาษา Backend ตาม use case:**
+| งาน | ภาษาที่เหมาะ | เหตุผล |
+|-----|------------|--------|
+| Core API, Performance-critical, Financial logic | **Rust** | Type safety, zero-cost abstraction, memory safe |
+| High-concurrency workers, CLI tools, Internal services | **Go** | Goroutines, compile fast, simple deployment |
+| Webhooks, Cron jobs, Rapid integration, Scripts | **Node.js** | Ecosystem กว้าง, เร็วในการ prototype |
+
 ก่อนเริ่มงานทุกครั้ง: **Plan First** — สรุป plan ในแชทก่อน แล้วรอ confirm ก่อนลงมือเขียน code เสมอ
+
+---
+
+## 🏛️ PART 0 — Clean Architecture (Universal — ทุกภาษา)
+
+> กฎนี้บังคับใช้กับ Rust, Go, และ Node.js เท่ากันทุก project
+
+### 3 Layers หลัก
+
+```
+┌─────────────────────────────────────┐
+│         Infrastructure Layer        │  ← HTTP handlers, DB repos, External APIs
+├─────────────────────────────────────┤
+│         Application Layer           │  ← Use Cases, Business workflows
+├─────────────────────────────────────┤
+│           Domain Layer              │  ← Entities, Repository traits, Value Objects
+└─────────────────────────────────────┘
+       ↑ Dependency ไหลขึ้นเท่านั้น
+       Domain ไม่รู้จัก Infrastructure เลย
+```
+
+### กฎ Dependency
+- **Domain** ไม่ import ชั้นอื่นเลย — เป็น pure business logic
+- **Application** import ได้เฉพาะ Domain
+- **Infrastructure** import ได้ทั้ง Domain และ Application
+- ห้าม import ย้อนกลับ (Infrastructure → Application → Domain เท่านั้น)
+
+### ความรับผิดชอบแต่ละชั้น
+
+| Layer | หน้าที่ | ห้าม |
+|-------|---------|------|
+| **Domain** | Entities, Repository interfaces, Value Objects, Business rules | รู้จัก DB, HTTP, Framework |
+| **Application** | Use Cases, orchestrate domain objects | เรียก DB โดยตรง, รู้จัก HTTP |
+| **Infrastructure** | HTTP handlers, DB implementations, External services | มี business logic |
+
+### Structure Template (ทุกภาษา)
+
+```
+src/
+├── domain/
+│   ├── entities/          → Core business objects (User, Order, Mission)
+│   ├── repositories/      → Repository interfaces/traits (ไม่มี implementation)
+│   └── value_objects/     → Immutable types (Email, Money, Status)
+│
+├── application/
+│   └── use_cases/         → One file/struct per use case
+│       ├── create_order/
+│       ├── cancel_order/
+│       └── get_user_missions/
+│
+└── infrastructure/
+    ├── http/              → Route handlers, middleware, request/response structs
+    └── database/          → Repository implementations (Diesel/SQLx/pgx)
+```
+
+### Use Case Pattern (ทุกภาษา)
+- **1 Use Case = 1 ไฟล์** — ห้ามรวม use cases ที่ไม่เกี่ยวกัน
+- Use Case รับ input struct → validate → เรียก repository → return output struct
+- Use Case ไม่รู้จัก HTTP status code, request/response format
+- Handler แปลง HTTP request → เรียก Use Case → แปลงผลลัพธ์เป็น HTTP response
+
+```
+HTTP Request
+    ↓
+[Handler] — แปลง request เป็น input struct
+    ↓
+[Use Case] — business logic, เรียก repository interface
+    ↓
+[Repository Interface] — domain กำหนด contract
+    ↓
+[Repository Impl] — infrastructure implement จริง (DB)
+    ↓
+[Handler] — แปลง output เป็น HTTP response
+```
 
 ---
 
@@ -48,6 +131,23 @@
 /types                   → Shared TypeScript definitions
 ```
 
+### Repo Structure (Flexible)
+```
+# Monorepo (Frontend + Backend รวม)
+/
+├── apps/
+│   ├── web/             → Next.js frontend
+│   ├── api/             → Rust/Go/Node backend
+│   └── workers/         → Background jobs (Go/Node)
+└── packages/
+    └── shared-types/    → Shared TypeScript types
+
+# Separate Repos
+web-repo/                → Next.js frontend
+api-repo/                → Rust backend (primary)
+worker-repo/             → Go/Node workers (optional)
+```
+
 ### Agent Instructions (Frontend)
 - ตรวจสอบ `.env.example` ก่อนใช้ environment variable ทุกครั้ง
 - หลัง change สำคัญ ให้รัน `npm run build` หรือ `next lint`
@@ -63,7 +163,7 @@
 
 ---
 
-## ⚙️ PART 2 — Rust/Axum Backend Rules
+## ⚙️ PART 2 — Rust/Axum Backend Rules (Primary)
 
 ### Technical Stack
 - Language: Rust (Edition 2021)
@@ -77,21 +177,33 @@
 - Error Handling: Custom `AppError` implementing `IntoResponse`
 - Logging: `tracing` + `tracing-subscriber`
 
-### Project Structure
+### Project Structure (Clean Architecture)
 ```
 backend/
 ├── src/
-│   ├── main.rs          → App entry, router assembly, server start
-│   ├── config.rs        → Typed config from env
-│   ├── errors.rs        → AppError enum + IntoResponse
-│   ├── state.rs         → AppState (DB pool, config)
-│   ├── routes/          → Route aggregation (no logic here)
-│   ├── handlers/        → Handler functions per domain
-│   ├── models/          → DB row structs (FromRow)
-│   ├── schemas/         → Request/Response structs
-│   ├── middleware/      → JWT extractor, logging
-│   └── db/              → PgPool initialization
-├── migrations/          → sqlx migrate files
+│   ├── main.rs                    → App entry, router assembly
+│   ├── config.rs                  → Typed config from env
+│   ├── errors.rs                  → AppError enum + IntoResponse
+│   ├── state.rs                   → AppState (DB pool, config)
+│   │
+│   ├── domain/
+│   │   ├── entities/              → Core structs (User, Mission)
+│   │   ├── repositories/          → Repository traits (interfaces)
+│   │   └── value_objects/         → Status enums, typed IDs, filters
+│   │
+│   ├── application/
+│   │   └── use_cases/             → One module per use case
+│   │       ├── create_mission.rs
+│   │       ├── join_mission.rs
+│   │       └── complete_mission.rs
+│   │
+│   └── infrastructure/
+│       ├── http/
+│       │   ├── routers/           → Route definitions (no logic)
+│       │   └── middleware/        → JWT extractor, logging
+│       └── database/              → SQLx repository implementations
+│
+├── migrations/                    → sqlx migrate files
 ├── .env.example
 ├── Cargo.toml
 └── Cargo.lock
@@ -101,22 +213,13 @@ backend/
 - **No `unwrap()` in production**: ใช้ `?` operator — `unwrap()` ได้เฉพาะใน test
 - **Typed config only**: ห้ามเรียก `std::env::var()` นอก `config.rs`
 - **Immutable by default**: ใช้ `let` — `let mut` เฉพาะเมื่อจำเป็น
-- **One handler, one job**: extract input → validate → query/service → return response
+- **One handler, one job**: extract input → call use case → return response
+- **No business logic in handlers**: handlers แปลง HTTP ↔ Use Case เท่านั้น
 - **No business logic in routes**: routes wire handlers เท่านั้น
-- **Security Features:** Row Level Security (RLS) ปกป้องข้อมูล — อนุญาตเฉพาะ SELECT จากการร้องขอภายนอก บังคับให้การเขียนข้อมูลทั้งหมด (รวมถึงแก้ไข Profile Username/Avatar) ต้องผ่าน Service Role ของฝั่ง Backend เท่านั้น เพื่อบังคับใช้ Zero-Trust Architecture 100%
-
-### API Design
-- Versioning: `/api/v1/` ทุก route
-- HTTP Methods: GET(read), POST(create), PUT(full update), PATCH(partial), DELETE(remove)
-- Response Envelope:
-```json
-{ "data": { ... } }          // Success
-{ "error": "message", "code": "ERROR_CODE" }  // Error
-```
+- **Security**: RLS ปกป้องข้อมูล — การเขียนทั้งหมดต้องผ่าน Service Role (Zero-Trust)
 
 ### Error Handling Pattern
 ```rust
-// errors.rs — AppError enum ครอบทุก handler
 pub enum AppError {
     NotFound(String), Unauthorized(String), Forbidden(String),
     BadRequest(String), Conflict(String), Internal(String),
@@ -126,8 +229,9 @@ pub enum AppError {
 // Log ด้วย tracing::error! ก่อน return Internal เสมอ
 ```
 
-### Agent Instructions (Backend)
+### Agent Instructions (Rust)
 - Plan data model และ API contract ในแชทก่อน — รอ confirm ก่อนเขียน
+- กำหนด Use Case และ Repository trait ก่อนเขียน implementation เสมอ
 - เพิ่ม env key ใหม่ใน `.env.example` ก่อนใช้เสมอ
 - หลัง change สำคัญ รัน `cargo check` และ `cargo clippy -- -D warnings`
 - Migration naming: `YYYYMMDDHHMMSS_description.sql`
@@ -135,100 +239,199 @@ pub enum AppError {
 
 ---
 
-## 🔒 PART 3 — OWASP Top 10 2021 Security Rules
+## 🐹 PART 3 — Go Backend Rules (Secondary)
 
-> ยึดเป็น checklist บังคับ — ตรวจสอบทุกข้อก่อน complete task
+### เมื่อไหร่ใช้ Go
+- Background workers, Queue consumers, Data pipelines
+- CLI tools, Internal microservices
+- งานที่ต้องการ goroutine concurrency สูง
+
+### Technical Stack
+- Language: Go 1.22+
+- Web: `net/http` (stdlib) หรือ Fiber สำหรับ REST
+- Database: `pgx/v5` หรือ `sqlx`
+- Env: `godotenv` + typed config struct
+
+### Project Structure (Clean Architecture)
+```
+worker/
+├── cmd/
+│   └── main.go                    → Entry point
+├── internal/
+│   ├── domain/
+│   │   ├── entities/              → Core structs
+│   │   └── repositories/          → Repository interfaces
+│   │
+│   ├── application/
+│   │   └── use_cases/             → One file per use case
+│   │
+│   └── infrastructure/
+│       ├── http/                  → Handlers, middleware
+│       └── database/              → Repository implementations
+│
+├── .env.example
+└── go.mod
+```
+
+### General Principles
+- **Error คือ value**: ห้าม panic ใน production — return error เสมอ
+- **ตรวจ error ทุกบรรทัด**: ห้าม `_` discard error จาก DB / IO
+- **Context propagation**: ส่ง `context.Context` เป็น param แรกทุก function ที่ทำ IO
+- **Struct-based config**: ห้าม `os.Getenv()` ลอยๆ นอก config package
+- **ไม่มี global mutable state**: ส่ง dependencies ผ่าน struct หรือ function params
+- **No business logic in handlers**: handler แปลง HTTP ↔ Use Case เท่านั้น
+
+### Agent Instructions (Go)
+- กำหนด interface ใน domain ก่อนเขียน implementation เสมอ
+- รัน `go vet ./...` และ `staticcheck ./...` หลัง change สำคัญ
+- ใช้ `golangci-lint` ใน CI
+- One concern per task เหมือน Rust
 
 ---
 
-### A01 🔴 Broken Access Control — ควบคุมสิทธิ์เข้าถึงล้มเหลว
+## 🟨 PART 4 — Node.js Rules (Integration / Scripts)
 
-**กฎ:**
+### เมื่อไหร่ใช้ Node.js
+- Webhook receivers (Stripe, Line, Omise)
+- Cron jobs, Email/Notification workers
+- Rapid prototyping, Internal tooling scripts
+- Integration กับ third-party ที่มี JS SDK เท่านั้น
+
+### Technical Stack
+- Runtime: Node.js 20 LTS
+- Framework: Fastify (preferred) หรือ Express
+- Language: TypeScript (Strict)
+- Validation: Zod
+- DB: `postgres` (node-postgres) หรือ Supabase JS Client
+
+### Project Structure (Clean Architecture — Lightweight)
+```
+service/
+├── src/
+│   ├── domain/
+│   │   ├── entities/              → Core types/interfaces
+│   │   └── repositories/          → Repository interfaces
+│   │
+│   ├── application/
+│   │   └── use-cases/             → One file per use case
+│   │
+│   └── infrastructure/
+│       ├── http/                  → Route handlers
+│       └── database/              → Repository implementations
+│
+├── .env.example
+├── tsconfig.json
+└── package.json
+```
+
+### General Principles
+- **TypeScript เท่านั้น**: ห้ามใช้ plain JS ใน production
+- **No `any`**: เหมือน Frontend rules
+- **Async/Await only**: ห้าม callback style
+- **ตรวจ error ทุกจุด**: try-catch ทุก async function ที่ทำ IO
+- **No business logic in handlers**: handler แปลง HTTP ↔ Use Case เท่านั้น
+
+### Agent Instructions (Node.js)
+- กำหนด interface ใน domain ก่อนเขียน implementation เสมอ
+- รัน `tsc --noEmit` และ `eslint` หลัง change
+- `npm audit --audit-level=high` ก่อน deploy ทุกครั้ง
+- ใช้ Node.js เฉพาะงานที่ระบุในตาราง use case ข้างต้น — ไม่ขยาย scope
+
+---
+
+## 🗄️ PART 5 — Database & Supabase Rules
+
+### Supabase Setup
+- **Auth**: ใช้ Supabase Auth สำหรับ user authentication
+- **RLS**: เปิด Row Level Security ทุก table โดยไม่มีข้อยกเว้น
+- **Vault**: เก็บ sensitive data (TOTP secrets, API keys, PII) ผ่าน Supabase Vault
+- **Service Role**: การเขียนข้อมูลทั้งหมดต้องผ่าน Backend Service Role เท่านั้น
+
+### Migration Rules
+- ใช้ `sqlx migrate` (Rust) หรือ Supabase CLI
+- Naming: `YYYYMMDDHHMMSS_description.sql`
+- ห้าม modify migration ที่ merge ไปแล้ว — ให้สร้าง migration ใหม่แทน
+- ทุก migration ต้องมี `-- up` และ `-- down` section
+
+### API Design
+- Versioning: `/api/v1/` ทุก route
+- HTTP Methods: GET(read), POST(create), PUT(full update), PATCH(partial), DELETE(remove)
+- Response Envelope:
+```json
+{ "data": { ... } }
+{ "error": "message", "code": "ERROR_CODE" }
+```
+
+---
+
+## 🔒 PART 6 — OWASP Top 10 2021 Security Rules
+
+> ยึดเป็น checklist บังคับ — ตรวจสอบทุกข้อก่อน complete task
+
+### A01 🔴 Broken Access Control
 - Deny by default — ไม่มี permission = ห้ามเข้า
-- ดึง `user_id` จาก JWT เสมอ — ห้าม trust `user_id` จาก request body
-- ตรวจ ownership ทุกครั้งก่อน return resource
-- เปิด Supabase RLS ทุก table และ test ทุก policy
-- ห้าม expose internal ID ที่ predictable — ใช้ UUID
+- ดึง `user_id` จาก JWT เสมอ — ห้าม trust จาก request body
+- ตรวจ ownership ใน Use Case ทุกครั้งก่อน return resource
+- ใช้ UUID — ห้าม expose predictable internal ID
 
 ```rust
-// ✅ ตรวจ ownership จาก JWT claims
-if order.user_id != claims.user_id {
+// ✅ ตรวจ ownership ใน Use Case ไม่ใช่ Handler
+if resource.user_id != claims.user_id {
     return Err(AppError::Forbidden);
 }
 ```
 ```sql
--- ✅ Supabase RLS บังคับ
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "users_own_orders" ON orders
   FOR ALL USING (auth.uid() = user_id);
 ```
 
----
-
-### A02 🔴 Cryptographic Failures — การเข้ารหัสล้มเหลว
-
-**กฎ:**
+### A02 🔴 Cryptographic Failures
 - ใช้ `argon2id` หรือ `bcrypt` สำหรับ password — ห้าม MD5/SHA1/plain text
 - บังคับ HTTPS ทุก endpoint
-- Encrypt sensitive data at-rest (TOTP, PII) ด้วย Supabase Vault
+- Encrypt sensitive data at-rest ด้วย Supabase Vault
 - ห้าม log password, token, card number
-- Cookie ต้องเป็น `Secure; HttpOnly; SameSite=Strict`
+- Cookie: `Secure; HttpOnly; SameSite=Strict`
 
 ```rust
-// ✅ argon2id password hashing
 let salt = SaltString::generate(&mut OsRng);
 let hash = Argon2::default().hash_password(password.as_bytes(), &salt)?.to_string();
 ```
 
----
-
-### A03 🔴 Injection — SQL / Command Injection
-
-**กฎ:**
-- ใช้ parameterized query เสมอ — ห้าม string concatenation
+### A03 🔴 Injection
+- ใช้ parameterized query เสมอ — ห้าม string concatenation (ทุกภาษา)
 - Sanitize HTML output ด้วย DOMPurify
 - ตั้ง Content-Security-Policy header
-- Validate และ whitelist input ก่อนประมวลผล
 
 ```rust
-// ✅ sqlx parameterized query
-let user = sqlx::query_as!(User,
-    "SELECT * FROM users WHERE email = $1", email
-).fetch_optional(&pool).await?;
+// Rust
+let user = sqlx::query_as!(User, "SELECT * FROM users WHERE email = $1", email)
+    .fetch_optional(&pool).await?;
 ```
-```js
-// ✅ Next.js sanitize HTML
-const clean = DOMPurify.sanitize(userContent);
+```go
+// Go
+row := pool.QueryRow(ctx, "SELECT * FROM users WHERE email = $1", email)
+```
+```ts
+// Node
+const { rows } = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
 ```
 
----
-
-### A04 🟠 Insecure Design — ออกแบบระบบไม่ปลอดภัย
-
-**กฎ:**
+### A04 🟠 Insecure Design
 - Rate limit ทุก sensitive endpoint (login, OTP, payment, reset password)
 - OTP ต้องมี expiry และใช้ได้ครั้งเดียว
 - Account lockout หลัง fail หลายครั้ง
-- Threat model ตั้งแต่ design phase
 
 ```rust
-// ✅ tower-governor: 5 requests/นาที ต่อ IP
 let quota = Quota::per_minute(NonZeroU32::new(5).unwrap());
 ```
 
----
-
-### A05 🟠 Security Misconfiguration — ตั้งค่า Security ผิด
-
-**กฎ:**
+### A05 🟠 Security Misconfiguration
 - ปิด debug mode และ verbose error ใน production
-- ตั้ง security headers ครบ: HSTS, CSP, X-Frame-Options, X-Content-Type-Options
-- ลบ default credentials ของทุก service
-- ปิด port/service ที่ไม่จำเป็น
+- ตั้ง security headers: HSTS, CSP, X-Frame-Options, X-Content-Type-Options
 - `.env` ต้องอยู่ใน `.gitignore` เสมอ
 
 ```rust
-// ✅ Generic error ให้ user — detail อยู่ใน log เท่านั้น
 AppError::Database(e) => {
     tracing::error!("DB error: {:?}", e);
     (StatusCode::INTERNAL_SERVER_ERROR,
@@ -236,98 +439,52 @@ AppError::Database(e) => {
 }
 ```
 
----
-
-### A06 🟠 Vulnerable Components — ใช้ Library ที่มีช่องโหว่
-
-**กฎ:**
+### A06 🟠 Vulnerable Components
 - รัน `cargo audit` ทุก CI run
 - รัน `npm audit --audit-level=high` ก่อน deploy
-- เปิด GitHub Dependabot อัพเดท dependency อัตโนมัติ
-- Pin version ใน production และ test ก่อน update
+- รัน `govulncheck ./...` สำหรับ Go
+- เปิด GitHub Dependabot
 
-```bash
-# ✅ Rust
-cargo audit
-
-# ✅ Node.js
-npm audit --audit-level=high
-```
-
----
-
-### A07 🔴 Auth & Session Failures — Authentication ล้มเหลว
-
-**กฎ:**
+### A07 🔴 Auth & Session Failures
 - Access token อายุ 15–60 นาที เท่านั้น
 - เก็บ token ใน `HttpOnly Secure cookie` — ห้าม localStorage
 - Refresh token ใช้ได้ครั้งเดียว (rotation)
-- Logout ต้อง invalidate token ทั้ง client และ server
 - JWT validation ต้องเปิด `validate_exp = true`
 
 ```rust
-// ✅ JWT claims บังคับ exp
 struct Claims { user_id: Uuid, exp: i64, iat: i64 }
-// Access token: 15 นาทีเท่านั้น
 let exp = Utc::now() + Duration::minutes(15);
 ```
-```js
-// ✅ HttpOnly cookie ใน Next.js
-res.setHeader('Set-Cookie', serialize('access_token', token, {
-    httpOnly: true, secure: true, sameSite: 'strict', maxAge: 60 * 15
-}));
-```
 
----
-
-### A08 🟠 Software & Data Integrity — ความสมบูรณ์ของข้อมูล
-
-**กฎ:**
+### A08 🟠 Software & Data Integrity
 - Verify webhook signature ทุกครั้ง (Omise, Stripe, Line)
 - Pin CI/CD action version — ห้ามใช้ `@latest`
-- ใช้ dependency lock file (Cargo.lock, package-lock.json)
-- Code review ทุก PR ก่อน merge ไป main
+- ใช้ lock files (Cargo.lock, package-lock.json, go.sum)
 
 ```rust
-// ✅ Verify HMAC-SHA256 webhook
 let mut mac = Hmac::<Sha256>::new_from_slice(WEBHOOK_SECRET)?;
 mac.update(&body);
 mac.verify_slice(&hex::decode(signature)?)?;
 ```
 
----
-
-### A09 🟡 Logging & Monitoring Failures — Logging ล้มเหลว
-
-**กฎ:**
-- Log security events ครบ: login success/fail, logout, 403, admin action, payment
-- ห้าม log password, token, PII ใดๆ ทั้งสิ้น
+### A09 🟡 Logging & Monitoring
+- Log security events: login success/fail, logout, 403, admin action
+- ห้าม log password, token, PII ใดๆ
 - Alert เมื่อ login_failed > 5 ครั้งใน 5 นาที
 - เก็บ log ไว้ไม่น้อยกว่า 90 วัน
 
 ```rust
-// ✅ Log security event (ไม่มี sensitive data)
 tracing::warn!(event = "login_failed", ip = %request_ip, attempt = %count);
 tracing::info!(event = "login_success", user_id = %user.id);
 ```
 
----
-
-### A10 🟠 SSRF — Server-Side Request Forgery
-
-**กฎ:**
+### A10 🟠 SSRF
 - ใช้ allowlist domain — ห้ามรับ URL arbitrary จาก user
-- Resolve IP และตรวจก่อน fetch (block private/loopback/link-local)
-- ใช้ AWS IMDSv2 (token-required) บน EC2
-- ห้าม follow redirect ไป internal network
+- Resolve IP และตรวจก่อน fetch (block private/loopback)
 
 ```rust
-// ✅ Allowlist + ตรวจ IP ก่อน fetch
 let allowed = ["example.com", "cdn.myapp.com"];
 if !allowed.contains(&url.host_str().unwrap_or("")) {
-    return Err(AppError::Forbidden);
-}
-if ip.is_loopback() || ip.is_private() {
     return Err(AppError::Forbidden);
 }
 ```
@@ -336,25 +493,41 @@ if ip.is_loopback() || ip.is_private() {
 
 ## ✅ Master Checklist — ก่อน Complete Task ทุกครั้ง
 
+### Clean Architecture
+- [ ] Domain layer ไม่มี import จาก infrastructure หรือ framework
+- [ ] Business logic อยู่ใน Use Case — ไม่อยู่ใน Handler หรือ Repository
+- [ ] Repository implementation อยู่ใน infrastructure เท่านั้น
+- [ ] 1 Use Case = 1 ไฟล์ — ไม่มีการรวม use cases ที่ไม่เกี่ยวกัน
+- [ ] Handler ทำแค่แปลง HTTP ↔ Use Case เท่านั้น
+
 ### Security
-- [ ] ตรวจ ownership ก่อน return resource ทุกอัน (A01)
+- [ ] ตรวจ ownership ใน Use Case ก่อน return resource ทุกอัน (A01)
 - [ ] Password ใช้ argon2id/bcrypt — ไม่มี plain text (A02)
-- [ ] Query ทุกตัวใช้ parameterized — ไม่มี string concat (A03)
+- [ ] Query ทุกตัวใช้ parameterized — ไม่มี string concat ทุกภาษา (A03)
 - [ ] Sensitive endpoint มี rate limiting (A04)
 - [ ] Error message ไม่ expose internal detail (A05)
 - [ ] JWT มี expiry และ validate_exp = true (A07)
+- [ ] Webhook signature verified (A08)
 - [ ] ไม่มี sensitive data ใน log (A09)
 
-### Code Quality
-- [ ] ไม่มี `any` type ใน TypeScript
-- [ ] ไม่มี `unwrap()` นอก test ใน Rust
-- [ ] Env variables ทุกตัวอยู่ใน `.env.example`
+### Code Quality — Rust
+- [ ] ไม่มี `unwrap()` นอก test
 - [ ] `cargo check` + `cargo clippy -- -D warnings` ผ่าน
+- [ ] `cargo audit` ไม่มี critical
+
+### Code Quality — Go
+- [ ] ตรวจ error ทุกบรรทัดที่ทำ IO
+- [ ] `go vet ./...` ผ่าน
+- [ ] `govulncheck ./...` ไม่มี critical
+
+### Code Quality — Node/Frontend
+- [ ] ไม่มี `any` type ใน TypeScript
 - [ ] `npm run build` / `next lint` ผ่าน
+- [ ] `npm audit --audit-level=high` ไม่มี critical
 
 ### Before Deploy
 - [ ] Debug mode ปิด
 - [ ] Security headers ครบ
-- [ ] `cargo audit` และ `npm audit` ไม่มี critical
 - [ ] `.env` อยู่ใน `.gitignore`
 - [ ] Supabase RLS เปิดทุก table
+- [ ] Env variables ทุกตัวอยู่ใน `.env.example`
