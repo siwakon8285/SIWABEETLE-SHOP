@@ -1,0 +1,250 @@
+use async_trait::async_trait;
+use sqlx::PgPool;
+use std::sync::Arc;
+use uuid::Uuid;
+use rust_decimal::Decimal;
+use crate::domain::entities::audit_log::AuditLog;
+use crate::domain::entities::product::Product;
+use crate::domain::entities::order::Order;
+use crate::domain::entities::profile::Profile;
+use crate::domain::repositories::admin_repository::AdminRepository;
+use crate::errors::AppError;
+use crate::schemas::TopProduct;
+
+pub struct AdminDb {
+    pool: Arc<PgPool>,
+}
+
+impl AdminDb {
+    pub fn new(pool: Arc<PgPool>) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl AdminRepository for AdminDb {
+    async fn get_profile(&self, user_id: Uuid) -> Result<Option<Profile>, AppError> {
+        let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
+            .bind(user_id)
+            .fetch_optional(&*self.pool)
+            .await?;
+        Ok(profile)
+    }
+
+    async fn update_stock(&self, product_id: i32, stock: i32) -> Result<Option<Product>, AppError> {
+        let product = sqlx::query_as::<_, Product>(
+            "UPDATE products SET stock = $1 WHERE id = $2 RETURNING *"
+        )
+        .bind(stock)
+        .bind(product_id)
+        .fetch_optional(&*self.pool)
+        .await?;
+        Ok(product)
+    }
+
+    async fn create_product(
+        &self,
+        name: &str,
+        category: &str,
+        price: Decimal,
+        image: &str,
+        stock: i32,
+        description: &str,
+        additional_info: &str,
+    ) -> Result<Product, AppError> {
+        let product = sqlx::query_as::<_, Product>(
+            "INSERT INTO products (name, category, price, image, stock, description, additional_info)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING *"
+        )
+        .bind(name)
+        .bind(category)
+        .bind(price)
+        .bind(image)
+        .bind(stock)
+        .bind(description)
+        .bind(additional_info)
+        .fetch_one(&*self.pool)
+        .await?;
+        Ok(product)
+    }
+
+    async fn update_product_field(&self, product_id: i32, field: &str, value: &str) -> Result<(), AppError> {
+        // ใช้ parameterized query สำหรับ value แต่ field name ต้อง whitelist
+        let allowed_fields = ["name", "category", "image", "description", "additional_info"];
+        if !allowed_fields.contains(&field) {
+            return Err(AppError::BadRequest(format!("Invalid field: {}", field)));
+        }
+        
+        let query = format!("UPDATE products SET {} = $1 WHERE id = $2", field);
+        sqlx::query(&query)
+            .bind(value)
+            .bind(product_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn update_product_price(&self, product_id: i32, price: Decimal) -> Result<(), AppError> {
+        sqlx::query("UPDATE products SET price = $1 WHERE id = $2")
+            .bind(price)
+            .bind(product_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn update_product_stock(&self, product_id: i32, stock: i32) -> Result<(), AppError> {
+        sqlx::query("UPDATE products SET stock = $1 WHERE id = $2")
+            .bind(stock)
+            .bind(product_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn get_product_by_id(&self, product_id: i32) -> Result<Option<Product>, AppError> {
+        let product = sqlx::query_as::<_, Product>("SELECT * FROM products WHERE id = $1")
+            .bind(product_id)
+            .fetch_optional(&*self.pool)
+            .await?;
+        Ok(product)
+    }
+
+    async fn delete_product(&self, product_id: i32) -> Result<(), AppError> {
+        sqlx::query("DELETE FROM products WHERE id = $1")
+            .bind(product_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn list_all_orders(&self) -> Result<Vec<Order>, AppError> {
+        let orders = sqlx::query_as::<_, Order>(
+            "SELECT * FROM orders ORDER BY created_at DESC"
+        )
+        .fetch_all(&*self.pool)
+        .await?;
+        Ok(orders)
+    }
+
+    async fn update_order_status(&self, order_id: &str, status: &str) -> Result<(), AppError> {
+        sqlx::query("UPDATE orders SET status = $1 WHERE order_id = $2")
+            .bind(status)
+            .bind(order_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn update_order_tracking(&self, order_id: &str, tracking: &str) -> Result<(), AppError> {
+        sqlx::query("UPDATE orders SET tracking_number = $1 WHERE order_id = $2")
+            .bind(tracking)
+            .bind(order_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn get_order_by_order_id(&self, order_id: &str) -> Result<Option<Order>, AppError> {
+        let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1")
+            .bind(order_id)
+            .fetch_optional(&*self.pool)
+            .await?;
+        Ok(order)
+    }
+
+    async fn get_total_stats(&self) -> Result<(i64, Decimal), AppError> {
+        let row: (i64, Decimal) = sqlx::query_as(
+            "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders"
+        )
+        .fetch_one(&*self.pool)
+        .await?;
+        Ok(row)
+    }
+
+    async fn get_today_stats(&self, today: &str) -> Result<(i64, Decimal), AppError> {
+        let row: (i64, Decimal) = sqlx::query_as(
+            "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders WHERE created_at::date = $1::date"
+        )
+        .bind(today)
+        .fetch_one(&*self.pool)
+        .await?;
+        Ok(row)
+    }
+
+    async fn get_month_stats(&self, month: &str) -> Result<(i64, Decimal), AppError> {
+        let row: (i64, Decimal) = sqlx::query_as(
+            "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders WHERE to_char(created_at, 'YYYY-MM') = $1"
+        )
+        .bind(month)
+        .fetch_one(&*self.pool)
+        .await?;
+        Ok(row)
+    }
+
+    async fn get_top_products(&self, limit: i32) -> Result<Vec<TopProduct>, AppError> {
+        let rows: Vec<(String, i64, Decimal)> = sqlx::query_as::<_, (String, i64, Decimal)>(
+            "SELECT product_name, SUM(quantity)::bigint as qty, SUM(subtotal) as revenue
+             FROM order_items
+             GROUP BY product_name
+             ORDER BY qty DESC
+             LIMIT $1"
+        )
+        .bind(limit)
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(|(name, qty, revenue)| TopProduct { name, qty, revenue }).collect())
+    }
+
+    async fn log_action(
+        &self,
+        admin_id: Uuid,
+        action: &str,
+        target_type: &str,
+        target_id: &str,
+        details: serde_json::Value,
+    ) -> Result<(), AppError> {
+        if let Err(e) = sqlx::query(
+            "INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES ($1, $2, $3, $4, $5)"
+        )
+        .bind(admin_id)
+        .bind(action)
+        .bind(target_type)
+        .bind(target_id)
+        .bind(details)
+        .execute(&*self.pool)
+        .await {
+            tracing::error!("Failed to write audit log: {:?}", e);
+        }
+        Ok(())
+    }
+
+    async fn list_audit_logs(&self, limit: i32) -> Result<Vec<AuditLog>, AppError> {
+        let logs = sqlx::query_as::<_, AuditLog>(
+            "SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT $1"
+        )
+        .bind(limit)
+        .fetch_all(&*self.pool)
+        .await?;
+        Ok(logs)
+    }
+
+    async fn update_totp_secret(&self, user_id: Uuid, encrypted_secret: &str) -> Result<(), AppError> {
+        sqlx::query("UPDATE profiles SET totp_secret = $1, totp_enabled = false WHERE id = $2")
+            .bind(encrypted_secret)
+            .bind(user_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn enable_totp(&self, user_id: Uuid) -> Result<(), AppError> {
+        sqlx::query("UPDATE profiles SET totp_enabled = true WHERE id = $1")
+            .bind(user_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+}

@@ -1,0 +1,56 @@
+use uuid::Uuid;
+use rust_decimal::Decimal;
+use crate::domain::entities::order::Order;
+use crate::domain::entities::product::Product;
+use crate::domain::repositories::order_repository::OrderRepository;
+use crate::domain::repositories::product_repository::ProductRepository;
+use crate::errors::AppError;
+use crate::schemas::CreateOrderItemRequest;
+
+pub struct CreateOrderUseCase<O: OrderRepository, P: ProductRepository> {
+    order_repo: O,
+    product_repo: P,
+}
+
+impl<O: OrderRepository, P: ProductRepository> CreateOrderUseCase<O, P> {
+    pub fn new(order_repo: O, product_repo: P) -> Self {
+        Self { order_repo, product_repo }
+    }
+
+    pub async fn execute(&self, user_id: Uuid, items: Vec<CreateOrderItemRequest>, note: Option<String>) -> Result<Order, AppError> {
+        if items.is_empty() {
+            return Err(AppError::BadRequest("Order must contain at least one item".to_string()));
+        }
+
+        let order_id_str = Uuid::new_v4().to_string();
+        let mut db_items: Vec<(Product, i32)> = Vec::with_capacity(items.len());
+        let mut subtotal = Decimal::ZERO;
+
+        for item in items {
+            if item.quantity <= 0 {
+                return Err(AppError::BadRequest("Quantity must be greater than zero".to_string()));
+            }
+
+            let product = self.product_repo.get_by_id(item.product_id).await?
+                .ok_or_else(|| AppError::NotFound(format!("Product {} not found", item.product_id)))?;
+
+            subtotal += product.price * Decimal::from(item.quantity);
+            db_items.push((product, item.quantity));
+        }
+
+        let shipping = Decimal::from(100);
+        let total = subtotal + shipping;
+
+        let order = self.order_repo.create_order_with_items(
+            &order_id_str,
+            user_id,
+            &db_items,
+            subtotal,
+            shipping,
+            total,
+            note.as_deref()
+        ).await?;
+
+        Ok(order)
+    }
+}

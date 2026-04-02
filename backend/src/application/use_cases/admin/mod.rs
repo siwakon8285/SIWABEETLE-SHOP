@@ -1,0 +1,10 @@
+pub mod update_stock;
+pub mod create_product;
+pub mod update_product;
+pub mod delete_product;
+pub mod list_orders;
+pub mod update_order;
+pub mod get_analytics;
+pub mod list_audit_logs;
+pub mod setup_2fa;
+pub mod verify_2fa;

@@ -37,3 +37,4 @@ hex = "0.4.3"
 base64 = "0.22.1"
 totp-rs = { version = "5.7.0", features = ["gen_secret", "qr"] }
 aes-gcm = "0.10.3"
+async-trait = "0.1.89"

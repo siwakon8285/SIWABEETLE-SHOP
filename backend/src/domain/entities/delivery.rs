@@ -1,0 +1,15 @@
+use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct DeliveryInfo {
+    pub id: i32,
+    pub user_id: Uuid,
+    pub full_name: String,
+    pub phone: String,
+    pub address: String,
+    pub note: Option<String>,
+    pub updated_at: Option<DateTime<Utc>>,
+}

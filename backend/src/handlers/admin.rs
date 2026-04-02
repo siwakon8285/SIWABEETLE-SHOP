@@ -2,41 +2,34 @@ use axum::{
     extract::{Path, State},
     Json,
 };
-use sqlx::PgPool;
-use chrono::Utc;
+use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
     middleware::auth::AuthUser,
-    models::{Profile, Product, Order, AuditLog},
+    domain::entities::product::Product,
+    domain::entities::order::Order,
+    domain::entities::audit_log::AuditLog,
     schemas::{
-        ApiResponse, UpdateStockRequest, UpdateOrderRequest, 
-        Analytics, TopProduct, Verify2FaRequest
+        ApiResponse, UpdateStockRequest, UpdateOrderRequest,
+        Analytics, Verify2FaRequest
     },
-    middleware::totp::{generate_totp_secret, verify_totp_code},
+    middleware::totp::verify_totp_code,
+    infrastructure::database::admin_db::AdminDb,
+    application::use_cases::admin::{
+        update_stock::UpdateStockUseCase,
+        create_product::CreateProductUseCase,
+        update_product::UpdateProductUseCase,
+        delete_product::DeleteProductUseCase,
+        list_orders::AdminListOrdersUseCase,
+        update_order::AdminUpdateOrderUseCase,
+        get_analytics::GetAnalyticsUseCase,
+        list_audit_logs::ListAuditLogsUseCase,
+        setup_2fa::Setup2faUseCase,
+        verify_2fa::Verify2faUseCase,
+    },
+    domain::repositories::admin_repository::AdminRepository,
 };
-
-pub async fn log_admin_action(
-    pool: &PgPool,
-    admin_id: uuid::Uuid,
-    action: &str,
-    target_type: &str,
-    target_id: &str,
-    details: serde_json::Value,
-) {
-    if let Err(e) = sqlx::query(
-        "INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES ($1, $2, $3, $4, $5)"
-    )
-    .bind(admin_id)
-    .bind(action)
-    .bind(target_type)
-    .bind(target_id)
-    .bind(details)
-    .execute(pool)
-    .await {
-        tracing::error!("Failed to write audit log: {:?}", e);
-    }
-}
 
 pub async fn upload_to_supabase_storage(base64_data: &str, supabase_url: &str, service_key: &str) -> Option<String> {
     if base64_data.starts_with("http") {
@@ -97,11 +90,9 @@ pub async fn upload_to_supabase_storage(base64_data: &str, supabase_url: &str, s
     }
 }
 
-async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::HeaderMap, require_2fa: bool) -> Result<Profile, AppError> {
-    let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
-        .bind(auth.user_id)
-        .fetch_optional(&state.pool)
-        .await?
+async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::HeaderMap, require_2fa: bool) -> Result<crate::domain::entities::profile::Profile, AppError> {
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let profile = repo.get_profile(auth.user_id).await?
         .ok_or(AppError::Forbidden("Only admins can perform this action".to_string()))?;
 
     if profile.role.as_deref() != Some("admin") {
@@ -109,7 +100,6 @@ async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::H
         return Err(AppError::Forbidden("Only admins can perform this action".to_string()));
     }
 
-    // 2FA check for sensitive actions
     if require_2fa && profile.totp_enabled == Some(true) {
         let code = headers.get("x-totp-code")
             .and_then(|v| v.to_str().ok())
@@ -117,8 +107,7 @@ async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::H
         
         let secret = profile.totp_secret.as_deref().unwrap_or("");
         let decrypted_secret = if !secret.is_empty() {
-            let key = Ok::<String, std::env::VarError>(state.config.totp_encryption_key.clone())
-                .map_err(|_| AppError::Internal("TOTP setup error".to_string()))?;
+            let key = state.config.totp_encryption_key.clone();
             crate::middleware::crypto::decrypt(secret, &key)
                 .map_err(|_| AppError::Internal("TOTP setup error".to_string()))?
         } else {
@@ -143,18 +132,9 @@ pub async fn update_stock(
     Json(req): Json<UpdateStockRequest>,
 ) -> Result<Json<ApiResponse<Product>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, false).await?;
-
-    let product = sqlx::query_as::<_, Product>(
-        "UPDATE products SET stock = $1 WHERE id = $2 RETURNING *"
-    )
-    .bind(req.stock)
-    .bind(id)
-    .fetch_optional(&state.pool)
-    .await?
-    .ok_or(AppError::NotFound("Product not found".to_string()))?;
-
-    log_admin_action(&state.pool, auth.user_id, "update_stock", "product", &id.to_string(), serde_json::json!({"new_stock": req.stock})).await;
-
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = UpdateStockUseCase::new(repo);
+    let product = use_case.execute(auth.user_id, id, req.stock).await?;
     Ok(Json(ApiResponse::success(product)))
 }
 
@@ -173,7 +153,9 @@ pub async fn admin_create_product(
     let image = req.get("image").and_then(|v| v.as_str()).unwrap_or("");
     
     let final_image_url = if !image.is_empty() {
-        upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key).await.unwrap_or_else(|| image.to_string())
+        upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key)
+            .await
+            .unwrap_or_else(|| image.to_string())
     } else {
         "".to_string()
     };
@@ -182,22 +164,9 @@ pub async fn admin_create_product(
     let description = req.get("description").and_then(|v| v.as_str()).unwrap_or("");
     let additional_info = req.get("additional_info").and_then(|v| v.as_str()).unwrap_or("");
 
-    let product = sqlx::query_as::<_, Product>(
-        "INSERT INTO products (name, category, price, image, stock, description, additional_info)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING *"
-    )
-    .bind(name)
-    .bind(category)
-    .bind(rust_decimal::Decimal::try_from(price).unwrap_or_default())
-    .bind(final_image_url)
-    .bind(stock)
-    .bind(description)
-    .bind(additional_info)
-    .fetch_one(&state.pool)
-    .await?;
-
-    log_admin_action(&state.pool, auth.user_id, "create_product", "product", &product.id.to_string(), serde_json::json!({"name": name})).await;
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = CreateProductUseCase::new(repo);
+    let product = use_case.execute(auth.user_id, name, category, price, &final_image_url, stock, description, additional_info).await?;
 
     Ok(Json(ApiResponse::success(product)))
 }
@@ -208,44 +177,23 @@ pub async fn admin_update_product(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
     Path(id): Path<i32>,
-    Json(req): Json<serde_json::Value>,
+    Json(mut req): Json<serde_json::Value>,
 ) -> Result<Json<ApiResponse<Product>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
 
-    if let Some(name) = req.get("name").and_then(|v| v.as_str()) {
-        sqlx::query("UPDATE products SET name = $1 WHERE id = $2").bind(name).bind(id).execute(&state.pool).await?;
-    }
-    if let Some(category) = req.get("category").and_then(|v| v.as_str()) {
-        sqlx::query("UPDATE products SET category = $1 WHERE id = $2").bind(category).bind(id).execute(&state.pool).await?;
-    }
-    if let Some(price) = req.get("price").and_then(|v| v.as_f64()) {
-        sqlx::query("UPDATE products SET price = $1 WHERE id = $2").bind(rust_decimal::Decimal::try_from(price).unwrap_or_default()).bind(id).execute(&state.pool).await?;
-    }
+    // Handle image upload if present
     if let Some(image) = req.get("image").and_then(|v| v.as_str()) {
-        let final_image_url = if !image.is_empty() {
-            upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key).await.unwrap_or_else(|| image.to_string())
-        } else {
-            "".to_string()
-        };
-        sqlx::query("UPDATE products SET image = $1 WHERE id = $2").bind(final_image_url).bind(id).execute(&state.pool).await?;
-    }
-    if let Some(stock) = req.get("stock").and_then(|v| v.as_i64()) {
-        sqlx::query("UPDATE products SET stock = $1 WHERE id = $2").bind(stock as i32).bind(id).execute(&state.pool).await?;
-    }
-    if let Some(desc) = req.get("description").and_then(|v| v.as_str()) {
-        sqlx::query("UPDATE products SET description = $1 WHERE id = $2").bind(desc).bind(id).execute(&state.pool).await?;
-    }
-    if let Some(add_info) = req.get("additional_info").and_then(|v| v.as_str()) {
-        sqlx::query("UPDATE products SET additional_info = $1 WHERE id = $2").bind(add_info).bind(id).execute(&state.pool).await?;
+        if !image.is_empty() {
+            let final_image_url = upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key)
+                .await
+                .unwrap_or_else(|| image.to_string());
+            req["image"] = serde_json::Value::String(final_image_url);
+        }
     }
 
-    let product = sqlx::query_as::<_, Product>("SELECT * FROM products WHERE id = $1")
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(AppError::NotFound("Product not found".to_string()))?;
-
-    log_admin_action(&state.pool, auth.user_id, "update_product", "product", &id.to_string(), serde_json::json!({"updates": "partial_update"})).await;
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = UpdateProductUseCase::new(repo);
+    let product = use_case.execute(auth.user_id, id, &req).await?;
 
     Ok(Json(ApiResponse::success(product)))
 }
@@ -258,15 +206,10 @@ pub async fn admin_delete_product(
     Path(id): Path<i32>,
 ) -> Result<Json<ApiResponse<bool>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
-
-    sqlx::query("DELETE FROM products WHERE id = $1")
-        .bind(id)
-        .execute(&state.pool)
-        .await?;
-
-    log_admin_action(&state.pool, auth.user_id, "delete_product", "product", &id.to_string(), serde_json::json!({})).await;
-
-    Ok(Json(ApiResponse::success(true)))
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = DeleteProductUseCase::new(repo);
+    let result = use_case.execute(auth.user_id, id).await?;
+    Ok(Json(ApiResponse::success(result)))
 }
 
 /// GET /api/v1/admin/orders
@@ -276,13 +219,9 @@ pub async fn admin_list_orders(
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<Order>>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, false).await?;
-
-    let orders = sqlx::query_as::<_, Order>(
-        "SELECT * FROM orders ORDER BY created_at DESC"
-    )
-    .fetch_all(&state.pool)
-    .await?;
-
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = AdminListOrdersUseCase::new(repo);
+    let orders = use_case.execute().await?;
     Ok(Json(ApiResponse::success(orders)))
 }
 
@@ -295,31 +234,9 @@ pub async fn admin_update_order(
     Json(req): Json<UpdateOrderRequest>,
 ) -> Result<Json<ApiResponse<Order>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
-
-    if let Some(status) = &req.status {
-        sqlx::query("UPDATE orders SET status = $1 WHERE order_id = $2")
-            .bind(status)
-            .bind(&order_id)
-            .execute(&state.pool)
-            .await?;
-    }
-
-    if let Some(tracking) = &req.tracking_number {
-        sqlx::query("UPDATE orders SET tracking_number = $1 WHERE order_id = $2")
-            .bind(tracking)
-            .bind(&order_id)
-            .execute(&state.pool)
-            .await?;
-    }
-
-    let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1")
-        .bind(&order_id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(AppError::NotFound("Order not found".to_string()))?;
-
-    log_admin_action(&state.pool, auth.user_id, "update_order", "order", &order_id, serde_json::json!({"status": req.status, "tracking": req.tracking_number})).await;
-
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = AdminUpdateOrderUseCase::new(repo);
+    let order = use_case.execute(auth.user_id, &order_id, req.status.as_deref(), req.tracking_number.as_deref()).await?;
     Ok(Json(ApiResponse::success(order)))
 }
 
@@ -330,52 +247,10 @@ pub async fn admin_analytics(
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Analytics>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, false).await?;
-
-    let today = Utc::now().format("%Y-%m-%d").to_string();
-    let month = Utc::now().format("%Y-%m").to_string();
-
-    let total: (i64, rust_decimal::Decimal) = sqlx::query_as(
-        "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders"
-    )
-    .fetch_one(&state.pool)
-    .await?;
-
-    let today_stats: (i64, rust_decimal::Decimal) = sqlx::query_as(
-        "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders WHERE created_at::date = $1::date"
-    )
-    .bind(&today)
-    .fetch_one(&state.pool)
-    .await?;
-
-    let month_stats: (i64, rust_decimal::Decimal) = sqlx::query_as(
-        "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders WHERE to_char(created_at, 'YYYY-MM') = $1"
-    )
-    .bind(&month)
-    .fetch_one(&state.pool)
-    .await?;
-
-    let top_products: Vec<TopProduct> = sqlx::query_as::<_, (String, i64, rust_decimal::Decimal)>(
-        "SELECT product_name, SUM(quantity)::bigint as qty, SUM(subtotal) as revenue
-         FROM order_items
-         GROUP BY product_name
-         ORDER BY qty DESC
-         LIMIT 5"
-    )
-    .fetch_all(&state.pool)
-    .await?
-    .into_iter()
-    .map(|(name, qty, revenue)| TopProduct { name, qty, revenue })
-    .collect();
-
-    Ok(Json(ApiResponse::success(Analytics {
-        total_revenue: total.1,
-        today_revenue: today_stats.1,
-        month_revenue: month_stats.1,
-        total_orders: total.0,
-        today_orders: today_stats.0,
-        month_orders: month_stats.0,
-        top_products,
-    })))
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = GetAnalyticsUseCase::new(repo);
+    let analytics = use_case.execute().await?;
+    Ok(Json(ApiResponse::success(analytics)))
 }
 
 /// GET /api/v1/admin/audit-logs
@@ -385,13 +260,9 @@ pub async fn admin_list_audit_logs(
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<AuditLog>>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, false).await?;
-
-    let logs = sqlx::query_as::<_, AuditLog>(
-        "SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 50"
-    )
-    .fetch_all(&state.pool)
-    .await?;
-
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = ListAuditLogsUseCase::new(repo);
+    let logs = use_case.execute().await?;
     Ok(Json(ApiResponse::success(logs)))
 }
 
@@ -401,16 +272,9 @@ pub async fn admin_2fa_setup(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
-    let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
-        .bind(auth.user_id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(AppError::Forbidden("Only admins allowed".to_string()))?;
+    let profile = verify_admin(&state, &auth, &headers, false).await?;
 
-    if profile.role.as_deref() != Some("admin") {
-        return Err(AppError::Forbidden("Only admins allowed".to_string()));
-    }
-
+    // ถ้า 2FA เปิดอยู่แล้ว ต้อง verify ก่อน re-setup
     if profile.totp_enabled == Some(true) {
         let code = headers.get("x-totp-code")
             .and_then(|v| v.to_str().ok())
@@ -418,11 +282,9 @@ pub async fn admin_2fa_setup(
         
         let secret = profile.totp_secret.as_deref().unwrap_or("");
         let decrypted_secret = if !secret.is_empty() {
-            let key = Ok::<String, std::env::VarError>(state.config.totp_encryption_key.clone())
-                .map_err(|_| AppError::Internal("Encryption key error".to_string()))?;
-            crate::middleware::crypto::decrypt(secret, &key).map_err(|_| {
-                AppError::Internal("Encryption key error".to_string())
-            })?
+            let key = state.config.totp_encryption_key.clone();
+            crate::middleware::crypto::decrypt(secret, &key)
+                .map_err(|_| AppError::Internal("Encryption key error".to_string()))?
         } else {
             "".to_string()
         };
@@ -433,28 +295,11 @@ pub async fn admin_2fa_setup(
     }
 
     let email = profile.email.unwrap_or_else(|| "admin@siwabeetle".to_string());
-    
-    let (secret, qr_base64) = generate_totp_secret(&email).map_err(|_| {
-        AppError::Internal("Failed to generate TOTP secret".to_string())
-    })?;
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = Setup2faUseCase::new(repo);
+    let result = use_case.execute(auth.user_id, &email, &state.config.totp_encryption_key).await?;
 
-    let key = state.config.totp_encryption_key.clone();
-    let encrypted_secret = crate::middleware::crypto::encrypt(&secret, &key).map_err(|_| {
-        AppError::Internal("Failed to encrypt secret".to_string())
-    })?;
-
-    sqlx::query("UPDATE profiles SET totp_secret = $1, totp_enabled = false WHERE id = $2")
-        .bind(&encrypted_secret)
-        .bind(auth.user_id)
-        .execute(&state.pool)
-        .await?;
-
-    log_admin_action(&state.pool, auth.user_id, "2fa_re_setup", "admin", &auth.user_id.to_string(), serde_json::json!({})).await;
-
-    Ok(Json(ApiResponse::success(serde_json::json!({
-        "qr_base64": qr_base64,
-        "secret": secret
-    }))))
+    Ok(Json(ApiResponse::success(result)))
 }
 
 /// POST /api/v1/admin/2fa/verify
@@ -464,38 +309,12 @@ pub async fn admin_2fa_verify(
     _headers: axum::http::HeaderMap,
     Json(req): Json<Verify2FaRequest>,
 ) -> Result<Json<ApiResponse<bool>>, AppError> {
-    let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
-        .bind(auth.user_id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(AppError::Forbidden("Only admins allowed".to_string()))?;
-
-    if profile.role.as_deref() != Some("admin") {
-        return Err(AppError::Forbidden("Only admins allowed".to_string()));
-    }
+    let profile = verify_admin(&state, &auth, &_headers, false).await?;
 
     let secret = profile.totp_secret.as_deref().unwrap_or("");
-    if secret.is_empty() {
-        return Err(AppError::BadRequest("2FA not configured".to_string()));
-    }
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = Verify2faUseCase::new(repo);
+    let result = use_case.execute(auth.user_id, &req.code, secret, &state.config.totp_encryption_key).await?;
 
-    let decrypted_secret = {
-        let key = Ok::<String, std::env::VarError>(state.config.totp_encryption_key.clone())
-            .map_err(|_| AppError::Internal("Encryption key error".to_string()))?;
-        crate::middleware::crypto::decrypt(secret, &key).map_err(|_| {
-            AppError::Internal("Encryption key error".to_string())
-        })?
-    };
-
-    if verify_totp_code(&decrypted_secret, &req.code) {
-        sqlx::query("UPDATE profiles SET totp_enabled = true WHERE id = $1")
-            .bind(auth.user_id)
-            .execute(&state.pool)
-            .await?;
-            
-        log_admin_action(&state.pool, auth.user_id, "2fa_enabled", "admin", &auth.user_id.to_string(), serde_json::json!({})).await;
-        Ok(Json(ApiResponse::success(true)))
-    } else {
-        Err(AppError::Unauthorized("Invalid 2FA code".to_string()))
-    }
+    Ok(Json(ApiResponse::success(result)))
 }

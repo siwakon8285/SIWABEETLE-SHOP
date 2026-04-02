@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-04-01
+**Last Updated:** 2026-04-02
 
 ---
 
@@ -248,7 +248,7 @@ frontend/src/
 
 ---
 
-## 7. Backend File Structure
+## 7. Backend File Structure (Clean Architecture Pattern)
 
 ```
 backend/src/
@@ -256,9 +256,11 @@ backend/src/
 ├── config.rs       # Typed configuration struct (ศูนย์รวม Environment Variables)
 ├── errors.rs       # Centralized AppError (แปลง Internal/DB Error ไม่ให้ Leak ออกไปสู่ Client)
 ├── state.rs        # AppState สำหรับแชร์ Database Pool และ Config ไปยัง Handlers
-├── handlers/       # Business logic แยกตามโดเมนแบบ 1 งานต่อ 1 ไฟล์ (products, orders, admin ฯลฯ)
+├── domain/         # Domain Layer: Core Entities (อิสระจาก DB) และ Repository Interfaces/Traits
+├── application/    # Application Layer: Use Cases บรรจุ Business Logic (แยก 1 งานต่อ 1 ไฟล์)
+├── infrastructure/ # Infrastructure Layer: จัดการฐานข้อมูล (SQLx Database Impls) และ 3rd Party APIs
+├── handlers/       # HTTP/Transport Layer: แปลง Request → เรียกใช้งาน Use Case → แปลงผลลัพธ์เป็น Response
 ├── middleware/     # Auth (JWT), Rate limiting, Crypto (AES-256-GCM) และ TOTP
-├── models/         # Database Models (เฉพาะ Data Object ที่ดึงจาก DB ด้วย FromRow)
 ├── schemas/        # API Request/Response Schemas (DTO) ปิดกั้นฟิลด์อ่อนไหว
 ```
 
@@ -281,8 +283,8 @@ backend/src/
 
 - **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket (`product-images` แบบ Public) ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
 - **Zero-Trust Backend via RLS:** จากเดิมที่ใช้ Frontend ติดต่อฐานข้อมูลตรง ได้ทำ Database Lockdown จำกัด Read-only ป้องกัน Client-side injection ทุกคำสั่งเปลี่ยนข้อมูลถูกบังคับให้วิ่งผ่าน Rust Backend + Supabase Service_Role Key เท่านั้น
-- **AGENTS.md & OWASP Strict Compliance:** โค้ด Backend ถูกคลีนอัปอย่างสมบูรณ์แบบ ไร้ `unwrap()` ในส่วน Production logic (เปลี่ยนเป็น `Result` เพื่อป้องกัน Server Panic), ดึง Environment Variables ผ่าน `config.rs` (Typed Config) เพียงจุดเดียว, และบังคับใช้ API Versioning (`/api/v1/`) ทุกเส้นทาง
-- **Modular Domain Architecture:** เปลี่ยนจากการเขียน Handler รวมศูนย์เป็นโฟลเดอร์ `handlers/` แยกตามแต่ละโดเมนอย่างชัดเจน รวมถึงแยก `models/` (โครงสร้าง DB) ออกจาก `schemas/` (โครงสร้าง Request/Response Payload) ป้องกันปัญหา Data Leakagem ที่ไม่ได้ตั้งใจ
+- **AGENTS.md & Clean Architecture 100%:** ฝั่ง Backend ถูกอัปเกรดเป็น Clean Architecture เต็มรูปแบบ แยก `domain/`, `application/`, และ `infrastructure/` ออกจากกันชัดเจน (ลบโฟลเดอร์ `models/` แบบเก่าทิ้งทั้งหมด) เพื่อให้ Business Logic บริสุทธิ์และสามารถทำ Unit Test ได้ง่ายขึ้น และไร้คำสั่ง `unwrap()` ในระดับ Production Code ป้องกัน Server Panic
+- **Thin Handlers:** โฟลเดอร์ `handlers/` ปัจจุบันทำหน้าที่เพียงรับ HTTP Request และโยกงานต่อไปยัง `application/use_cases/` 
 - **Centralized AppError:** ปรับการทำงานของการขว้าง Error เป็น `AppError` ส่วนกลาง เพื่อให้ HTTP Response มีมาตรฐานเดียวกัน และซ่อนเร้น Error Log จริงของ Database บน Backend ไม่ให้ส่งถึง Client
 - **CORS & CSP Handling:** นำไปใช้จริงอย่างเข้มงวด
   - **CORS บน Axum:** จำกัดเฉพาะระบุโดเมน (ผ่าน `ALLOWED_ORIGINS`) ไม่เปิด Any ป้องกันการดึงข้อมูลจากเว็บเถื่อน
@@ -293,7 +295,7 @@ backend/src/
 - **Supabase JWT ES256 Migration:** Backend `auth.rs` รองรับ Asymmetric JWT (ES256) โดยดึง Public Key จาก JWKS Endpoint (`.well-known/jwks.json`) มาแคชอัตโนมัติ พร้อม fallback กลับเป็น HS256 ถ้าจำเป็น
 - **2FA Re-setup Protection:** ป้องกันการตั้งค่า 2FA ใหม่โดยไม่ได้รับอนุญาต — ต้องยืนยันรหัส TOTP ปัจจุบันก่อนจึงจะสร้าง QR ใหม่ได้ เมื่อ setup ใหม่ ระบบจะ reset `totp_enabled = false` บังคับให้ verify รหัสใหม่
 - **Encrypted 2FA Secrets (AES-256-GCM):** รหัสผ่าน `totp_secret` ในตาราง `profiles` จะไม่ถูกเก็บเป็น Plaintext อีกต่อไป แต่จะถูกเข้ารหัสผ่านอัลกอริทึม AES-256-GCM ฝั่ง Rust ก่อนโยนลง Database และใช้ตัวแปร `TOTP_ENCRYPTION_KEY` ใน `.env` เป็นเครื่องถอดรหัส (แม้ Database หลุด แฮกเกอร์ก็ไม่สามารถเอา Secret ไปเจนโค้ด 2FA ได้) พร้อมระบบ Explicit Error Handling คืนค่า `HTTP 500` และ Logging ทันทีหากถอดรหัสล้มเหลวเพื่อป้องกัน Silent Failures บน Production
-- **Unblocking 2FA Prompt Flow:** ปรับปรุง UX สำหรับเครื่องมือ Admin ให้ลื่นไหล โดยใช้ `Promise` + `setTimeout` ป้องกัน Browser บล็อก Popup กรอกรหัส TOTP
+- **Unblocking 2FA Prompt Flow (Auto-retry):** ปรับปรุง UX สำหรับเครื่องมือ Admin ให้ลื่นไหล ระบบสามารถรับมือกับ HTTP 401 Error อัตโนมัติ โดยใช้ `Promise` + `setTimeout` ป้องกัน Browser บล็อก Popup แจ้งเตือนรหัส TOTP หากใส่รหัสถูกต้องโค้ดจะส่ง Request ที่สองและทำงานได้ประดุจไม่มีสะดุด ช่วยรักษากราฟกการทำงาน (UX) และความปลอดภัยสูง (Security) ได้ในเวลาเดียวกัน
 - **TOTP Code Auto-expiry:** รหัส TOTP ที่เก็บใน localStorage จะถูกลบอัตโนมัติหลัง 60 วินาที และถูกลบทันทีถ้า retry ไม่สำเร็จ ป้องกันรหัสหมดอายุสร้าง 401 error ซ้ำ
 - **Strict Stock Guard (Cart & Checkout):** ป้องกันปัญหาสินค้าติดลบ — หน้าตะกร้ามีการ Sync สต๊อกล่าสุดจาก Backend เสมอเวลากดเพิ่มสินค้า และฝั่ง Rust มี Double-check แจ้งเตือนหากของหมดกะทันหัน (`rows_affected = 0`) ระบบจะ Rollback ธุรกรรมอัตโนมัติ
 - **Profile RLS Enforced:** ปิดช่องโหว่การยิง API ตรงเข้า Supabase จากหน้าบ้านไปยังตาราง Profiles โดยบังคับฟังก์ชันเปลี่ยนชื่อและรูปโปรไฟล์ให้อัปเดตผ่าน Rust Backend แทนเพื่อความปลอดภัย

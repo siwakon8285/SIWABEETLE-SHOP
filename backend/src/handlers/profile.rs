@@ -2,12 +2,18 @@ use axum::{
     extract::State,
     Json,
 };
+use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
     middleware::auth::AuthUser,
-    models::Profile,
+    domain::entities::profile::Profile,
     schemas::ApiResponse,
+    infrastructure::database::profile_db::ProfileDb,
+    application::use_cases::profile::{
+        get_profile::GetProfileUseCase,
+        update_profile::{UpdateProfileUseCase, UpdateProfileInput},
+    },
 };
 
 /// GET /api/v1/profile
@@ -15,13 +21,10 @@ pub async fn get_profile(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<ApiResponse<Profile>>, AppError> {
-    let profile = sqlx::query_as::<_, Profile>(
-        "SELECT * FROM profiles WHERE id = $1"
-    )
-    .bind(auth.user_id)
-    .fetch_optional(&state.pool)
-    .await?
-    .ok_or(AppError::NotFound("Profile not found".to_string()))?;
+    let repo = ProfileDb::new(Arc::new(state.pool.clone()));
+    let use_case = GetProfileUseCase::new(repo);
+    
+    let profile = use_case.execute(auth.user_id).await?;
 
     Ok(Json(ApiResponse::success(profile)))
 }
@@ -32,30 +35,15 @@ pub async fn update_profile(
     auth: AuthUser,
     Json(req): Json<serde_json::Value>,
 ) -> Result<Json<ApiResponse<Profile>>, AppError> {
-    // Only allow updating username and avatar
-    let username = req.get("username").and_then(|v| v.as_str());
-    let avatar = req.get("avatar").and_then(|v| v.as_str());
+    let input = UpdateProfileInput {
+        username: req.get("username").and_then(|v| v.as_str()).map(String::from),
+        avatar: req.get("avatar").and_then(|v| v.as_str()).map(String::from),
+    };
 
-    if let Some(name) = username {
-        sqlx::query("UPDATE profiles SET username = $1 WHERE id = $2")
-            .bind(name)
-            .bind(auth.user_id)
-            .execute(&state.pool)
-            .await?;
-    }
+    let repo = ProfileDb::new(Arc::new(state.pool.clone()));
+    let use_case = UpdateProfileUseCase::new(repo);
 
-    if let Some(av) = avatar {
-        sqlx::query("UPDATE profiles SET avatar = $1 WHERE id = $2")
-            .bind(av)
-            .bind(auth.user_id)
-            .execute(&state.pool)
-            .await?;
-    }
-
-    let profile = sqlx::query_as::<_, Profile>("SELECT * FROM profiles WHERE id = $1")
-        .bind(auth.user_id)
-        .fetch_one(&state.pool)
-        .await?;
+    let profile = use_case.execute(auth.user_id, input).await?;
 
     Ok(Json(ApiResponse::success(profile)))
 }

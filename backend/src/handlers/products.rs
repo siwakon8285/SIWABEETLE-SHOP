@@ -2,11 +2,17 @@ use axum::{
     extract::{Path, Query, State},
     Json,
 };
+use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
-    models::Product,
+    domain::entities::product::Product,
     schemas::{ApiResponse, ProductQuery},
+    infrastructure::database::product_db::ProductDb,
+    application::use_cases::products::{
+        list_products::ListProductsUseCase,
+        get_product::GetProductUseCase,
+    },
 };
 
 /// GET /api/v1/products?category=adult
@@ -14,22 +20,10 @@ pub async fn list_products(
     State(state): State<AppState>,
     Query(params): Query<ProductQuery>,
 ) -> Result<Json<ApiResponse<Vec<Product>>>, AppError> {
-    let products = if let Some(cat) = &params.category {
-        if cat == "all" {
-            sqlx::query_as::<_, Product>("SELECT * FROM products ORDER BY id")
-                .fetch_all(&state.pool)
-                .await?
-        } else {
-            sqlx::query_as::<_, Product>("SELECT * FROM products WHERE category = $1 ORDER BY id")
-                .bind(cat)
-                .fetch_all(&state.pool)
-                .await?
-        }
-    } else {
-        sqlx::query_as::<_, Product>("SELECT * FROM products ORDER BY id")
-            .fetch_all(&state.pool)
-            .await?
-    };
+    let repo = ProductDb::new(Arc::new(state.pool.clone()));
+    let use_case = ListProductsUseCase::new(repo);
+
+    let products = use_case.execute(params.category).await?;
 
     Ok(Json(ApiResponse::success(products)))
 }
@@ -39,13 +33,10 @@ pub async fn get_product(
     State(state): State<AppState>,
     Path(id): Path<i32>,
 ) -> Result<Json<ApiResponse<Product>>, AppError> {
-    let product = sqlx::query_as::<_, Product>("SELECT * FROM products WHERE id = $1")
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await?;
+    let repo = ProductDb::new(Arc::new(state.pool.clone()));
+    let use_case = GetProductUseCase::new(repo);
 
-    match product {
-        Some(p) => Ok(Json(ApiResponse::success(p))),
-        None => Err(AppError::NotFound("Product not found".to_string())),
-    }
+    let product = use_case.execute(id).await?;
+    
+    Ok(Json(ApiResponse::success(product)))
 }

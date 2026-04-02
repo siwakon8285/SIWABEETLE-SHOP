@@ -6,7 +6,7 @@ use jsonwebtoken::{decode, decode_header, DecodingKey, Validation, Algorithm};
 use uuid::Uuid;
 use tokio::sync::OnceCell;
 
-use crate::models::Claims;
+use crate::domain::entities::profile::Claims;
 
 use crate::AppState;
 

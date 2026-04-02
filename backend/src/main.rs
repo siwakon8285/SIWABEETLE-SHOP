@@ -1,8 +1,10 @@
+mod application;
 mod config;
+mod domain;
 mod errors;
 mod handlers;
+mod infrastructure;
 mod middleware;
-mod models;
 mod routes;
 mod schemas;
 mod state;

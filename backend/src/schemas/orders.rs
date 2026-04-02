@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use crate::models::{Order, OrderItem};
+use crate::domain::entities::order::{Order, OrderItem};
 
 #[derive(Debug, Serialize)]
 pub struct OrderWithItems {

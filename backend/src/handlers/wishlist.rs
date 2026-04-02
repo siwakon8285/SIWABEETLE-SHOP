@@ -2,12 +2,19 @@ use axum::{
     extract::{Path, State},
     Json,
 };
+use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
     middleware::auth::AuthUser,
-    models::WishlistItem,
+    domain::entities::wishlist::WishlistItem,
     schemas::{ApiResponse, WishlistRequest},
+    infrastructure::database::wishlist_db::WishlistDb,
+    application::use_cases::products::{
+        get_wishlist::GetWishlistUseCase,
+        add_to_wishlist::AddToWishlistUseCase,
+        remove_from_wishlist::RemoveFromWishlistUseCase,
+    },
 };
 
 /// GET /api/v1/wishlist
@@ -15,12 +22,10 @@ pub async fn get_wishlist(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<ApiResponse<Vec<WishlistItem>>>, AppError> {
-    let items = sqlx::query_as::<_, WishlistItem>(
-        "SELECT * FROM wishlist WHERE user_id = $1 ORDER BY created_at DESC"
-    )
-    .bind(auth.user_id)
-    .fetch_all(&state.pool)
-    .await?;
+    let repo = WishlistDb::new(Arc::new(state.pool.clone()));
+    let use_case = GetWishlistUseCase::new(repo);
+
+    let items = use_case.execute(auth.user_id).await?;
 
     Ok(Json(ApiResponse::success(items)))
 }
@@ -31,21 +36,12 @@ pub async fn add_to_wishlist(
     auth: AuthUser,
     Json(req): Json<WishlistRequest>,
 ) -> Result<Json<ApiResponse<WishlistItem>>, AppError> {
-    let item = sqlx::query_as::<_, WishlistItem>(
-        "INSERT INTO wishlist (user_id, product_id)
-         VALUES ($1, $2)
-         ON CONFLICT (user_id, product_id) DO NOTHING
-         RETURNING *"
-    )
-    .bind(auth.user_id)
-    .bind(req.product_id)
-    .fetch_optional(&state.pool)
-    .await?;
+    let repo = WishlistDb::new(Arc::new(state.pool.clone()));
+    let use_case = AddToWishlistUseCase::new(repo);
 
-    match item {
-        Some(i) => Ok(Json(ApiResponse::success(i))),
-        None => Err(AppError::Conflict("Item already in wishlist".to_string())),
-    }
+    let item = use_case.execute(auth.user_id, req.product_id).await?;
+
+    Ok(Json(ApiResponse::success(item)))
 }
 
 /// DELETE /api/v1/wishlist/:product_id
@@ -54,11 +50,10 @@ pub async fn remove_from_wishlist(
     auth: AuthUser,
     Path(product_id): Path<i32>,
 ) -> Result<Json<ApiResponse<bool>>, AppError> {
-    sqlx::query("DELETE FROM wishlist WHERE user_id = $1 AND product_id = $2")
-        .bind(auth.user_id)
-        .bind(product_id)
-        .execute(&state.pool)
-        .await?;
+    let repo = WishlistDb::new(Arc::new(state.pool.clone()));
+    let use_case = RemoveFromWishlistUseCase::new(repo);
+
+    use_case.execute(auth.user_id, product_id).await?;
 
     Ok(Json(ApiResponse::success(true)))
 }
