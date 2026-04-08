@@ -1,17 +1,18 @@
 use uuid::Uuid;
+use rust_decimal::prelude::ToPrimitive;
 use crate::domain::repositories::order_repository::OrderRepository;
-use crate::domain::repositories::payment_gateway::PaymentGateway;
+use crate::infrastructure::services::promptpay_qr;
 use crate::schemas::GenerateQrResponse;
 use crate::errors::AppError;
 
-pub struct GeneratePromptpayUseCase<O: OrderRepository, P: PaymentGateway> {
+pub struct GeneratePromptpayUseCase<O: OrderRepository> {
     order_repo: O,
-    payment_gateway: P,
+    promptpay_phone: String,
 }
 
-impl<O: OrderRepository, P: PaymentGateway> GeneratePromptpayUseCase<O, P> {
-    pub fn new(order_repo: O, payment_gateway: P) -> Self {
-        Self { order_repo, payment_gateway }
+impl<O: OrderRepository> GeneratePromptpayUseCase<O> {
+    pub fn new(order_repo: O, promptpay_phone: String) -> Self {
+        Self { order_repo, promptpay_phone }
     }
 
     pub async fn execute(&self, user_id: Uuid, order_id_str: &str) -> Result<GenerateQrResponse, AppError> {
@@ -22,32 +23,15 @@ impl<O: OrderRepository, P: PaymentGateway> GeneratePromptpayUseCase<O, P> {
             return Err(AppError::Conflict("Payment is only available for pending orders".to_string()));
         }
 
-        // Return existing payment info if present
-        if let (Some(existing_charge_id), Some(existing_qr_image_url)) = 
-            (order.omise_charge_id.clone(), order.omise_qr_image_url.clone()) 
-        {
-            return Ok(GenerateQrResponse {
-                order_id: order.order_id,
-                qr_image_url: existing_qr_image_url,
-                charge_id: existing_charge_id,
-            });
-        }
+        let amount = order.total.to_f64()
+            .ok_or_else(|| AppError::Internal("Invalid order total".to_string()))?;
 
-        // Generate new PromptPay QR
-        let payment_details = self.payment_gateway.generate_promptpay(order.total).await?;
-
-        // Update Order with new payment info
-        self.order_repo.update_payment_info(
-            order.id, 
-            &payment_details.charge_id, 
-            &payment_details.qr_image_url, 
-            order.total
-        ).await?;
+        let qr_payload = promptpay_qr::generate_payload(&self.promptpay_phone, amount);
 
         Ok(GenerateQrResponse {
             order_id: order.order_id,
-            qr_image_url: payment_details.qr_image_url,
-            charge_id: payment_details.charge_id,
+            qr_payload,
+            amount,
         })
     }
 }

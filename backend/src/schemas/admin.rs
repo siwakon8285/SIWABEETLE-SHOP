@@ -22,3 +22,12 @@ pub struct TopProduct {
     pub qty: i64,
     pub revenue: rust_decimal::Decimal,
 }
+
+#[derive(Debug, Serialize)]
+pub struct AdminOrderDetails {
+    #[serde(flatten)]
+    pub order: crate::domain::entities::order::Order,
+    pub items: Vec<crate::domain::entities::order::OrderItem>,
+    pub user: Option<crate::domain::entities::profile::Profile>,
+    pub delivery: Option<crate::domain::entities::delivery::DeliveryInfo>,
+}

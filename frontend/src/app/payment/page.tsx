@@ -1,11 +1,12 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useCart } from '@/hooks/useCart';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
-import { createOrder, generatePromptPayQR } from '@/lib/api';
+import { createOrder, generatePromptPayQR, confirmTransfer, fetchDeliveryInfo } from '@/lib/api';
 
 export default function PaymentPage() {
   const { cart, grandTotal, cartTotal, shipping, clearCart, cartLoading } = useCart();
@@ -13,19 +14,47 @@ export default function PaymentPage() {
   const { showToast } = useToast();
   const router = useRouter();
 
-  const [qrImageUrl, setQrImageUrl] = useState<string | null>(null);
+  const [qrPayload, setQrPayload] = useState<string | null>(null);
   const [isLoadingQr, setIsLoadingQr] = useState(false);
-  const [chargeId, setChargeId] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState<number>(0);
+  const [checkingDelivery, setCheckingDelivery] = useState(true);
+  const [deliveryData, setDeliveryData] = useState<Record<string, string> | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [transferConfirmed, setTransferConfirmed] = useState(false);
+
+  // Snapshots for displaying after the cart is cleared
+  const [snapshotItems, setSnapshotItems] = useState<{ id: string, name: string, qty: number, price: number }[]>([]);
+  const [snapshotTotals, setSnapshotTotals] = useState<{ cartTotal: number, shipping: number, grandTotal: number } | null>(null);
 
   useEffect(() => {
     if (!loading && !user) {
       showToast('กรุณาเข้าสู่ระบบก่อนชำระเงิน', 'warning');
-      router.push('/auth/login');
+      router.push('/auth/login?next=/payment');
+      return;
+    }
+
+    if (user && !loading) {
+      const checkDelivery = async () => {
+        try {
+          const info = await fetchDeliveryInfo();
+          if (!info || !info.address) {
+            showToast('กรุณากรอกข้อมูลจัดส่งให้ครบถ้วนก่อนสั่งซื้อ', 'warning');
+            router.push('/profile?setupDelivery=true&next=/payment');
+          } else {
+            setDeliveryData(info as unknown as Record<string, string>);
+            setCheckingDelivery(false);
+          }
+        } catch (error) {
+          console.error('Error fetching delivery info:', error);
+          setCheckingDelivery(false);
+        }
+      };
+      checkDelivery();
     }
   }, [user, loading, router, showToast]);
 
-  if (loading || !user || cartLoading) {
+  if (loading || !user || cartLoading || checkingDelivery) {
     return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner"></div></div>;
   }
 
@@ -47,7 +76,7 @@ export default function PaymentPage() {
   const handleCreateOrderAndQr = async () => {
     if (!user) {
       showToast('กรุณาเข้าสู่ระบบก่อนทำการสั่งซื้อ', 'warning');
-      router.push('/auth/login');
+      router.push('/auth/login?next=/payment');
       return;
     }
 
@@ -65,16 +94,21 @@ export default function PaymentPage() {
       }
 
       const payment = await generatePromptPayQR(order.order_id);
-      if (!payment?.qr_image_url) {
+      if (!payment?.qr_payload) {
         showToast('ไม่สามารถสร้าง QR Code ได้', 'error');
         return;
       }
 
       setOrderId(order.order_id);
-      setQrImageUrl(payment.qr_image_url);
-      setChargeId(payment.charge_id);
+      setQrPayload(payment.qr_payload);
+      setPaymentAmount(payment.amount);
+      
+      // Save snapshot so the UI doesn't drop to 0 when the cart clears
+      setSnapshotItems(cart.map(i => ({ id: i.product.id.toString(), name: i.product.name, qty: i.qty, price: i.product.price })));
+      setSnapshotTotals({ cartTotal, shipping, grandTotal });
+      
       clearCart();
-      showToast(`สร้างคำสั่งซื้อและ QR สำเร็จ: ${order.order_id}`);
+      showToast(`สร้างคำสั่งซื้อสำเร็จ: ${order.order_id}`);
     } catch (error) {
       console.error('Error creating order payment:', error);
       showToast('เกิดข้อผิดพลาด กรุณาลองใหม่', 'error');
@@ -83,15 +117,31 @@ export default function PaymentPage() {
     }
   };
 
-  const handleOpenFacebook = () => {
+  const handleConfirmTransfer = async () => {
     if (!orderId) {
       showToast('กรุณาสร้างคำสั่งซื้อก่อน', 'warning');
       return;
     }
 
-    window.open('https://www.facebook.com/siwakorn.bunde.2024', '_blank');
-    showToast(`ส่งเลขคำสั่งซื้อ ${orderId} ให้ร้านเพื่อตรวจสอบการชำระเงินได้เลย`);
+    try {
+      setIsConfirming(true);
+      const success = await confirmTransfer(orderId);
+      if (success) {
+        setTransferConfirmed(true);
+        showToast('แจ้งโอนเงินสำเร็จ! รอร้านค้ายืนยันการชำระเงิน', 'success');
+      } else {
+        showToast('ไม่สามารถแจ้งโอนเงินได้ กรุณาลองใหม่', 'error');
+      }
+    } catch (error) {
+      console.error('Error confirming transfer:', error);
+      showToast('เกิดข้อผิดพลาด กรุณาลองใหม่', 'error');
+    } finally {
+      setIsConfirming(false);
+    }
   };
+
+  const displayItems = snapshotItems.length > 0 ? snapshotItems : cart.map(i => ({ id: i.product.id.toString(), name: i.product.name, qty: i.qty, price: i.product.price }));
+  const displayTotals = snapshotTotals || { cartTotal, shipping, grandTotal };
 
   return (
     <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
@@ -102,25 +152,46 @@ export default function PaymentPage() {
         </h2>
 
         <div style={{ background: 'rgba(0,0,0,0.2)', padding: '15px', borderRadius: '12px', marginBottom: '20px' }}>
-          {cart.map(item => (
-            <div key={item.product.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
-              <span>{item.product.name} x{item.qty}</span>
-              <span>{(item.product.price * item.qty).toLocaleString()} ฿</span>
+          {displayItems.map(item => (
+            <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
+              <span>{item.name} x{item.qty}</span>
+              <span>{(item.price * item.qty).toLocaleString()} ฿</span>
             </div>
           ))}
           <div className="cart-summary-row" style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--glass-border)' }}>
             <span>ยอดสินค้า:</span>
-            <span>{cartTotal.toLocaleString()} บาท</span>
+            <span>{displayTotals.cartTotal.toLocaleString()} บาท</span>
           </div>
           <div className="cart-summary-row">
             <span>ค่าจัดส่ง:</span>
-            <span>{shipping.toLocaleString()} บาท</span>
+            <span>{displayTotals.shipping.toLocaleString()} บาท</span>
           </div>
           <div className="cart-total-row">
             <span>ยอดรวมทั้งหมด:</span>
-            <span style={{ color: 'var(--dappled-gold)', fontSize: '1.3rem' }}>{grandTotal.toLocaleString()} บาท</span>
+            <span style={{ color: 'var(--dappled-gold)', fontSize: '1.3rem' }}>{displayTotals.grandTotal.toLocaleString()} บาท</span>
           </div>
         </div>
+
+        {deliveryData && !orderId && (
+          <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', padding: '15px', borderRadius: '12px', marginBottom: '20px' }}>
+            <h4 style={{ color: '#ef4444', marginBottom: '10px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <i className="fa-solid fa-triangle-exclamation"></i> โปรดเช็คที่อยู่จัดส่งให้ละเอียดก่อนชำระเงิน
+            </h4>
+            <div style={{ fontSize: '0.85rem', opacity: 0.9, lineHeight: 1.6 }}>
+              <strong>ผู้รับ:</strong> {deliveryData.full_name}<br />
+              <strong>เบอร์ติดต่อ:</strong> {deliveryData.phone}<br />
+              <strong>ที่อยู่:</strong> <span style={{ opacity: 0.8 }}>{deliveryData.address}</span>
+              {deliveryData.note && <><br /><strong>หมายเหตุ:</strong> <span style={{ opacity: 0.8 }}>{deliveryData.note}</span></>}
+            </div>
+            <div style={{ marginTop: '12px', textAlign: 'right' }}>
+              <button 
+                onClick={() => router.push('/profile?setupDelivery=true&next=/payment')} 
+                style={{ background: 'none', border: 'none', color: 'var(--dappled-gold)', cursor: 'pointer', padding: 0, fontSize: '0.8rem', textDecoration: 'underline' }}>
+                <i className="fa-solid fa-pen"></i> แก้ไขที่อยู่จัดส่ง
+              </button>
+            </div>
+          </div>
+        )}
 
         <div style={{ textAlign: 'center', marginBottom: '20px', minHeight: '280px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           {isLoadingQr ? (
@@ -139,12 +210,10 @@ export default function PaymentPage() {
               <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '2rem', color: 'var(--light-moss)' }}></i>
               <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>กำลังสร้างคำสั่งซื้อและ QR Code...</span>
             </div>
-          ) : qrImageUrl ? (
-            <img
-              src={qrImageUrl}
-              alt="PromptPay QR"
-              style={{ maxWidth: '280px', width: '100%', borderRadius: '16px', border: '2px solid var(--glass-border)' }}
-            />
+          ) : qrPayload ? (
+            <div style={{ background: 'white', padding: '16px', borderRadius: '16px', display: 'inline-block' }}>
+              <QRCodeSVG value={qrPayload} size={248} level="M" />
+            </div>
           ) : (
             <div style={{
               width: '280px',
@@ -170,28 +239,48 @@ export default function PaymentPage() {
           </p>
         )}
 
-        {chargeId && (
-          <p style={{ textAlign: 'center', marginBottom: '12px', fontSize: '0.8rem', opacity: 0.7 }}>
-            Charge ID: {chargeId}
+        {paymentAmount > 0 && (
+          <p style={{ textAlign: 'center', marginBottom: '12px', fontSize: '1.1rem', fontWeight: 700, color: 'var(--dappled-gold)' }}>
+            ยอดที่ต้องโอน: {paymentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท
           </p>
         )}
 
         <p style={{ textAlign: 'center', fontWeight: 600, marginBottom: '15px' }}>
-          ชื่อบัญชี: นายศิวกร บุนดี (PromptPay)
+          ชื่อบัญชี: นายศิวกร บุญดี (PromptPay)
         </p>
 
         <div style={{ background: 'rgba(245,158,11,0.1)', padding: '12px', borderRadius: '8px', marginBottom: '20px', fontSize: '0.85rem', display: 'flex', gap: '10px', alignItems: 'center', border: '1px solid rgba(245,158,11,0.2)' }}>
           <i className="fa-solid fa-triangle-exclamation" style={{ color: '#f59e0b' }}></i>
-          <span>ระบบจะสร้าง QR จากยอดของออเดอร์จริงเท่านั้น และร้านจะยืนยันการชำระเงินจากเลขคำสั่งซื้อกับรายการโอน</span>
+          <span>สแกน QR ด้วยแอปธนาคาร เมื่อโอนเสร็จแล้วกดปุ่ม &quot;ยืนยันการชำระเงิน&quot; ร้านจะตรวจสอบยอดโอนและยืนยันให้ครับ</span>
         </div>
 
-        {!qrImageUrl ? (
+        {transferConfirmed ? (
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.3)', padding: '20px', borderRadius: '12px', marginBottom: '15px' }}>
+              <i className="fa-solid fa-circle-check" style={{ fontSize: '2rem', color: '#22c55e', marginBottom: '10px', display: 'block' }}></i>
+              <p style={{ fontWeight: 600, marginBottom: '5px' }}>ยืนยันการชำระเงินสำเร็จ!</p>
+              <p style={{ fontSize: '0.85rem', opacity: 0.7 }}>ร้านค้าจะตรวจสอบและยืนยันการชำระเงินให้เร็วที่สุดครับ</p>
+            </div>
+            <button className="btn-primary" style={{ width: '100%' }} onClick={() => router.push('/profile?open=tracking')}>
+              <i className="fa-solid fa-truck-fast"></i> ไปหน้าติดตามสินค้า
+            </button>
+          </div>
+        ) : !qrPayload ? (
           <button className="btn-primary" style={{ width: '100%' }} onClick={handleCreateOrderAndQr} disabled={isLoadingQr}>
             <i className="fa-solid fa-receipt"></i> สร้างคำสั่งซื้อและ QR PromptPay
           </button>
         ) : (
-          <button className="btn-primary" style={{ width: '100%' }} onClick={handleOpenFacebook}>
-            <i className="fa-solid fa-check"></i> แจ้งร้านหลังโอนผ่าน Facebook
+          <button 
+            className="btn-primary" 
+            style={{ width: '100%', background: isConfirming ? 'gray' : undefined }} 
+            onClick={handleConfirmTransfer}
+            disabled={isConfirming}
+          >
+            {isConfirming ? (
+              <><i className="fa-solid fa-circle-notch fa-spin"></i> กำลังแจ้ง...</>
+            ) : (
+              <><i className="fa-solid fa-check"></i> ยืนยันการชำระเงิน</>
+            )}
           </button>
         )}
       </div>

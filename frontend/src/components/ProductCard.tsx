@@ -41,7 +41,6 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (requireLogin(e)) return;
     if (isOutOfStock) {
       showToast('สินค้าหมดชั่วคราว', 'warning');
       return;

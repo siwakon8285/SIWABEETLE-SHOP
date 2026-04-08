@@ -1,4 +1,4 @@
-import type { ApiResponse, Product, Order, DeliveryInfo, WishlistItem, Profile, Analytics } from '@/types';
+import type { ApiResponse, Product, Order, DeliveryInfo, WishlistItem, Profile, Analytics, AdminOrderDetails, AppNotification } from '@/types';
 import { supabase } from './supabase';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
@@ -25,7 +25,6 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
   const headers = await getAuthHeaders();
-  // กันกรณี backend ปลายทางต่อไม่ได้ (เช่น deploy แล้ว env ยังไม่ชี้ถูกโดเมน)
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -39,7 +38,6 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
 
   if (res.status === 401 && path.startsWith('/api/v1/admin') && !path.includes('/2fa')) {
     if (typeof window !== 'undefined') {
-      // Use setTimeout to break the call stack, preventing browser blocks if called right after confirm()
       const code = await new Promise<string | null>(resolve => {
         setTimeout(() => {
           resolve(window.prompt('การเข้าถึงถูกปฏิเสธ (401) หากคุณเปิด 2FA กรุณากรอกรหัส Authenticator 6 หลัก:'));
@@ -48,7 +46,6 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
       
       if (code && code.length === 6) {
         localStorage.setItem('admin_totp_code', code);
-        // Auto-clear TOTP code after 60 seconds (codes expire every 30s, give buffer)
         setTimeout(() => localStorage.removeItem('admin_totp_code'), 60000);
         const retryHeaders = await getAuthHeaders();
         let retryRes: Response;
@@ -64,22 +61,14 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
         if (!retryRes.ok) {
           localStorage.removeItem('admin_totp_code');
           let text = '';
-          try {
-            text = await retryRes.text();
-          } catch {
-            // ignore
-          }
+          try { text = await retryRes.text(); } catch { /* ignore */ }
           return { success: false, message: text || `Error ${retryRes.status}` };
         }
         try {
           return await retryRes.json();
         } catch {
           let text = '';
-          try {
-            text = await retryRes.text();
-          } catch {
-            // ignore
-          }
+          try { text = await retryRes.text(); } catch { /* ignore */ }
           return { success: false, message: text || `Invalid JSON response (${retryRes.status})` };
         }
       }
@@ -88,11 +77,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
 
   if (!res.ok) {
     let text = '';
-    try {
-      text = await res.text();
-    } catch {
-      // ignore
-    }
+    try { text = await res.text(); } catch { /* ignore */ }
     return { success: false, message: text || `Error ${res.status}` };
   }
 
@@ -100,11 +85,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
     return await res.json();
   } catch {
     let text = '';
-    try {
-      text = await res.text();
-    } catch {
-      // ignore
-    }
+    try { text = await res.text(); } catch { /* ignore */ }
     return { success: false, message: text || `Invalid JSON response (${res.status})` };
   }
 }
@@ -153,12 +134,19 @@ export async function fetchOrder(orderId: string): Promise<Order | null> {
 // Payment API
 // ==========================================
 
-export async function generatePromptPayQR(orderId: string): Promise<{ order_id: string; qr_image_url: string; charge_id: string } | null> {
-  const res = await apiFetch<{ order_id: string; qr_image_url: string; charge_id: string }>('/api/v1/payment/promptpay', {
+export async function generatePromptPayQR(orderId: string): Promise<{ order_id: string; qr_payload: string; amount: number } | null> {
+  const res = await apiFetch<{ order_id: string; qr_payload: string; amount: number }>('/api/v1/payment/promptpay', {
     method: 'POST',
     body: JSON.stringify({ order_id: orderId }),
   });
   return res.data || null;
+}
+
+export async function confirmTransfer(orderId: string): Promise<boolean> {
+  const res = await apiFetch<unknown>(`/api/v1/orders/${orderId}/confirm-transfer`, {
+    method: 'POST',
+  });
+  return res.success;
 }
 
 // ==========================================
@@ -232,7 +220,7 @@ export async function subscribeStockNotification(email: string, productId: numbe
 }
 
 // ==========================================
-// Admin API (Direct Supabase - RLS enforced)
+// Admin API
 // ==========================================
 
 export async function adminUpdateStock(productId: number, stock: number): Promise<Product | null> {
@@ -266,12 +254,24 @@ export async function adminDeleteProduct(productId: number): Promise<boolean> {
   return res.success;
 }
 
+export async function adminGetOrder(orderId: string): Promise<AdminOrderDetails | null> {
+  const res = await apiFetch<AdminOrderDetails>(`/api/v1/admin/orders/${orderId}`);
+  return res.data || null;
+}
+
+export async function adminDeleteOrder(orderId: string): Promise<boolean> {
+  const res = await apiFetch<boolean>(`/api/v1/admin/orders/${orderId}`, {
+    method: 'DELETE',
+  });
+  return res.success;
+}
+
 export async function adminFetchOrders(): Promise<Order[]> {
   const res = await apiFetch<Order[]>('/api/v1/admin/orders');
   return res.data || [];
 }
 
-export async function adminUpdateOrder(orderId: string, updates: { status?: string; tracking_number?: string }): Promise<Order | null> {
+export async function adminUpdateOrder(orderId: string, updates: { status?: string; tracking_number?: string; carrier?: string }): Promise<Order | null> {
   const res = await apiFetch<Order>(`/api/v1/admin/orders/${orderId}`, {
     method: 'PUT',
     body: JSON.stringify(updates),
@@ -304,3 +304,18 @@ export async function admin2FAVerify(code: string): Promise<boolean> {
   return res.success;
 }
 
+// ==========================================
+// App Notification API
+// ==========================================
+
+export async function fetchAppNotifications(): Promise<AppNotification[]> {
+  const res = await apiFetch<AppNotification[]>('/api/v1/notifications');
+  return res.data || [];
+}
+
+export async function markNotificationAsRead(id: string): Promise<boolean> {
+  const res = await apiFetch<unknown>(`/api/v1/notifications/${id}/read`, {
+    method: 'PUT',
+  });
+  return res.success;
+}

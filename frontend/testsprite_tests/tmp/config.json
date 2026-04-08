@@ -1,0 +1,20 @@
+{
+  "status": "commited",
+  "type": "frontend",
+  "scope": "codebase",
+  "localEndpoint": "http://localhost:3000",
+  "loginUser": "siwakon.bn@rmuti.ac.th",
+  "loginPassword": "siwakon.bn",
+  "executionArgs": {
+    "projectName": "frontend",
+    "projectPath": "c:\\Projects_Siwabeetle_Shop\\Siwabeetle Shop\\frontend",
+    "testIds": [],
+    "additionalInstruction": "Focus on running TC004 to verify the fix where session storage is used to navigate to /payment.",
+    "serverMode": "development",
+    "envs": {
+      "API_KEY": "sk-user-RlYjwXosCZmLvJ1CtpurmeQklyrkKi6Bsbelp6ICTqS7Vw2C5MtsOXXutsSc7o98jGO_JAf7OItlbrpJWK0Lnzu628RnNcoVssKkZo0Xers4U2TKlwfShygHIvgHuqcvsT8"
+    }
+  },
+  "serverPort": 50378,
+  "proxy": "http://8a72f09e-ab43-47ad-91c8-2f93bccd7422:WN1Ayi15aaB3t08zeqfjN26gpRXbFpbA@tun.testsprite.com:8080"
+}

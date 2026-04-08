@@ -3,10 +3,21 @@ use uuid::Uuid;
 use rust_decimal::Decimal;
 use crate::domain::entities::audit_log::AuditLog;
 use crate::domain::entities::product::Product;
-use crate::domain::entities::order::Order;
+use crate::domain::entities::order::{Order, OrderItem};
 use crate::domain::entities::profile::Profile;
+use crate::domain::entities::delivery::DeliveryInfo;
 use crate::errors::AppError;
 use crate::schemas::TopProduct;
+
+pub struct CreateProductInput<'a> {
+    pub name: &'a str,
+    pub category: &'a str,
+    pub price: Decimal,
+    pub image: &'a str,
+    pub stock: i32,
+    pub description: &'a str,
+    pub additional_info: &'a str,
+}
 
 #[async_trait]
 pub trait AdminRepository: Send + Sync {
@@ -14,16 +25,7 @@ pub trait AdminRepository: Send + Sync {
     
     // Product management
     async fn update_stock(&self, product_id: i32, stock: i32) -> Result<Option<Product>, AppError>;
-    async fn create_product(
-        &self,
-        name: &str,
-        category: &str,
-        price: Decimal,
-        image: &str,
-        stock: i32,
-        description: &str,
-        additional_info: &str,
-    ) -> Result<Product, AppError>;
+    async fn create_product(&self, input: CreateProductInput<'_>) -> Result<Product, AppError>;
     async fn update_product_field(&self, product_id: i32, field: &str, value: &str) -> Result<(), AppError>;
     async fn update_product_price(&self, product_id: i32, price: Decimal) -> Result<(), AppError>;
     async fn update_product_stock(&self, product_id: i32, stock: i32) -> Result<(), AppError>;
@@ -34,7 +36,11 @@ pub trait AdminRepository: Send + Sync {
     async fn list_all_orders(&self) -> Result<Vec<Order>, AppError>;
     async fn update_order_status(&self, order_id: &str, status: &str) -> Result<(), AppError>;
     async fn update_order_tracking(&self, order_id: &str, tracking: &str) -> Result<(), AppError>;
+    async fn update_order_carrier(&self, order_id: &str, carrier: &str) -> Result<(), AppError>;
     async fn get_order_by_order_id(&self, order_id: &str) -> Result<Option<Order>, AppError>;
+    async fn get_order_items(&self, order_uuid: Uuid) -> Result<Vec<OrderItem>, AppError>;
+    async fn get_delivery_info(&self, user_id: Uuid) -> Result<Option<DeliveryInfo>, AppError>;
+    async fn delete_order(&self, order_id: &str) -> Result<(), AppError>;
     
     // Analytics
     async fn get_total_stats(&self) -> Result<(i64, Decimal), AppError>;

@@ -16,17 +16,20 @@ use crate::{
     },
     middleware::totp::verify_totp_code,
     infrastructure::database::admin_db::AdminDb,
+    infrastructure::database::app_notification_db::AppNotificationDb,
     application::use_cases::admin::{
-        update_stock::UpdateStockUseCase,
-        create_product::CreateProductUseCase,
-        update_product::UpdateProductUseCase,
-        delete_product::DeleteProductUseCase,
-        list_orders::AdminListOrdersUseCase,
-        update_order::AdminUpdateOrderUseCase,
-        get_analytics::GetAnalyticsUseCase,
-        list_audit_logs::ListAuditLogsUseCase,
-        setup_2fa::Setup2faUseCase,
-        verify_2fa::Verify2faUseCase,
+        UpdateStockUseCase,
+        CreateProductUseCase,
+        UpdateProductUseCase,
+        DeleteProductUseCase,
+        AdminListOrdersUseCase,
+        AdminUpdateOrderUseCase,
+        GetAnalyticsUseCase,
+        ListAuditLogsUseCase,
+        Setup2faUseCase,
+        Verify2faUseCase,
+        AdminGetOrderUseCase,
+        AdminDeleteOrderUseCase,
     },
     domain::repositories::admin_repository::AdminRepository,
 };
@@ -166,7 +169,19 @@ pub async fn admin_create_product(
 
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = CreateProductUseCase::new(repo);
-    let product = use_case.execute(auth.user_id, name, category, price, &final_image_url, stock, description, additional_info).await?;
+    
+    let cmd = crate::application::use_cases::admin::create_product::CreateProductCommand {
+        admin_id: auth.user_id,
+        name,
+        category,
+        price,
+        image_url: &final_image_url,
+        stock,
+        description,
+        additional_info,
+    };
+    
+    let product = use_case.execute(cmd).await?;
 
     Ok(Json(ApiResponse::success(product)))
 }
@@ -225,6 +240,34 @@ pub async fn admin_list_orders(
     Ok(Json(ApiResponse::success(orders)))
 }
 
+/// GET /api/v1/admin/orders/:order_id
+pub async fn admin_get_order(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    headers: axum::http::HeaderMap,
+    Path(order_id): Path<String>,
+) -> Result<Json<ApiResponse<crate::schemas::admin::AdminOrderDetails>>, AppError> {
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = AdminGetOrderUseCase::new(repo);
+    let order_details = use_case.execute(&order_id).await?;
+    Ok(Json(ApiResponse::success(order_details)))
+}
+
+/// DELETE /api/v1/admin/orders/:order_id
+pub async fn admin_delete_order(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    headers: axum::http::HeaderMap,
+    Path(order_id): Path<String>,
+) -> Result<Json<ApiResponse<bool>>, AppError> {
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = AdminDeleteOrderUseCase::new(repo);
+    use_case.execute(&order_id).await?;
+    Ok(Json(ApiResponse::success(true)))
+}
+
 /// PUT /api/v1/admin/orders/:order_id
 pub async fn admin_update_order(
     State(state): State<AppState>,
@@ -235,8 +278,9 @@ pub async fn admin_update_order(
 ) -> Result<Json<ApiResponse<Order>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
-    let use_case = AdminUpdateOrderUseCase::new(repo);
-    let order = use_case.execute(auth.user_id, &order_id, req.status.as_deref(), req.tracking_number.as_deref()).await?;
+    let notif_repo = AppNotificationDb::new(Arc::new(state.pool.clone()));
+    let use_case = AdminUpdateOrderUseCase::new(repo, notif_repo);
+    let order = use_case.execute(auth.user_id, &order_id, req.status.as_deref(), req.tracking_number.as_deref(), req.carrier.as_deref()).await?;
     Ok(Json(ApiResponse::success(order)))
 }
 

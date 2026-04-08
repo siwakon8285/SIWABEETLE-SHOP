@@ -5,9 +5,10 @@ use uuid::Uuid;
 use rust_decimal::Decimal;
 use crate::domain::entities::audit_log::AuditLog;
 use crate::domain::entities::product::Product;
-use crate::domain::entities::order::Order;
+use crate::domain::entities::order::{Order, OrderItem};
 use crate::domain::entities::profile::Profile;
-use crate::domain::repositories::admin_repository::AdminRepository;
+use crate::domain::entities::delivery::DeliveryInfo;
+use crate::domain::repositories::admin_repository::{AdminRepository, CreateProductInput};
 use crate::errors::AppError;
 use crate::schemas::TopProduct;
 
@@ -42,28 +43,19 @@ impl AdminRepository for AdminDb {
         Ok(product)
     }
 
-    async fn create_product(
-        &self,
-        name: &str,
-        category: &str,
-        price: Decimal,
-        image: &str,
-        stock: i32,
-        description: &str,
-        additional_info: &str,
-    ) -> Result<Product, AppError> {
+    async fn create_product(&self, input: CreateProductInput<'_>) -> Result<Product, AppError> {
         let product = sqlx::query_as::<_, Product>(
             "INSERT INTO products (name, category, price, image, stock, description, additional_info)
              VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING *"
         )
-        .bind(name)
-        .bind(category)
-        .bind(price)
-        .bind(image)
-        .bind(stock)
-        .bind(description)
-        .bind(additional_info)
+        .bind(input.name)
+        .bind(input.category)
+        .bind(input.price)
+        .bind(input.image)
+        .bind(input.stock)
+        .bind(input.description)
+        .bind(input.additional_info)
         .fetch_one(&*self.pool)
         .await?;
         Ok(product)
@@ -146,12 +138,69 @@ impl AdminRepository for AdminDb {
         Ok(())
     }
 
+    async fn update_order_carrier(&self, order_id: &str, carrier: &str) -> Result<(), AppError> {
+        sqlx::query("UPDATE orders SET carrier = $1 WHERE order_id = $2")
+            .bind(carrier)
+            .bind(order_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
     async fn get_order_by_order_id(&self, order_id: &str) -> Result<Option<Order>, AppError> {
         let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1")
             .bind(order_id)
             .fetch_optional(&*self.pool)
             .await?;
         Ok(order)
+    }
+
+    async fn get_order_items(&self, order_uuid: Uuid) -> Result<Vec<OrderItem>, AppError> {
+        let items = sqlx::query_as::<_, OrderItem>(
+            "SELECT * FROM order_items WHERE order_id = $1"
+        )
+        .bind(order_uuid)
+        .fetch_all(&*self.pool)
+        .await?;
+        Ok(items)
+    }
+
+    async fn get_delivery_info(&self, user_id: Uuid) -> Result<Option<DeliveryInfo>, AppError> {
+        let info = sqlx::query_as::<_, DeliveryInfo>(
+            "SELECT * FROM delivery_info WHERE user_id = $1"
+        )
+        .bind(user_id)
+        .fetch_optional(&*self.pool)
+        .await?;
+        Ok(info)
+    }
+
+    async fn delete_order(&self, order_id: &str) -> Result<(), AppError> {
+        // Find order first to get its UUID
+        let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1")
+            .bind(order_id)
+            .fetch_optional(&*self.pool)
+            .await?;
+            
+        if let Some(o) = order {
+            let mut tx = self.pool.begin().await?;
+            
+            // Delete items first to avoid FK constraint issues
+            sqlx::query("DELETE FROM order_items WHERE order_id = $1")
+                .bind(o.id)
+                .execute(&mut *tx)
+                .await?;
+                
+            // Delete order
+            sqlx::query("DELETE FROM orders WHERE id = $1")
+                .bind(o.id)
+                .execute(&mut *tx)
+                .await?;
+                
+            tx.commit().await?;
+        }
+        
+        Ok(())
     }
 
     async fn get_total_stats(&self) -> Result<(i64, Decimal), AppError> {

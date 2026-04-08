@@ -60,11 +60,6 @@ export default function ProductDetailPage() {
   const isOutOfStock = remainingStock <= 0;
 
   const handleAddToCart = () => {
-    if (!user) {
-      showToast('กรุณาเข้าสู่ระบบก่อน', 'warning');
-      router.push('/auth/login');
-      return;
-    }
     if (isOutOfStock) {
       showToast('สินค้าหมดชั่วคราว', 'warning');
       return;

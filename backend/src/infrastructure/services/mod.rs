@@ -1,1 +1,1 @@
-pub mod omise_client;
+pub mod promptpay_qr;

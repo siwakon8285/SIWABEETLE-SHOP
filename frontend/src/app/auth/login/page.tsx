@@ -1,31 +1,63 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 
-export default function LoginPage() {
+function LoginForm() {
   const { signIn, signInWithGoogle } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  // Persist redirect destination across navigations within the login page.
+  // If ?next= is present, store it. Otherwise, use the stored value as fallback.
+  const nextParam = searchParams.get('next');
+  const nextUrl = (() => {
+    if (nextParam) {
+      sessionStorage.setItem('loginRedirectTo', nextParam);
+      return nextParam;
+    }
+    return sessionStorage.getItem('loginRedirectTo') || '/';
+  })();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setAuthError('');
 
     const result = await signIn(email, password);
     if (result.error) {
-      showToast(result.error, 'error');
-    } else {
-      showToast('เข้าสู่ระบบสำเร็จ!');
-      router.push('/');
+      const errorMsg = result.error === 'Invalid login credentials' 
+        ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' 
+        : result.error;
+      setAuthError(errorMsg);
+      showToast(errorMsg, 'error');
+      setLoading(false);
+      return;
     }
+
+    // Wait for the Supabase session to be fully established before navigating.
+    // This prevents the payment page guard from seeing user=null and bouncing back.
+    let retries = 0;
+    while (retries < 10) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) break;
+      await new Promise(r => setTimeout(r, 200));
+      retries++;
+    }
+
+    sessionStorage.removeItem('loginRedirectTo');
+    showToast('เข้าสู่ระบบสำเร็จ!');
+    router.push(nextUrl);
     setLoading(false);
   };
 
@@ -79,6 +111,13 @@ export default function LoginPage() {
           <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '10px' }} disabled={loading}>
             {loading ? <div className="spinner" style={{ width: '18px', height: '18px' }}></div> : 'เข้าสู่ระบบ'}
           </button>
+
+          {authError && (
+            <div style={{ marginTop: '15px', padding: '10px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', color: '#ef4444', fontSize: '0.85rem', textAlign: 'center' }}>
+              <i className="fa-solid fa-circle-exclamation" style={{ marginRight: '8px' }}></i>
+              {authError}
+            </div>
+          )}
         </form>
 
         <div style={{ margin: '20px 0', display: 'flex', alignItems: 'center' }}>
@@ -116,5 +155,13 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="loading-center" style={{ minHeight: '80vh' }}><div className="spinner"></div></div>}>
+      <LoginForm />
+    </Suspense>
   );
 }

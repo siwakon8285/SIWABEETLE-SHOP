@@ -5,7 +5,6 @@ pub mod orders;
 pub mod payment;
 pub mod products;
 pub mod profile;
-pub mod webhooks;
 pub mod wishlist;
 
 pub use admin::*;
@@ -15,5 +14,4 @@ pub use orders::*;
 pub use payment::*;
 pub use products::*;
 pub use profile::*;
-pub use webhooks::*;
 pub use wishlist::*;

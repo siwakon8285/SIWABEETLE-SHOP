@@ -1,4 +1,4 @@
-﻿// ==========================================
+// ==========================================
 // TypeScript Types for Siwabeetle Shop
 // ==========================================
 
@@ -32,6 +32,7 @@ export interface Profile {
 
 export type OrderStatus =
   | 'pending_payment'
+  | 'pending_confirmation'
   | 'paid'
   | 'confirmed'
   | 'preparing'
@@ -48,9 +49,8 @@ export interface Order {
   total: number;
   status: OrderStatus;
   tracking_number?: string;
+  carrier?: string;
   note?: string;
-  omise_charge_id?: string;
-  omise_qr_image_url?: string;
   payment_amount?: number;
   paid_at?: string;
   created_at?: string;
@@ -122,6 +122,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   pending_payment: 'รอชำระเงิน',
+  pending_confirmation: 'รอยืนยันการโอน',
   paid: 'ชำระเงินแล้ว',
   confirmed: 'ยืนยันแล้ว',
   preparing: 'กำลังเตรียมจัดส่ง',
@@ -132,6 +133,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 
 export const STATUS_COLORS: Record<OrderStatus, string> = {
   pending_payment: '#f59e0b',
+  pending_confirmation: '#f97316',
   paid: '#14b8a6',
   confirmed: '#3b82f6',
   preparing: '#8b5cf6',
@@ -139,3 +141,35 @@ export const STATUS_COLORS: Record<OrderStatus, string> = {
   delivered: '#22c55e',
   cancelled: '#ef4444',
 };
+
+export interface DeliveryAddress {
+  id: number;
+  user_id: string;
+  full_name: string;
+  phone: string;
+  address_line1: string;
+  address_line2?: string;
+  province: string;
+  district: string;
+  subdistrict: string;
+  postal_code: string;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminOrderDetails extends Order {
+  items: OrderItem[];
+  user?: Profile;
+  delivery?: DeliveryInfo;
+}
+
+export interface AppNotification {
+  id: string;
+  user_id: string | null;
+  title: string;
+  message: string;
+  order_id: string | null;
+  is_read: boolean;
+  created_at: string;
+}

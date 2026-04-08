@@ -2,7 +2,7 @@ use uuid::Uuid;
 use rust_decimal::Decimal;
 use crate::domain::entities::order::Order;
 use crate::domain::entities::product::Product;
-use crate::domain::repositories::order_repository::OrderRepository;
+use crate::domain::repositories::order_repository::{OrderRepository, CreateOrderInput};
 use crate::domain::repositories::product_repository::ProductRepository;
 use crate::errors::AppError;
 use crate::schemas::CreateOrderItemRequest;
@@ -40,16 +40,19 @@ impl<O: OrderRepository, P: ProductRepository> CreateOrderUseCase<O, P> {
 
         let shipping = Decimal::from(100);
         let total = subtotal + shipping;
+        let note_ref = note.as_deref();
 
-        let order = self.order_repo.create_order_with_items(
-            &order_id_str,
+        let input = CreateOrderInput {
+            order_id_str: &order_id_str,
             user_id,
-            &db_items,
+            items: &db_items,
             subtotal,
             shipping,
             total,
-            note.as_deref()
-        ).await?;
+            note: note_ref,
+        };
+
+        let order = self.order_repo.create_order_with_items(input).await?;
 
         Ok(order)
     }

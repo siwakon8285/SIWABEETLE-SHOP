@@ -1,0 +1,68 @@
+version: "2"
+type: frontend
+tech_stack:
+  - TypeScript
+  - Next.js 16 (App Router)
+  - Tailwind CSS
+  - Supabase Auth
+routes:
+  - path: /
+    file: app/page.tsx
+    auth_required: false
+    description: Homepage and product listing
+  - path: /auth/login
+    file: app/auth/login/page.tsx
+    auth_required: false
+    description: User Login Page
+  - path: /products/[id]
+    file: app/products/[id]/page.tsx
+    auth_required: false
+    description: Product details page
+  - path: /payment
+    file: app/payment/page.tsx
+    auth_required: true
+    description: Checkout and payment process
+features:
+  - name: Login Flow
+    description: User authenticate using email and password via Supabase Auth
+    files:
+      - app/auth/login/page.tsx
+    entry_route: /auth/login
+    user_interactions:
+      - Fill email in email input field
+      - Fill password in password input field
+      - Click "Sign In" or "Login" button
+      - Wait for redirection to homepage upon successful execution
+    api_calls:
+      - method: POST
+        endpoint: https://*.supabase.co/auth/v1/token
+  - name: Browse Products
+    description: User can view list of products on the homepage and click on an item to see details
+    files:
+      - app/page.tsx
+      - app/products/[id]/page.tsx
+    entry_route: /
+    user_interactions:
+      - Scroll through the products on homepage
+      - Click on a specific product card
+      - View product information on the product details page
+  - name: Add to Cart
+    description: User can add a specific product to the shopping cart
+    files:
+      - app/products/[id]/page.tsx
+    entry_route: /products/[id]
+    user_interactions:
+      - Select product quantity
+      - Click "Add to Cart" button
+      - Verify the shopping cart icon updates
+  - name: Checkout Process
+    description: User proceeds to checkout from the cart
+    files:
+      - app/payment/page.tsx
+    entry_route: /payment
+    user_interactions:
+      - Click on cart icon to open cart
+      - Click "Checkout" button
+      - Review order summary
+      - Proceed to payment (e.g. PromptPay generation)
+known_limitations: []

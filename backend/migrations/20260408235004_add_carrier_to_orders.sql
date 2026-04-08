@@ -1,0 +1,5 @@
+-- up
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS carrier VARCHAR(50) DEFAULT NULL;
+
+-- down
+-- ALTER TABLE orders DROP COLUMN IF EXISTS carrier;

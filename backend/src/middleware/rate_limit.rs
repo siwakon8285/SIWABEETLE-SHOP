@@ -45,8 +45,9 @@ pub async fn global_rate_limit(
     // Lazy-init global store
     static STORE: std::sync::OnceLock<RateLimitStore> = std::sync::OnceLock::new();
     let store = STORE.get_or_init(|| {
-        tracing::info!("🛡️ Global rate limiter initialized: 100 req/min/IP");
-        RateLimitStore::new(100)
+        let limit = if cfg!(debug_assertions) { 1000 } else { 100 };
+        tracing::info!("🛡️ Global rate limiter initialized: {} req/min/IP", limit);
+        RateLimitStore::new(limit)
     });
 
     let ip = addr.ip().to_string();
@@ -69,8 +70,9 @@ pub async fn strict_rate_limit(
     // Lazy-init strict store
     static STORE: std::sync::OnceLock<RateLimitStore> = std::sync::OnceLock::new();
     let store = STORE.get_or_init(|| {
-        tracing::info!("🛡️ Strict rate limiter initialized: 20 req/min/IP");
-        RateLimitStore::new(20)
+        let limit = if cfg!(debug_assertions) { 200 } else { 20 };
+        tracing::info!("🛡️ Strict rate limiter initialized: {} req/min/IP", limit);
+        RateLimitStore::new(limit)
     });
 
     let ip = addr.ip().to_string();

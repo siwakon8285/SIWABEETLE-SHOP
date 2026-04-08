@@ -490,7 +490,36 @@ if !allowed.contains(&url.host_str().unwrap_or("")) {
 ```
 
 ---
+## 🔗 PART 7 — Inter-Service Communication
 
+### Service URLs
+| Service    | Public URL                        | Internal URL (Render) |
+|------------|-----------------------------------|-----------------------|
+| Rust API   | https://rust-api.onrender.com     | http://rust-api:8080  |
+| Go Worker  | https://go-worker.onrender.com    | http://go-worker:8081 |
+| Node.js    | https://node-svc.onrender.com     | http://node-svc:3000  |
+
+### Communication Rules
+| จาก → ไป              | วิธี                        | Auth                   |
+|-----------------------|-----------------------------|------------------------|
+| Next.js → Rust        | HTTPS REST                  | Supabase JWT           |
+| Rust → Go Worker      | PostgreSQL jobs table       | shared DB              |
+| Node → Rust           | HTTP internal REST          | X-Internal-Secret      |
+| Go → Frontend         | Supabase Realtime (via DB)  | RLS                    |
+
+### Internal Endpoint Rules
+- Internal routes ขึ้นต้นด้วย `/internal/` เสมอ
+- ทุก internal call ต้องมี `X-Internal-Secret` header
+- ใช้ Render internal URL เสมอ — ห้ามใช้ public URL คุยกันระหว่าง service
+
+### Job Queue Rules  
+- ใช้ SELECT FOR UPDATE SKIP LOCKED ทุกครั้ง
+- ทุก job มี max_attempts = 3
+- Failed jobs ต้อง log ไว้ใน failed_jobs table แยก
+
+---
+
+---
 ## ✅ Master Checklist — ก่อน Complete Task ทุกครั้ง
 
 ### Clean Architecture

@@ -8,6 +8,6 @@ pub struct GenerateQrRequest {
 #[derive(Debug, Serialize)]
 pub struct GenerateQrResponse {
     pub order_id: String,
-    pub qr_image_url: String,
-    pub charge_id: String,
+    pub qr_payload: String,
+    pub amount: f64,
 }

@@ -4,8 +4,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 use rust_decimal::Decimal;
 use crate::domain::entities::order::{Order, OrderItem};
-use crate::domain::entities::product::Product;
-use crate::domain::repositories::order_repository::OrderRepository;
+use crate::domain::repositories::order_repository::{OrderRepository, CreateOrderInput};
 use crate::errors::AppError;
 
 pub struct OrderDb {
@@ -20,36 +19,27 @@ impl OrderDb {
 
 #[async_trait]
 impl OrderRepository for OrderDb {
-    async fn create_order_with_items(
-        &self, 
-        order_id_str: &str, 
-        user_id: Uuid, 
-        items: &[(Product, i32)], 
-        subtotal: Decimal, 
-        shipping: Decimal, 
-        total: Decimal, 
-        note: Option<&str>
-    ) -> Result<Order, AppError> {
+    async fn create_order_with_items(&self, input: CreateOrderInput<'_>) -> Result<Order, AppError> {
         let mut tx = self.pool.begin().await?;
 
         // Insert order
         let order = sqlx::query_as::<_, Order>(
             "INSERT INTO orders (order_id, user_id, subtotal, shipping, total, status, note, payment_amount)
              VALUES ($1, $2, $3, $4, $5, 'pending_payment', $6, $7)
-             RETURNING *"
+             RETURNING id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, created_at, updated_at"
         )
-        .bind(order_id_str)
-        .bind(user_id)
-        .bind(subtotal)
-        .bind(shipping)
-        .bind(total)
-        .bind(note)
-        .bind(total)
+        .bind(input.order_id_str)
+        .bind(input.user_id)
+        .bind(input.subtotal)
+        .bind(input.shipping)
+        .bind(input.total)
+        .bind(input.note)
+        .bind(input.total)
         .fetch_one(&mut *tx)
         .await?;
 
         // Insert order items and reduce stock
-        for (product, quantity) in items {
+        for (product, quantity) in input.items {
             let item_subtotal = product.price * Decimal::from(*quantity);
 
             sqlx::query(
@@ -86,7 +76,8 @@ impl OrderRepository for OrderDb {
 
     async fn list_by_user(&self, user_id: Uuid) -> Result<Vec<Order>, AppError> {
         let orders = sqlx::query_as::<_, Order>(
-            "SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20"
+            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, created_at, updated_at
+             FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20"
         )
         .bind(user_id)
         .fetch_all(&*self.pool)
@@ -97,7 +88,8 @@ impl OrderRepository for OrderDb {
 
     async fn get_order_with_items(&self, order_id: &str, user_id: Uuid) -> Result<Option<(Order, Vec<OrderItem>)>, AppError> {
         let order = sqlx::query_as::<_, Order>(
-            "SELECT * FROM orders WHERE order_id = $1 AND user_id = $2"
+            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, created_at, updated_at
+             FROM orders WHERE order_id = $1 AND user_id = $2"
         )
         .bind(order_id)
         .bind(user_id)
@@ -119,49 +111,13 @@ impl OrderRepository for OrderDb {
         Ok(Some((order, items)))
     }
 
-    async fn update_payment_info(
-        &self, 
-        order_id: Uuid, 
-        charge_id: &str, 
-        qr_image_url: &str, 
-        payment_amount: Decimal
-    ) -> Result<(), AppError> {
-        sqlx::query(
-            "UPDATE orders
-             SET omise_charge_id = $1, omise_qr_image_url = $2, payment_amount = $3
-             WHERE id = $4"
-        )
-        .bind(charge_id)
-        .bind(qr_image_url)
-        .bind(payment_amount)
-        .bind(order_id)
-        .execute(&*self.pool)
-        .await?;
-
+    async fn update_status(&self, order_id: Uuid, new_status: &str) -> Result<(), AppError> {
+        sqlx::query("UPDATE orders SET status = $1, updated_at = NOW() WHERE id = $2")
+            .bind(new_status)
+            .bind(order_id)
+            .execute(&*self.pool)
+            .await?;
         Ok(())
     }
 
-    async fn get_order_by_charge_id(&self, charge_id: &str) -> Result<Option<Order>, AppError> {
-        let order = sqlx::query_as::<_, Order>(
-            "SELECT * FROM orders WHERE omise_charge_id = $1"
-        )
-        .bind(charge_id)
-        .fetch_optional(&*self.pool)
-        .await?;
-        
-        Ok(order)
-    }
-
-    async fn mark_order_as_paid(&self, order_id: Uuid) -> Result<(), AppError> {
-        sqlx::query(
-            "UPDATE orders
-             SET status = 'paid', paid_at = NOW()
-             WHERE id = $1 AND status = 'pending_payment'"
-        )
-        .bind(order_id)
-        .execute(&*self.pool)
-        .await?;
-
-        Ok(())
-    }
 }

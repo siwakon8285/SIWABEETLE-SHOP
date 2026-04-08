@@ -24,4 +24,5 @@ pub struct CreateOrderItemRequest {
 pub struct UpdateOrderRequest {
     pub status: Option<String>,
     pub tracking_number: Option<String>,
+    pub carrier: Option<String>,
 }

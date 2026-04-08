@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-04-02
+**Last Updated:** 2026-04-09
 
 ---
 
@@ -53,6 +53,7 @@
 ### 2.1 User Authentication & Profile (ระบบโปรไฟล์และความปลอดภัย)
 
 - **Registration/Login:** เข้าสู่ระบบและสมัครสมาชิกด้วยอีเมลรหัสผ่าน และระบบ Google Single Sign-On (OAuth) ผ่าน Supabase Auth
+- **Login Flow UX (Redirect Persistence):** รองรับระบบส่งกลับไปยังหน้าล่าสุดก่อนถูกบล็อกสิทธิ์ (เช่น ส่งไปชำระเงิน) ผ่านพารามิเตอร์ `?next=/payment` ผสมผสานกับการประทับค่าลง `sessionStorage` ป้องกันปัญหาตกหล่นหากผู้ใช้ออกจากหน้าแอปไปหรือพิมพ์รหัสผ่านผิดหลายครั้ง
 - **User Profiles:** เปลี่ยนแปลงชื่อ (Username) และรูปโปรไฟล์ (Avatar) ได้
 - **Two-Factor Authentication (2FA):**
   - ระบบยืนยันตัวตนแบบ 2 ขั้นตอน (TOTP 6 หลัก) พิเศษสำหรับบัญชี `role: admin`
@@ -76,14 +77,15 @@
 
 ### 2.3 Shop Interactions (ระบบค้นหา, ช้อปปิ้ง, ข้อมูลผู้ใช้)
 
-- **Search:** ระบบค้นหาข้อมูล Dropdown เจาะจงด้วยชื่อแบบเรียลไทม์ และเลื่อนหน้าจอไปหาการ์ดสินค้านั้นอัตโนมัติ (Scroll-to-product + Highlight animation)
+- **Search:** ระบบค้นหาข้อมูล Dropdown เจาะจงด้วยชื่อแบบเรียลไทม์ และเลื่อนหน้าจอไปหาการ์ดสินค้านั้นอัตโนมัติ รวมถึงการกระจายผลลัพธ์ผ่านพารามิเตอร์ URL (`/?search=query`) เพื่อกรองสินค้าในหน้าแรกหลักทั้งหมดอย่างรวดเร็ว (มีแถบบอกสถานะเลิกค้นหา)
 - **Wishlist:** ระบบกดหัวใจรายการโปรด (sync กับ Backend สำหรับ logged-in users, localStorage สำหรับ guests)
-- **Shopping Cart:** ตะกร้า Slide-in คำนวณยอดและสต็อกทันที เก็บข้อมูลใน localStorage พร้อม Auto-refresh ข้อมูลสินค้าจาก Backend เมื่อโหลดตะกร้า Cart มีสถานะ `cartLoading` ป้องกันการ flash "ไม่มีสินค้า" ก่อนที่ localStorage จะ hydrate เสร็จ
-- **Access Guard:** ต้องเป็นสมาชิกเข้าสู่ระบบเท่านั้นที่จะสามารถกดหัวใจหรือซื้อสินค้า
+- **Shopping Cart (Anonymous Usage):** ตะกร้าสินค้า Slide-in อนุญาตให้ลูกค้าทั่วไป (Guest) กดหยิบสินค้าคำนวณราคาแบบลื่นไหล โดยฝังข้อมูลใน `localStorage` ไว้ข้ามมื้อ ข้ามวัน ระบบจะมาขอให้ล็อกอินเฉพาะจังหวะที่กดปุ่ม "ชำระเงิน" เท่านั้น พร้อมฟังก์ชัน `cartLoading` ดึงข้อมูลเก่าแบบไร้รอยต่อ
+- **Access Guard:** ต้องเป็นสมาชิกและเข้าสู่ระบบเท่านั้นที่จะสามารถกดหัวใจหรือทำรายการผูกออเดอร์ เพื่อปกป้องฐานข้อมูล แต่จุดแวะชมหรือใส่ตะกร้านำเสนอแบบไร้ขีดจำกัด
 
 ### 2.4 Checkout & Payment (ระบบชำระเงิน)
 
 - **PromptPay QR Integration:** เชื่อมต่อกับ Omise API (ผ่าน Backend) เปลี่ยนสกุลเงินเป็น Satang และสร้าง Dynamic QR Code ตามยอดสั่งซื้อ พร้อมระบบเช็คออเดอร์ซ้ำซ้อน (Idempotent Payment) เพื่อหลีกเลี่ยงการสร้าง Charge ID ใหม่ให้เปลืองทรัพยากร
+- **Checkout Fields (Shipping Details):** เพิ่มฟอร์มกล่องให้กรอกที่อยู่สำหรับจัดส่งสินค้าและผู้รับบนหน้า Checkout อย่างครบถ้วน ซึ่งดึงข้อมูลจาก Profile ผู้ใช้มาตั้งต้นให้ทันที
 - **LCP Optimized Payment Page:** หน้าชำระเงินถูกออกแบบให้แสดง Order Summary (text) ก่อน QR Code เพื่อลด Largest Contentful Paint (LCP) จาก ~18 วินาที เหลือ ~1 วินาที พร้อม Loading Skeleton ระหว่างโหลดหน้า
 - **Transaction Flow:** ใช้ "การแจ้งโอนผ่าน Facebook" เพิ่ม Touchpoint เพื่อให้ผู้ดูแลร้านค้า (แอดมิน) ช่วยตรวจสอบความถูกต้องและคอนเฟิร์มก่อนแพ็คของลงกล่อง
 - **Omise Webhook:** รองรับ webhook สำหรับ auto-confirm payment ในอนาคต
@@ -94,6 +96,7 @@
 - **Centralized Security (Lockdown):** การเพิ่ม ลบ หรือแก้ไขข้อมูลของ Products และ Orders ถูกย้ายจาก Frontend ไปจัดการผ่าน Rust Backend 100% เพื่อเข้ารหัสความปลอดภัย ฝ่าด่าน 2FA
 - **Image Upload via Backend:** Admin อัปโหลดรูปสินค้าแบบ Base64 → Backend แปลงและอัปโหลดเข้า Supabase Storage ให้อัตโนมัติ
 - **Analytics:** สรุปยอดขาย, จำนวนคำสั่งซื้อ (วันนี้/เดือนนี้/ทั้งหมด) และสินค้ายอดฮิต (Top 5)
+- **Real-Time Admin Notifications:** แจ้งเตือนแอดมินทันทีที่มีผู้ใช้ยืนยันการชำระเงิน (Confirm Payment) โดยบันทึกลงฐานข้อมูล `notifications` และรอพิจารณาออเดอร์
 - **Tracking Updates:** อัปเดตสถานะขนส่งพัสดุ (Tracking Numbers) ลงระบบให้ลูกค้าตรวจสอบได้
 - **Flexible Product Fields:** รองรับฟิลด์ `additional_info` (ข้อมูลเพิ่มเติม) สำหรับแนบรายละเอียดพิเศษใต้รูปภาพสินค้า
 - **Audit Logging System:**
@@ -105,6 +108,7 @@
 - **Theme & Graphics:** ธีมป่าไม้ "Siwabeetle Forest" (ดำ/เขียว/ทอง), งานออกแบบ Glassmorphism พรีเมียม และ Animation นุ่มนวลตลอดการใช้คลิก
 - **Optimised Images:** ใช้ `next/image` Component สำหรับ Automatic WebP conversion, resizing, lazy loading พร้อม `priority` preload สำหรับ above-the-fold images, Image fallback placeholder และ onError handling
 - **Responsive Web:** รองรับการใช้งานมือถือ, แท็บเล็ต, PC อย่างสมบูรณ์แบบ
+- **Explicit Error Handling (Inline Form Errors):** เพิ่ม UX โดยการแสดงข้อความตีกลับสีแดงแจ้งเตือนใกล้กับจุดพิมพ์ input/ปุ่มกดทันทีที่ใส่รหัสผิด ลดการพึ่งพา Toast เล็กๆ ที่ปลิวหายไปเองได้
 - **Toast Notifications:** ระบบแจ้งเตือนแบบ slide-in พร้อม auto-dismiss
 - **Loading States:** Shimmer skeleton สำหรับหน้า Payment, Spinner สำหรับ Cart hydration เพื่อป้องกัน content flash
 
@@ -144,6 +148,7 @@
 | `delivery_info`       | ที่อยู่จัดส่งลูกค้า                               | `id`, `user_id`, `full_name`, `phone`, `address`, `note`                    |
 | `wishlist`            | คอลเลกชันสินค้ากดหัวใจของลูกค้า                   | `id`, `user_id`, `product_id`                                               |
 | `stock_notifications` | การลงทะเบียนอีเมลรอสินค้า                         | `id`, `email`, `product_id`, `notified`, `notified_at`                      |
+| `notifications`       | แจ้งเตือนแบบ Real-time (เช่น ยืนยันโอนเงิน)         | `id`, `user_id` (null=admin), `title`, `message`, `order_id`, `is_read`     |
 | `audit_logs`          | ประวัติการเปลี่ยนแปลงข้อมูลของฝั่ง Admin          | `id`, `admin_id`, `action`, `target_type`, `target_id`, `details`, `ip_address` |
 
 ### 4.1 Triggers & Functions
@@ -164,6 +169,7 @@
 | `delivery_info` | ALL เฉพาะเจ้าของ | Owner Full |
 | `wishlist` | ALL เฉพาะเจ้าของ | Owner Full |
 | `stock_notifications` | INSERT ทุกคน, SELECT admin | Public Insert, Admin Read |
+| `notifications` | SELECT/UPDATE เจ้าของ, ALL admin | Owner Read, Admin Full |
 
 ---
 

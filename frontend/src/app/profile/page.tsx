@@ -4,8 +4,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
-import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify } from '@/lib/api';
-import type { DeliveryInfo, Order, Product } from '@/types';
+import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchOrder, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify, adminGetOrder, adminDeleteOrder, adminFetchOrders, adminUpdateOrder } from '@/lib/api';
+import type { DeliveryInfo, Order, Product, AdminOrderDetails } from '@/types';
 import { STATUS_LABELS, STATUS_COLORS, CATEGORY_LABELS, type OrderStatus } from '@/types';
 
 // ========== Animated Styles ==========
@@ -24,6 +24,7 @@ const fadeIn = `
 .profile-action-btn:nth-child(1) { animation-delay: 0.1s; }
 .profile-action-btn:nth-child(2) { animation-delay: 0.2s; }
 .profile-action-btn:nth-child(3) { animation-delay: 0.3s; }
+.profile-action-btn:nth-child(4) { animation-delay: 0.4s; }
 .action-icon { animation: float 3s ease-in-out infinite; }
 .modal-overlay { animation: fadeIn 0.2s ease-out; }
 .modal-content { animation: scaleIn 0.3s ease-out; }
@@ -36,10 +37,10 @@ function Modal({ open, onClose, title, icon, children }: { open: boolean; onClos
   return (
     <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
       onClick={onClose}>
-      <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)' }} />
+      <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.30)', backdropFilter: 'blur(12px)' }} />
       <div className="modal-content" style={{ position: 'relative', background: 'linear-gradient(145deg, rgba(20,50,25,0.97), rgba(10,30,15,0.98))',
         border: '1px solid rgba(139,195,74,0.2)', borderRadius: '20px', maxWidth: '700px', width: '100%',
-        maxHeight: '85vh', overflowY: 'auto', padding: '30px', boxShadow: '0 25px 60px rgba(0,0,0,0.6)' }}
+        maxHeight: '85vh', overflowY: 'auto', padding: '30px', boxShadow: '0 25px 60px rgba(0,0,0,0.15)' }}
         onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '15px' }}>
           <h3 style={{ fontSize: '1.15rem', fontWeight: 700 }}>
@@ -73,8 +74,16 @@ export default function ProfilePage() {
 
   const [showProductModal, setShowProductModal] = useState(false);
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
+  const [isEditingDelivery, setIsEditingDelivery] = useState(false);
   const [showOrdersModal, setShowOrdersModal] = useState(false);
+  const [showTrackingModal, setShowTrackingModal] = useState(false);
   const [show2FAModal, setShow2FAModal] = useState(false);
+  
+  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+  const [expandedOrderDetails, setExpandedOrderDetails] = useState<Order | null>(null);
+  const [isLoadingOrder, setIsLoadingOrder] = useState(false);
+
+  const [nextRoute, setNextRoute] = useState<string | null>(null);
   
   const [qrBase64, setQrBase64] = useState<string>('');
   const [totpSecret, setTotpSecret] = useState<string>('');
@@ -86,14 +95,36 @@ export default function ProfilePage() {
   const [editProductTarget, setEditProductTarget] = useState<Product | null>(null);
   const [productForm, setProductForm] = useState({ name: '', category: 'adult', price: 0, image: '', stock: 0, description: '', additional_info: '' });
 
+  const [orderSearch, setOrderSearch] = useState('');
+  const [trackingSearch, setTrackingSearch] = useState('');
+  const [trackingUpdates, setTrackingUpdates] = useState<Record<string, { tracking_number: string; carrier: string }>>({});
+
   const isAdmin = profile?.role === 'admin';
 
   useEffect(() => { if (!loading && !user) router.push('/auth/login'); }, [user?.id, loading, router]);
-  useEffect(() => { if (user?.id) loadData(); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user?.id) loadData(); }, [user?.id, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (isAdmin) loadProducts(); }, [isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('setupDelivery') === 'true') {
+        setShowDeliveryModal(true);
+        setIsEditingDelivery(true);
+        if (p.get('next')) {
+          setNextRoute(p.get('next'));
+        }
+        // Clean up URL without triggering a full page reload so user isn't stuck if they refresh
+        window.history.replaceState({}, '', '/profile');
+      } else if (p.get('open') === 'tracking') {
+        setShowTrackingModal(true);
+        window.history.replaceState({}, '', '/profile');
+      }
+    }
+  }, []);
+
   const loadData = async () => {
-    const [info, userOrders] = await Promise.all([fetchDeliveryInfo(), fetchOrders()]);
+    const [info, userOrders] = await Promise.all([fetchDeliveryInfo(), isAdmin ? adminFetchOrders() : fetchOrders()]);
     setDeliveryInfo(info);
     if (info) setFormData({ full_name: info.full_name, phone: info.phone, address: info.address, note: info.note || '' });
     setOrders(userOrders);
@@ -129,8 +160,27 @@ export default function ProfilePage() {
   const handleSaveDelivery = async (e: React.FormEvent) => {
     e.preventDefault();
     const result = await upsertDeliveryInfo(formData);
-    if (result) { setDeliveryInfo(result); showToast('บันทึกข้อมูลจัดส่งเรียบร้อย'); setShowDeliveryModal(false); }
+    if (result) { 
+      setDeliveryInfo(result); 
+      showToast('บันทึกข้อมูลจัดส่งเรียบร้อย'); 
+      if (nextRoute) {
+        setShowDeliveryModal(false);
+        showToast('พากลับไปยังหน้ารายการสั่งซื้อ...', 'success');
+        router.push(nextRoute);
+      } else {
+        setIsEditingDelivery(false);
+      }
+    }
     else showToast('ไม่สามารถบันทึกได้', 'error');
+  };
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('คัดลอกเลขพัสดุแล้ว!', 'success');
+    } catch {
+      showToast('ไม่สามารถคัดลอกได้', 'error');
+    }
   };
 
   // Admin CRUD
@@ -204,6 +254,21 @@ export default function ProfilePage() {
       await refreshProfile();
     } else {
       showToast('รหัส 2FA ไม่ถูกต้อง', 'error');
+    }
+  };
+
+  const handleDeleteOrder = async (orderId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm(`ยืนยันลบคำสั่งซื้อ ${orderId} อย่างถาวร ?`)) return;
+    if (await adminDeleteOrder(orderId)) {
+      showToast('ลบคำสั่งซื้อเรียบร้อย', 'success');
+      setOrders(orders.filter(o => o.order_id !== orderId));
+      if (expandedOrder === orderId) {
+        setExpandedOrder(null);
+        setExpandedOrderDetails(null);
+      }
+    } else {
+      showToast('ไม่สามารถลบคำสั่งซื้อได้', 'error');
     }
   };
 
@@ -305,7 +370,7 @@ export default function ProfilePage() {
       }
     ] : []),
     {
-      icon: 'fa-solid fa-truck-fast', label: 'ข้อมูลจัดส่ง', sub: deliveryInfo ? '✓ มีข้อมูลแล้ว' : 'ยังไม่มี',
+      icon: 'fa-solid fa-location-dot', label: 'ข้อมูลจัดส่ง', sub: deliveryInfo ? '✓ มีข้อมูลแล้ว' : 'ยังไม่มี',
       color: '#8bc34a', bg: 'rgba(139,195,74,0.08)', border: 'rgba(139,195,74,0.25)',
       onClick: () => setShowDeliveryModal(true)
     },
@@ -313,6 +378,11 @@ export default function ProfilePage() {
       icon: 'fa-solid fa-receipt', label: 'ประวัติสั่งซื้อ', sub: `${orders.length} รายการ`,
       color: '#60a5fa', bg: 'rgba(96,165,250,0.08)', border: 'rgba(96,165,250,0.25)',
       onClick: () => setShowOrdersModal(true)
+    },
+    {
+      icon: 'fa-solid fa-truck-fast', label: 'ติดตามสินค้า', sub: 'เช็คเลขพัสดุ',
+      color: '#06b6d4', bg: 'rgba(6,182,212,0.08)', border: 'rgba(6,182,212,0.25)',
+      onClick: () => setShowTrackingModal(true)
     },
   ];
 
@@ -448,40 +518,358 @@ export default function ProfilePage() {
       </Modal>
 
       {/* Delivery Info */}
-      <Modal open={showDeliveryModal} onClose={() => setShowDeliveryModal(false)} title="ข้อมูลการจัดส่ง" icon="fa-solid fa-truck-fast">
-        <form onSubmit={handleSaveDelivery}>
-          <div className="form-group"><label>ชื่อ-นามสกุล *</label><input type="text" value={formData.full_name} onChange={e => setFormData({ ...formData, full_name: e.target.value })} required placeholder="ชื่อ นามสกุล" /></div>
-          <div className="form-group"><label>เบอร์โทรศัพท์ *</label><input type="tel" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} required placeholder="08x-xxx-xxxx" /></div>
-          <div className="form-group"><label>ที่อยู่จัดส่ง *</label><textarea value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} required placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์" /></div>
-          <div className="form-group"><label>หมายเหตุ</label><textarea value={formData.note} onChange={e => setFormData({ ...formData, note: e.target.value })} placeholder="เช่น เวลาที่สะดวกรับ" /></div>
-          <button type="submit" className="btn-primary" style={{ width: '100%' }}><i className="fa-solid fa-check"></i> บันทึกข้อมูลจัดส่ง</button>
-        </form>
+      <Modal open={showDeliveryModal} onClose={() => { setShowDeliveryModal(false); setIsEditingDelivery(false); }} title="ข้อมูลการจัดส่ง" icon="fa-solid fa-truck-fast">
+        {!isEditingDelivery && deliveryInfo ? (
+          <div style={{ padding: '10px 0' }}>
+             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                <h4 style={{ margin: 0, color: 'var(--light-moss)', fontSize: '1.05rem' }}>ที่อยู่ที่บันทึกไว้สำหรับจัดส่ง</h4>
+                <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.85rem' }} onClick={() => setIsEditingDelivery(true)}>
+                  <i className="fa-solid fa-pen" style={{ marginRight: '6px' }}></i> แก้ไขที่อยู่
+                </button>
+             </div>
+             <div style={{ background: 'rgba(0,0,0,0.25)', padding: '20px', borderRadius: '16px', border: '1px solid rgba(139,195,74,0.2)' }}>
+                <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <i className="fa-regular fa-user" style={{ color: 'var(--dappled-gold)', width: '20px' }}></i>
+                  <span style={{ fontSize: '0.95rem' }}><strong>ชื่อผู้รับ:</strong> <span style={{ opacity: 0.9 }}>{deliveryInfo.full_name}</span></span>
+                </div>
+                <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <i className="fa-solid fa-phone" style={{ color: 'var(--dappled-gold)', width: '20px' }}></i>
+                  <span style={{ fontSize: '0.95rem' }}><strong>เบอร์ติดต่อ:</strong> <span style={{ opacity: 0.9 }}>{deliveryInfo.phone}</span></span>
+                </div>
+                <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <i className="fa-solid fa-location-dot" style={{ color: 'var(--dappled-gold)', width: '20px', marginTop: '4px' }}></i>
+                  <span style={{ fontSize: '0.95rem', lineHeight: 1.5 }}><strong>ที่อยู่:</strong> <br/><span style={{ opacity: 0.8 }}>{deliveryInfo.address}</span></span>
+                </div>
+                {deliveryInfo.note && (
+                  <div style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                    <i className="fa-regular fa-comment-dots" style={{ color: 'var(--dappled-gold)', width: '20px', marginTop: '4px' }}></i>
+                    <span style={{ fontSize: '0.85rem' }}><strong>หมายเหตุ:</strong> <span style={{ opacity: 0.7 }}>{deliveryInfo.note}</span></span>
+                  </div>
+                )}
+             </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSaveDelivery}>
+            <div className="form-group"><label>ชื่อ-นามสกุล *</label><input type="text" value={formData.full_name} onChange={e => setFormData({ ...formData, full_name: e.target.value })} required placeholder="ชื่อ นามสกุล" /></div>
+            <div className="form-group"><label>เบอร์โทรศัพท์ *</label><input type="tel" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} required placeholder="08x-xxx-xxxx" /></div>
+            <div className="form-group"><label>ที่อยู่จัดส่ง *</label><textarea value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} required placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์" /></div>
+            <div className="form-group"><label>หมายเหตุ</label><textarea value={formData.note} onChange={e => setFormData({ ...formData, note: e.target.value })} placeholder="เช่น เวลาที่สะดวกรับ" /></div>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button type="submit" className="btn-primary" style={{ flex: 3 }}><i className="fa-solid fa-check"></i> บันทึกข้อมูลจัดส่ง</button>
+              {deliveryInfo && (
+                <button type="button" className="btn-secondary" style={{ flex: 1 }} onClick={() => setIsEditingDelivery(false)}>ยกเลิก</button>
+              )}
+            </div>
+          </form>
+        )}
       </Modal>
 
       {/* Orders */}
-      <Modal open={showOrdersModal} onClose={() => setShowOrdersModal(false)} title="ประวัติการสั่งซื้อ" icon="fa-solid fa-receipt">
-        {orders.length === 0 ? (
+      <Modal open={showOrdersModal} onClose={() => { setShowOrdersModal(false); setExpandedOrder(null); setExpandedOrderDetails(null); setOrderSearch(''); }} title="ประวัติการสั่งซื้อ" icon="fa-solid fa-receipt">
+        {/* Search */}
+        <div style={{ marginBottom: '15px', position: 'relative' }}>
+          <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.4 }}></i>
+          <input type="text" placeholder="ค้นหา Order ID, สถานะ..." value={orderSearch} onChange={e => setOrderSearch(e.target.value)}
+            style={{ width: '100%', padding: '10px 12px 10px 36px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: 'var(--white)', fontSize: '0.85rem' }} />
+        </div>
+        {orders.filter(o => !orderSearch || o.order_id.toLowerCase().includes(orderSearch.toLowerCase()) || (STATUS_LABELS[o.status as OrderStatus] || o.status).includes(orderSearch)).length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 0' }}>
             <i className="fa-solid fa-basket-shopping" style={{ fontSize: '2.5rem', opacity: 0.2, marginBottom: '15px', display: 'block' }}></i>
-            <p style={{ opacity: 0.4 }}>ยังไม่มีประวัติการสั่งซื้อ</p>
+            <p style={{ opacity: 0.4 }}>{orderSearch ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีประวัติการสั่งซื้อ'}</p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {orders.map(order => (
-              <div key={order.order_id} style={{ background: 'rgba(0,0,0,0.2)', padding: '15px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{order.order_id}</span>
-                  <span style={{ fontSize: '0.75rem', padding: '3px 10px', borderRadius: '50px', background: `${STATUS_COLORS[order.status as OrderStatus]}20`, color: STATUS_COLORS[order.status as OrderStatus], fontWeight: 600 }}>
-                    {STATUS_LABELS[order.status as OrderStatus] || order.status}</span>
+            {orders.filter(o => !orderSearch || o.order_id.toLowerCase().includes(orderSearch.toLowerCase()) || (STATUS_LABELS[o.status as OrderStatus] || o.status).includes(orderSearch)).map(order => (
+              <div key={order.order_id} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)', overflow: 'hidden' }}>
+                <div 
+                  style={{ padding: '15px', cursor: 'pointer', transition: 'background 0.2s' }}
+                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
+                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                  onClick={async () => {
+                    if (expandedOrder === order.order_id) {
+                      setExpandedOrder(null);
+                      setExpandedOrderDetails(null);
+                    } else {
+                      setExpandedOrder(order.order_id);
+                      setIsLoadingOrder(true);
+                      const details = isAdmin ? await adminGetOrder(order.order_id) : await fetchOrder(order.order_id);
+                      setExpandedOrderDetails(details as Order);
+                      setIsLoadingOrder(false);
+                    }
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+                      <i className={`fa-solid fa-chevron-${expandedOrder === order.order_id ? 'up' : 'down'}`} style={{ marginRight: '8px', fontSize: '0.75rem', opacity: 0.5 }}></i>
+                      {order.order_id}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', padding: '3px 10px', borderRadius: '50px', background: `${STATUS_COLORS[order.status as OrderStatus]}20`, color: STATUS_COLORS[order.status as OrderStatus], fontWeight: 600 }}>
+                      {STATUS_LABELS[order.status as OrderStatus] || order.status}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', opacity: 0.7 }}>
+                    <span>{order.created_at ? new Date(order.created_at).toLocaleDateString('th-TH') : ''}</span>
+                    <span style={{ color: 'var(--dappled-gold)', fontWeight: 600 }}>{order.total?.toLocaleString()} บาท</span>
+                  </div>
+                  
+                  {/* Tracking Number Quick View */}
+                  {order.tracking_number && (
+                    <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', gap: '8px' }} onClick={e => e.stopPropagation()}>
+                      <i className="fa-solid fa-truck-fast" style={{ color: '#06b6d4', fontSize: '0.85rem' }}></i>
+                      <span style={{ fontSize: '0.85rem', color: '#06b6d4' }}>เลขพัสดุ: <strong>{order.tracking_number}</strong></span>
+                      <button onClick={() => copyToClipboard(order.tracking_number!)} style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', color: 'var(--white)', cursor: 'pointer', padding: '4px 8px', borderRadius: '6px', fontSize: '0.75rem' }} title="คัดลอกเลขพัสดุ">
+                        <i className="fa-regular fa-copy" style={{ marginRight: '4px' }}></i> คัดลอก
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', opacity: 0.7 }}>
-                  <span>{order.created_at ? new Date(order.created_at).toLocaleDateString('th-TH') : ''}</span>
-                  <span style={{ color: 'var(--dappled-gold)', fontWeight: 600 }}>{order.total?.toLocaleString()} บาท</span>
-                </div>
+
+                {/* Expanded Details View */}
+                {expandedOrder === order.order_id && (
+                  <div style={{ padding: '0 15px 15px', borderTop: '1px solid rgba(255,255,255,0.05)', background: 'rgba(0,0,0,0.15)' }}>
+                    {isLoadingOrder ? (
+                      <div style={{ padding: '20px 0', textAlign: 'center', opacity: 0.5 }}>
+                        <i className="fa-solid fa-circle-notch fa-spin"></i> กำลังโหลดข้อมูล...
+                      </div>
+                    ) : expandedOrderDetails && expandedOrderDetails.items ? (
+                      <div style={{ marginTop: '15px' }}>
+                        <h5 style={{ fontSize: '0.85rem', color: 'var(--light-moss)', marginBottom: '10px', fontWeight: 600 }}>รายการสินค้า</h5>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '15px' }}>
+                          {expandedOrderDetails.items.map((item, idx) => (
+                            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', background: 'rgba(255,255,255,0.03)', padding: '8px 10px', borderRadius: '8px' }}>
+                              <div style={{ display: 'flex', gap: '10px', flex: 1 }}>
+                                <span style={{ opacity: 0.8, color: 'var(--dappled-gold)' }}>{item.quantity}x</span>
+                                <span>{item.product_name}</span>
+                              </div>
+                              <span style={{ opacity: 0.9 }}>{item.subtotal.toLocaleString()}฿</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', opacity: 0.8, alignItems: 'flex-end' }}>
+                          <div>ค่าสินค้า: {expandedOrderDetails.subtotal.toLocaleString()} บาท</div>
+                          <div>ค่าจัดส่ง: {expandedOrderDetails.shipping.toLocaleString()} บาท</div>
+                          <div style={{ fontWeight: 600, color: 'var(--dappled-gold)', fontSize: '0.9rem', marginTop: '4px' }}>
+                            ยอดสุทธิ: {expandedOrderDetails.total.toLocaleString()} บาท
+                          </div>
+                        </div>
+                        {expandedOrderDetails.note && (
+                          <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px', fontSize: '0.8rem' }}>
+                            <strong style={{ opacity: 0.7 }}>หมายเหตุ:</strong> <span style={{ opacity: 0.9 }}>{expandedOrderDetails.note}</span>
+                          </div>
+                        )}
+                        
+                        {isAdmin && (expandedOrderDetails as AdminOrderDetails).user && (
+                          <div style={{ marginTop: '15px', padding: '12px', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '8px' }}>
+                            <h5 style={{ fontSize: '0.85rem', color: '#3b82f6', marginBottom: '8px', fontWeight: 600 }}><i className="fa-solid fa-user-shield" style={{ marginRight: '6px' }}></i>ข้อมูลผู้สั่งซื้อ (Admin Only)</h5>
+                            <div style={{ fontSize: '0.8rem', opacity: 0.9, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                              <div><strong>ผู้ใช้:</strong> {(expandedOrderDetails as AdminOrderDetails).user?.username || (expandedOrderDetails as AdminOrderDetails).user?.email}</div>
+                              {(expandedOrderDetails as AdminOrderDetails).delivery ? (
+                                <>
+                                  <div style={{ marginTop: '4px' }}><strong>จัดส่งถึง:</strong> {(expandedOrderDetails as AdminOrderDetails).delivery?.full_name} ({(expandedOrderDetails as AdminOrderDetails).delivery?.phone})</div>
+                                  <div><strong>ที่อยู่:</strong> {(expandedOrderDetails as AdminOrderDetails).delivery?.address}</div>
+                                  {(expandedOrderDetails as AdminOrderDetails).delivery?.note && (
+                                    <div><strong>หมายเหตุจัดส่ง:</strong> {(expandedOrderDetails as AdminOrderDetails).delivery?.note}</div>
+                                  )}
+                                </>
+                              ) : <div style={{ marginTop: '4px', opacity: 0.6 }}>ไม่มีข้อมูลที่อยู่จัดส่ง</div>}
+                            </div>
+                          </div>
+                        )}
+
+                        {isAdmin && (
+                          <div style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid rgba(239, 68, 68, 0.2)', textAlign: 'right' }}>
+                            <button onClick={(e) => handleDeleteOrder(order.order_id, e)} style={{ background: '#ef4444', color: 'white', padding: '6px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, border: 'none', cursor: 'pointer', transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.background = '#dc2626'} onMouseLeave={e => e.currentTarget.style.background = '#ef4444'}>
+                              <i className="fa-solid fa-trash" style={{ marginRight: '5px' }}></i> ลบคำสั่งซื้อ
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ padding: '20px 0', textAlign: 'center', opacity: 0.5, color: '#ef4444' }}>
+                        <i className="fa-solid fa-triangle-exclamation"></i> ไม่สามารถดึงข้อมูลได้
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
         )}
+      </Modal>
+
+      {/* Tracking Modal */}
+      <Modal open={showTrackingModal} onClose={() => { setShowTrackingModal(false); setTrackingSearch(''); }} title={isAdmin ? 'ติดตามสินค้า (Admin)' : 'ติดตามสินค้า'} icon="fa-solid fa-truck-fast">
+        {/* Search */}
+        <div style={{ marginBottom: '15px', position: 'relative' }}>
+          <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.4 }}></i>
+          <input type="text" placeholder="ค้นหา Order ID, สถานะ, เลขพัสดุ..." value={trackingSearch} onChange={e => setTrackingSearch(e.target.value)}
+            style={{ width: '100%', padding: '10px 12px 10px 36px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: 'var(--white)', fontSize: '0.85rem' }} />
+        </div>
+        {(() => {
+          const CARRIERS = [
+            { value: 'kerry', label: '🟠 Kerry Express', url: 'https://th.kerryexpress.com/th/track/?track=' },
+            { value: 'flash', label: '⚡ Flash Express', url: 'https://flashexpress.com/fle/tracking?se=' },
+            { value: 'thaipost', label: '📮 ไปรษณีย์ไทย', url: 'https://track.thailandpost.co.th/?trackNumber=' },
+            { value: 'jt', label: '🔴 J&T Express', url: 'https://www.jtexpress.co.th/index/query/gzquery.html?billcode=' },
+            { value: 'ninja', label: '🥷 Ninja Van', url: 'https://www.ninjavan.co/th-th/tracking?id=' },
+            { value: 'best', label: '📦 BEST Express', url: 'https://www.best-inc.co.th/track?bills=' },
+            { value: 'shopee', label: '🟧 Shopee Express', url: 'https://spx.co.th/search?id=' },
+          ];
+          const actionSteps = [
+            { key: 'paid', label: 'ชำระแล้ว', icon: 'fa-solid fa-credit-card' },
+            { key: 'preparing', label: 'กำลังแพ็คพัสดุ', icon: 'fa-solid fa-box-open' },
+            { key: 'shipped', label: 'ส่งมอบพัสดุที่ขนส่งแล้ว', icon: 'fa-solid fa-truck-fast' },
+          ];
+          const timelineSteps = [
+            { key: 'pending', label: 'รอชำระ', icon: 'fa-regular fa-clock' },
+            { key: 'paid', label: 'ชำระแล้ว', icon: 'fa-regular fa-credit-card' },
+            { key: 'preparing', label: 'กำลังแพ็คพัสดุ', icon: 'fa-solid fa-box-open' },
+            { key: 'shipped', label: 'ส่งมอบพัสดุที่ขนส่งแล้ว', icon: 'fa-solid fa-truck-fast' },
+          ];
+          const q = trackingSearch.toLowerCase();
+          const filtered = orders.filter(o => !trackingSearch || o.order_id.toLowerCase().includes(q) || (STATUS_LABELS[o.status as OrderStatus] || '').toLowerCase().includes(q) || (o.tracking_number || '').toLowerCase().includes(q));
+          if (filtered.length === 0) return (
+            <div style={{ textAlign: 'center', padding: '40px 0' }}>
+              <i className="fa-solid fa-box-open" style={{ fontSize: '2.5rem', opacity: 0.2, marginBottom: '15px', display: 'block' }}></i>
+              <p style={{ opacity: 0.4 }}>{trackingSearch ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีรายการสั่งซื้อ'}</p>
+            </div>
+          );
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {filtered.map(order => {
+                const st = order.status as OrderStatus;
+                let ci = 0;
+                if (['paid', 'confirmed'].includes(st)) ci = 1;
+                else if (st === 'preparing') ci = 2;
+                else if (['shipped', 'delivered'].includes(st)) ci = 3;
+                const isCan = st === ('cancelled' as OrderStatus);
+                const isPen = st === ('pending_payment' as OrderStatus) || st === ('pending_confirmation' as OrderStatus);
+                const edit = trackingUpdates[order.order_id] || { tracking_number: order.tracking_number || '', carrier: order.carrier || '' };
+                const cInfo = CARRIERS.find(c => c.value === (order.carrier || ''));
+                return (
+                  <div key={order.order_id} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.06)', padding: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                      <div>
+                        <span style={{ fontWeight: 600, fontSize: '0.85rem', opacity: 0.7 }}>คำสั่งซื้อ</span>
+                        <p style={{ fontSize: '0.7rem', opacity: 0.5, fontFamily: 'monospace' }}>{order.order_id}</p>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <span style={{ fontSize: '0.75rem', padding: '3px 10px', borderRadius: '50px', background: `${STATUS_COLORS[st]}20`, color: STATUS_COLORS[st], fontWeight: 600 }}>{STATUS_LABELS[st] || order.status}</span>
+                        <p style={{ fontSize: '0.8rem', color: 'var(--dappled-gold)', fontWeight: 600, marginTop: '4px' }}>{order.total?.toLocaleString()} บาท</p>
+                      </div>
+                    </div>
+                    {isCan ? (
+                      <div style={{ textAlign: 'center', padding: '10px', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', border: '1px solid rgba(239,68,68,0.2)', marginBottom: '12px' }}>
+                        <i className="fa-solid fa-ban" style={{ color: '#ef4444', marginRight: '6px' }}></i>
+                        <span style={{ color: '#ef4444', fontSize: '0.85rem', fontWeight: 600 }}>คำสั่งซื้อถูกยกเลิก</span>
+                      </div>
+                    ) : (
+                      <div style={{ marginBottom: '16px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0', marginBottom: '12px' }}>
+                          {timelineSteps.map((step, i) => {
+                            const isAct = i <= ci;
+                            const isCur = i === ci;
+                            return (
+                              <div key={step.key} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
+                                {i > 0 && <div style={{ position: 'absolute', top: '14px', right: '50%', width: '100%', height: '3px', background: isAct ? '#22c55e' : 'rgba(255,255,255,0.1)', zIndex: 0 }} />}
+                                <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: isCur ? '#22c55e' : isAct ? 'rgba(34,197,94,0.6)' : 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, boxShadow: isCur ? '0 0 12px rgba(34,197,94,0.5)' : 'none' }}>
+                                  <i className={step.icon} style={{ fontSize: '0.9rem', color: isAct ? 'white' : 'rgba(255,255,255,0.3)' }}></i>
+                                </div>
+                                <span style={{ fontSize: '0.65rem', marginTop: '6px', opacity: isAct ? 0.9 : 0.3, fontWeight: isCur ? 700 : 400, color: isCur ? '#22c55e' : 'inherit' }}>{step.label}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {isPen && !order.tracking_number && (
+                          <div style={{ textAlign: 'center', opacity: 0.5, fontSize: '0.75rem', marginTop: '10px' }}>
+                            <i className="fa-solid fa-hourglass-start" style={{ marginRight: '6px' }}></i>รอเลขพัสดุจากร้านค้า
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {isAdmin && !isCan && (
+                      <div style={{ background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.2)', borderRadius: '10px', padding: '12px', marginBottom: '10px' }}>
+                        <h6 style={{ fontSize: '0.75rem', color: '#8b5cf6', marginBottom: '8px', fontWeight: 600 }}><i className="fa-solid fa-gear" style={{ marginRight: '5px' }}></i>จัดการพัสดุ</h6>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+                          <div>
+                            <label style={{ fontSize: '0.7rem', opacity: 0.6, display: 'block', marginBottom: '3px' }}>ขนส่ง</label>
+                            <select value={edit.carrier} onChange={e => setTrackingUpdates(prev => ({ ...prev, [order.order_id]: { ...edit, carrier: e.target.value } }))}
+                              style={{ width: '100%', padding: '8px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', color: '#ffffff', fontSize: '0.8rem', outline: 'none' }}>
+                              <option value="" style={{ background: '#111827', color: '#ffffff' }}>-- เลือกขนส่ง --</option>
+                              {CARRIERS.map(c => <option key={c.value} value={c.value} style={{ background: '#111827', color: '#ffffff' }}>{c.label}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '0.7rem', opacity: 0.6, display: 'block', marginBottom: '3px' }}>เลขพัสดุ</label>
+                            <input type="text" placeholder="กรอกเลขพัสดุ" value={edit.tracking_number} onChange={e => setTrackingUpdates(prev => ({ ...prev, [order.order_id]: { ...edit, tracking_number: e.target.value } }))}
+                              style={{ width: '100%', padding: '8px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', color: 'var(--white)', fontSize: '0.8rem' }} />
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          {actionSteps.map(step => (
+                            <button key={step.key} onClick={async () => {
+                              const upd: Record<string, string> = { status: step.key };
+                              if (edit.tracking_number) upd.tracking_number = edit.tracking_number;
+                              if (edit.carrier) upd.carrier = edit.carrier;
+                              const ok = await adminUpdateOrder(order.order_id, upd);
+                              if (ok) { showToast(`อัปเดตเป็น "${step.label}" แล้ว`, 'success'); await loadData(); } else showToast('อัปเดตไม่สำเร็จ', 'error');
+                            }}
+                              style={{ flex: 1, padding: '8px 4px', fontSize: '0.7rem', fontWeight: 600, borderRadius: '6px', cursor: 'pointer', border: st === step.key ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.1)', background: st === step.key ? 'rgba(34,197,94,0.1)' : 'transparent', color: st === step.key ? '#22c55e' : 'rgba(255,255,255,0.6)' }}>
+                              <i className={step.icon} style={{ marginRight: '5px', fontSize: '0.7rem' }}></i>{step.label}
+                            </button>
+                          ))}
+                        </div>
+                        {(edit.tracking_number !== (order.tracking_number || '') || edit.carrier !== (order.carrier || '')) && (
+                          <button onClick={async () => {
+                            const upd: Record<string, string> = {};
+                            if (edit.tracking_number) upd.tracking_number = edit.tracking_number;
+                            if (edit.carrier) upd.carrier = edit.carrier;
+                            const ok = await adminUpdateOrder(order.order_id, upd);
+                            if (ok) { showToast('บันทึกข้อมูลพัสดุแล้ว', 'success'); await loadData(); } else showToast('บันทึกไม่สำเร็จ', 'error');
+                          }}
+                            style={{ marginTop: '8px', width: '100%', padding: '7px', fontSize: '0.8rem', fontWeight: 600, borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(6,182,212,0.4)', background: 'rgba(6,182,212,0.15)', color: '#06b6d4' }}>
+                            <i className="fa-solid fa-floppy-disk" style={{ marginRight: '5px' }}></i>บันทึกข้อมูลพัสดุ
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {!isAdmin && order.tracking_number && (
+                      <div style={{ background: 'rgba(6,182,212,0.1)', border: '1px solid rgba(6,182,212,0.25)', borderRadius: '8px', padding: '10px 12px', marginBottom: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: cInfo ? '8px' : '0' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <i className="fa-solid fa-barcode" style={{ color: '#06b6d4', fontSize: '1rem' }}></i>
+                            <div>
+                              <span style={{ fontSize: '0.7rem', opacity: 0.5, display: 'block' }}>เลขพัสดุ {order.carrier ? `(${CARRIERS.find(c => c.value === order.carrier)?.label || order.carrier})` : ''}</span>
+                              <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#06b6d4', fontFamily: 'monospace' }}>{order.tracking_number}</span>
+                            </div>
+                          </div>
+                          <button onClick={() => copyToClipboard(order.tracking_number!)} style={{ background: 'rgba(6,182,212,0.2)', border: '1px solid rgba(6,182,212,0.3)', color: '#06b6d4', cursor: 'pointer', padding: '6px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600 }}>
+                            <i className="fa-regular fa-copy" style={{ marginRight: '4px' }}></i>คัดลอก
+                          </button>
+                        </div>
+                        {cInfo && (
+                          <a href={`${cInfo.url}${order.tracking_number}`} target="_blank" rel="noopener noreferrer"
+                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px', background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: '6px', color: '#22c55e', fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none' }}>
+                            <i className="fa-solid fa-arrow-up-right-from-square"></i>เช็คพัสดุที่ {cInfo.label}
+                          </a>
+                        )}
+                      </div>
+                    )}
+                    {!isAdmin && !order.tracking_number && !isCan && (
+                      <div style={{ textAlign: 'center', padding: '8px', opacity: 0.4, fontSize: '0.8rem' }}>
+                        <i className="fa-solid fa-hourglass-half" style={{ marginRight: '5px' }}></i>
+                        {isPen ? STATUS_LABELS[st] : 'รอเลขพัสดุจากร้านค้า'}
+                      </div>
+                    )}
+                    <div style={{ marginTop: '8px', fontSize: '0.7rem', opacity: 0.4, textAlign: 'right' }}>
+                      สั่งเมื่อ {order.created_at ? new Date(order.created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
       </Modal>
 
       {/* 2FA Modal */}

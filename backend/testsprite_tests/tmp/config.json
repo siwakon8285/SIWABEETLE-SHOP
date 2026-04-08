@@ -1,0 +1,19 @@
+{
+  "status": "commited",
+  "type": "backend",
+  "scope": "codebase",
+  "localEndpoint": "http://localhost:8080",
+  "backendAuthType": "public",
+  "executionArgs": {
+    "projectName": "backend",
+    "projectPath": "c:\\Projects_Siwabeetle_Shop\\Siwabeetle Shop\\backend",
+    "testIds": [],
+    "additionalInstruction": "",
+    "serverMode": "development",
+    "envs": {
+      "API_KEY": "sk-user-RlYjwXosCZmLvJ1CtpurmeQklyrkKi6Bsbelp6ICTqS7Vw2C5MtsOXXutsSc7o98jGO_JAf7OItlbrpJWK0Lnzu628RnNcoVssKkZo0Xers4U2TKlwfShygHIvgHuqcvsT8"
+    }
+  },
+  "serverPort": 55805,
+  "proxy": "http://64a05b28-b2f3-4244-9f5c-6b59ec7f7052:r3CZzPTuUXss0zoNCazTPeyiwtM6fYVj@tun.testsprite.com:8080"
+}
