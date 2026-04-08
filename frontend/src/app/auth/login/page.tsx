@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, Suspense } from 'react';
+import { useState, Suspense, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -17,6 +17,14 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [isInAppBrowser, setIsInAppBrowser] = useState(false);
+
+  useEffect(() => {
+    const ua = navigator.userAgent || navigator.vendor || (window as any).opera;
+    if (ua && (ua.includes('FBAN') || ua.includes('FBAV') || ua.includes('Line') || ua.includes('Instagram'))) {
+      setIsInAppBrowser(true);
+    }
+  }, []);
 
   // Persist redirect destination across navigations within the login page.
   // If ?next= is present, store it. Otherwise, use the stored value as fallback.
@@ -125,6 +133,16 @@ function LoginForm() {
           <span style={{ padding: '0 10px', fontSize: '0.85rem', color: 'var(--white)', opacity: 0.6 }}>หรือ</span>
           <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255,255,255,0.1)' }}></div>
         </div>
+
+        {isInAppBrowser && (
+          <div style={{ marginBottom: '15px', padding: '12px', background: 'rgba(234, 179, 8, 0.15)', border: '1px solid rgba(234, 179, 8, 0.3)', borderRadius: '8px', color: '#eab308', fontSize: '0.85rem', lineHeight: '1.5' }}>
+            <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '8px' }}></i>
+            <strong>แจ้งเตือน:</strong> คุณเปิดเว็บผ่านแอปพลิเคชัน (เช่น Messenger, LINE) 
+            ซึ่งอาจถูกบล็อกการล็อกอินด้วย Google
+            <br />
+            <span style={{ display: 'inline-block', marginTop: '6px' }}>✅ <b>วิธีแก้:</b> กดจุดไข่ปลา หรือ 3 ขีดมุมหน้าจอ เลือก <b>"เปิดในเบราว์เซอร์"</b></span>
+          </div>
+        )}
 
         <button 
           type="button" 
