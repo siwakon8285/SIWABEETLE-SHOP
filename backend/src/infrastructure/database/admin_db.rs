@@ -10,7 +10,7 @@ use crate::domain::entities::profile::Profile;
 use crate::domain::entities::delivery::DeliveryInfo;
 use crate::domain::repositories::admin_repository::{AdminRepository, CreateProductInput};
 use crate::errors::AppError;
-use crate::schemas::TopProduct;
+use crate::infrastructure::http::schemas::TopProduct;
 
 pub struct AdminDb {
     pool: Arc<PgPool>,

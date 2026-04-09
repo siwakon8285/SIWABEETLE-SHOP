@@ -6,15 +6,15 @@ use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
-    middleware::auth::AuthUser,
+    infrastructure::http::middleware::auth::AuthUser,
     domain::entities::product::Product,
     domain::entities::order::Order,
     domain::entities::audit_log::AuditLog,
-    schemas::{
+    infrastructure::http::schemas::{
         ApiResponse, UpdateStockRequest, UpdateOrderRequest,
         Analytics, Verify2FaRequest
     },
-    middleware::totp::verify_totp_code,
+    infrastructure::http::middleware::totp::verify_totp_code,
     infrastructure::database::admin_db::AdminDb,
     infrastructure::database::app_notification_db::AppNotificationDb,
     application::use_cases::admin::{
@@ -111,7 +111,7 @@ async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::H
         let secret = profile.totp_secret.as_deref().unwrap_or("");
         let decrypted_secret = if !secret.is_empty() {
             let key = state.config.totp_encryption_key.clone();
-            crate::middleware::crypto::decrypt(secret, &key)
+            crate::infrastructure::http::middleware::crypto::decrypt(secret, &key)
                 .map_err(|_| AppError::Internal("TOTP setup error".to_string()))?
         } else {
             "".to_string()
@@ -246,7 +246,7 @@ pub async fn admin_get_order(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
     Path(order_id): Path<String>,
-) -> Result<Json<ApiResponse<crate::schemas::admin::AdminOrderDetails>>, AppError> {
+) -> Result<Json<ApiResponse<crate::infrastructure::http::schemas::admin::AdminOrderDetails>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, false).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminGetOrderUseCase::new(repo);
@@ -327,7 +327,7 @@ pub async fn admin_2fa_setup(
         let secret = profile.totp_secret.as_deref().unwrap_or("");
         let decrypted_secret = if !secret.is_empty() {
             let key = state.config.totp_encryption_key.clone();
-            crate::middleware::crypto::decrypt(secret, &key)
+            crate::infrastructure::http::middleware::crypto::decrypt(secret, &key)
                 .map_err(|_| AppError::Internal("Encryption key error".to_string()))?
         } else {
             "".to_string()

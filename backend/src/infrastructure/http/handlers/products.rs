@@ -7,7 +7,7 @@ use crate::{
     state::AppState,
     errors::AppError,
     domain::entities::product::Product,
-    schemas::{ApiResponse, ProductQuery},
+    infrastructure::http::schemas::{ApiResponse, ProductQuery},
     infrastructure::database::product_db::ProductDb,
     application::use_cases::products::{
         list_products::ListProductsUseCase,

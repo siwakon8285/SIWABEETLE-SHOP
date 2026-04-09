@@ -7,7 +7,7 @@ use crate::domain::entities::order::{Order, OrderItem};
 use crate::domain::entities::profile::Profile;
 use crate::domain::entities::delivery::DeliveryInfo;
 use crate::errors::AppError;
-use crate::schemas::TopProduct;
+use crate::infrastructure::http::schemas::TopProduct;
 
 pub struct CreateProductInput<'a> {
     pub name: &'a str,

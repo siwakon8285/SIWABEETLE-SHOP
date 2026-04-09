@@ -6,8 +6,8 @@ use axum::{
 use std::sync::Arc;
 use crate::{
     errors::AppError,
-    middleware::auth::AuthUser,
-    schemas::{ApiResponse, GenerateQrRequest, GenerateQrResponse},
+    infrastructure::http::middleware::auth::AuthUser,
+    infrastructure::http::schemas::{ApiResponse, GenerateQrRequest, GenerateQrResponse},
     state::AppState,
     infrastructure::database::order_db::OrderDb,
     infrastructure::database::app_notification_db::AppNotificationDb,
