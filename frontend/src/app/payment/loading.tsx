@@ -1,75 +1,42 @@
+const shimmerBg = 'linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.06) 75%)';
+const shimmerBgAlt = 'linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%)';
+const shimmerBgGreen = 'linear-gradient(90deg, rgba(139,195,74,0.15) 25%, rgba(139,195,74,0.25) 50%, rgba(139,195,74,0.15) 75%)';
+
 export default function PaymentLoading() {
   return (
-    <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div className="glass" style={{ maxWidth: '450px', width: '100%', padding: '35px' }}>
+    <div className="min-h-[60vh] flex items-center justify-center p-5">
+      <div className="glass max-w-[450px] w-full p-[35px]">
         {/* Title skeleton */}
-        <div style={{ textAlign: 'center', marginBottom: '25px' }}>
-          <div style={{
-            width: '260px', height: '28px', margin: '0 auto',
-            background: 'linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.06) 75%)',
-            backgroundSize: '200% 100%',
-            animation: 'shimmer 1.5s infinite',
-            borderRadius: '8px'
-          }} />
+        <div className="text-center mb-[25px]">
+          <div className="w-[260px] h-7 mx-auto rounded-lg animate-shimmer"
+            style={{ background: shimmerBg, backgroundSize: '200% 100%' }} />
         </div>
 
         {/* Order summary skeleton */}
-        <div style={{ background: 'rgba(0,0,0,0.2)', padding: '15px', borderRadius: '12px', marginBottom: '20px' }}>
+        <div className="bg-black/20 p-[15px] rounded-xl mb-5">
           {[1, 2, 3].map(i => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-              <div style={{
-                width: `${100 + i * 20}px`, height: '14px',
-                background: 'linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.06) 75%)',
-                backgroundSize: '200% 100%',
-                animation: 'shimmer 1.5s infinite',
-                borderRadius: '4px'
-              }} />
-              <div style={{
-                width: '60px', height: '14px',
-                background: 'linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.06) 75%)',
-                backgroundSize: '200% 100%',
-                animation: 'shimmer 1.5s infinite',
-                borderRadius: '4px'
-              }} />
+            <div key={i} className="flex justify-between mb-[10px]">
+              <div className="h-[14px] rounded animate-shimmer"
+                style={{ width: `${100 + i * 20}px`, background: shimmerBg, backgroundSize: '200% 100%' }} />
+              <div className="w-[60px] h-[14px] rounded animate-shimmer"
+                style={{ background: shimmerBg, backgroundSize: '200% 100%' }} />
             </div>
           ))}
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '10px', marginTop: '10px' }}>
-            <div style={{
-              width: '180px', height: '20px', marginLeft: 'auto',
-              background: 'linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.06) 75%)',
-              backgroundSize: '200% 100%',
-              animation: 'shimmer 1.5s infinite',
-              borderRadius: '6px'
-            }} />
+          <div className="border-t border-white/10 pt-[10px] mt-[10px]">
+            <div className="w-[180px] h-5 ml-auto rounded-md animate-shimmer"
+              style={{ background: shimmerBg, backgroundSize: '200% 100%' }} />
           </div>
         </div>
 
         {/* QR skeleton */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-          <div style={{
-            width: '280px', height: '280px',
-            background: 'linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%)',
-            backgroundSize: '200% 100%',
-            animation: 'shimmer 1.5s infinite',
-            borderRadius: '16px', border: '2px solid rgba(255,255,255,0.06)'
-          }} />
+        <div className="flex justify-center mb-5">
+          <div className="w-[280px] h-[280px] rounded-2xl border-2 border-white/10 animate-shimmer"
+            style={{ background: shimmerBgAlt, backgroundSize: '200% 100%' }} />
         </div>
 
         {/* Button skeleton */}
-        <div style={{
-          width: '100%', height: '44px',
-          background: 'linear-gradient(90deg, rgba(139,195,74,0.15) 25%, rgba(139,195,74,0.25) 50%, rgba(139,195,74,0.15) 75%)',
-          backgroundSize: '200% 100%',
-          animation: 'shimmer 1.5s infinite',
-          borderRadius: '12px'
-        }} />
-
-        <style>{`
-          @keyframes shimmer {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-          }
-        `}</style>
+        <div className="w-full h-11 rounded-xl animate-shimmer"
+          style={{ background: shimmerBgGreen, backgroundSize: '200% 100%' }} />
       </div>
     </div>
   );

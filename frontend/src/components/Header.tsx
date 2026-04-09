@@ -142,12 +142,9 @@ export default function Header() {
           const el = document.getElementById(`product-${scrollId}`);
           if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.style.transition = 'box-shadow 0.3s, transform 0.3s';
-            el.style.boxShadow = '0 0 30px rgba(139,195,74,0.5)';
-            el.style.transform = 'scale(1.03)';
+            el.classList.add('transition-all', 'duration-300', 'shadow-[0_0_30px_rgba(139,195,74,0.5)]', 'scale-105');
             setTimeout(() => {
-              el.style.boxShadow = '';
-              el.style.transform = '';
+              el.classList.remove('shadow-[0_0_30px_rgba(139,195,74,0.5)]', 'scale-105');
             }, 1500);
           }
           // Clean URL
@@ -168,24 +165,20 @@ export default function Header() {
 
           <div className="nav-actions">
             {/* Search */}
-            <div ref={searchRef} style={{ position: 'relative' }}>
+            <div ref={searchRef} className="relative">
               <button className="nav-btn" title="ค้นหาสินค้า" onClick={() => setSearchOpen(!searchOpen)}>
                 <i className="fa-solid fa-magnifying-glass"></i>
               </button>
 
               {/* Dropdown */}
               {searchOpen && (
-                <div className="search-dropdown" style={{ animation: 'searchDropDown 0.2s ease-out', zIndex: 100 }}>
+                <div className="absolute top-[calc(100%+10px)] right-0 w-[340px] max-sm:fixed max-sm:top-[60px] max-sm:left-[10px] max-sm:right-[10px] max-sm:w-auto animate-search-dropdown z-[100]">
                   {/* Input */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px',
-                    background: 'rgba(10,26,15,0.95)', backdropFilter: 'blur(20px)',
-                    border: '1px solid rgba(139,195,74,0.3)', borderRadius: '12px', padding: '10px 14px',
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
-                    <i className="fa-solid fa-magnifying-glass" style={{ color: 'var(--light-moss)', fontSize: '0.9rem', flexShrink: 0 }}></i>
+                  <div className="flex items-center gap-[10px] bg-[#0a1a0f]/95 backdrop-blur-[20px] border border-light-moss/30 rounded-xl px-[14px] py-[10px] shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
+                    <i className="fa-solid fa-magnifying-glass text-light-moss text-[0.9rem] shrink-0"></i>
                     <input ref={inputRef} type="text" value={query} onChange={e => setQuery(e.target.value)}
                       placeholder="ค้นหาสินค้า..."
-                      style={{ flex: 1, background: 'none', border: 'none', outline: 'none',
-                        color: 'var(--white)', fontSize: '0.9rem', fontFamily: 'inherit' }}
+                      className="flex-1 bg-transparent border-none outline-none text-white text-[0.9rem]"
                       onKeyDown={e => {
                         if (e.key === 'Escape') setSearchOpen(false);
                         if (e.key === 'Enter' && query.trim()) {
@@ -196,7 +189,7 @@ export default function Header() {
                       }} />
                     {query && (
                       <button onClick={() => setQuery('')}
-                        style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer', fontSize: '0.8rem' }}>
+                        className="bg-transparent border-none text-white/40 cursor-pointer text-[0.8rem]">
                         <i className="fa-solid fa-xmark"></i>
                       </button>
                     )}
@@ -204,26 +197,19 @@ export default function Header() {
 
                   {/* Results */}
                   {results.length > 0 && (
-                    <div style={{ marginTop: '6px', background: 'rgba(10,26,15,0.95)', backdropFilter: 'blur(20px)',
-                      border: '1px solid rgba(139,195,74,0.2)', borderRadius: '12px', overflow: 'hidden',
-                      boxShadow: '0 10px 30px rgba(0,0,0,0.4)' }}>
+                    <div className="mt-[6px] bg-[#0a1a0f]/95 backdrop-blur-[20px] border border-light-moss/20 rounded-xl overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.4)]">
                       {results.map((p, i) => (
                         <button key={p.id} onClick={() => goToProduct(p.id)}
-                          style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '10px 14px',
-                            background: 'transparent', border: 'none',
-                            borderBottom: i < results.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none',
-                            cursor: 'pointer', transition: 'background 0.15s', textAlign: 'left',
-                            color: 'var(--white)', fontFamily: 'inherit' }}
-                          onMouseEnter={e => (e.currentTarget.style.background = 'rgba(139,195,74,0.1)')}
-                          onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                          className={`flex items-center gap-[10px] w-full px-[14px] py-[10px] bg-transparent border-none cursor-pointer transition-colors duration-150 text-left text-white hover:bg-light-moss/10 ${i < results.length - 1 ? 'border-b border-white/5' : ''}`}
+                        >
                           <Image src={p.image || '/images/placeholder.png'} alt={p.name}
                             width={36} height={36}
-                            style={{ objectFit: 'cover', borderRadius: '6px', flexShrink: 0, width: 'auto', height: 'auto' }} />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: '0.82rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
-                            <div style={{ fontSize: '0.7rem', opacity: 0.45 }}>{CATEGORY_LABELS[p.category] || p.category}</div>
+                            className="object-cover rounded-[6px] shrink-0 w-auto h-auto" />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-[0.82rem] font-semibold truncate">{p.name}</div>
+                            <div className="text-[0.7rem] opacity-45">{CATEGORY_LABELS[p.category] || p.category}</div>
                           </div>
-                          <span style={{ color: 'var(--dappled-gold)', fontWeight: 700, fontSize: '0.8rem', flexShrink: 0 }}>{p.price.toLocaleString()}฿</span>
+                          <span className="text-dappled-gold font-bold text-[0.8rem] shrink-0">{p.price.toLocaleString()}฿</span>
                         </button>
                       ))}
                     </div>
@@ -231,10 +217,8 @@ export default function Header() {
 
                   {/* No results */}
                   {query.trim() && results.length === 0 && (
-                    <div style={{ marginTop: '6px', background: 'rgba(10,26,15,0.95)', backdropFilter: 'blur(20px)',
-                      border: '1px solid rgba(139,195,74,0.2)', borderRadius: '12px', padding: '20px',
-                      textAlign: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.4)' }}>
-                      <p style={{ opacity: 0.4, fontSize: '0.85rem' }}>ไม่พบสินค้า "{query}"</p>
+                    <div className="mt-[6px] bg-[#0a1a0f]/95 backdrop-blur-[20px] border border-light-moss/20 rounded-xl p-[20px] text-center shadow-[0_10px_30px_rgba(0,0,0,0.4)]">
+                      <p className="opacity-40 text-[0.85rem]">ไม่พบสินค้า "{query}"</p>
                     </div>
                   )}
                 </div>
@@ -249,54 +233,42 @@ export default function Header() {
 
             {/* Notifications */}
             {user && (
-              <div ref={notifRef} style={{ position: 'relative' }}>
-                <button className="nav-btn" title="การแจ้งเตือน" onClick={() => setNotifOpen(!notifOpen)} style={{ position: 'relative' }}>
+              <div ref={notifRef} className="relative">
+                <button className="nav-btn relative" title="การแจ้งเตือน" onClick={() => setNotifOpen(!notifOpen)}>
                   <i className="fa-solid fa-bell"></i>
                   {unreadCount > 0 && (
-                    <span className="badge" style={{ background: '#ef4444', animation: 'bellPulse 2s infinite' }}>{unreadCount}</span>
+                    <span className="badge bg-red-500 animate-bell-pulse">{unreadCount}</span>
                   )}
                 </button>
 
                 {notifOpen && (
-                  <div className="notif-dropdown" style={{ animation: 'searchDropDown 0.2s ease-out' }}>
-                    <div style={{ padding: '14px 16px', borderBottom: '1px solid rgba(139,195,74,0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>🔔 การแจ้งเตือน</span>
+                  <div className="absolute top-[calc(100%+10px)] right-0 w-[360px] bg-[#0a1a0f]/97 flex-col backdrop-blur-[20px] border border-light-moss/25 rounded-[14px] shadow-[0_15px_40px_rgba(0,0,0,0.6)] z-[100] overflow-hidden max-sm:fixed max-sm:top-[60px] max-sm:left-[10px] max-sm:right-[10px] max-sm:w-auto animate-search-dropdown">
+                    <div className="px-4 py-[14px] border-b border-light-moss/15 flex justify-between items-center">
+                      <span className="font-bold text-[0.9rem]">🔔 การแจ้งเตือน</span>
                       {unreadCount > 0 && (
-                        <span style={{ background: 'rgba(239,68,68,0.2)', color: '#ef4444', padding: '2px 8px', borderRadius: '10px', fontSize: '0.7rem', fontWeight: 600 }}>
+                        <span className="bg-red-500/20 text-red-500 px-2 py-0.5 rounded-xl text-[0.7rem] font-semibold">
                           {unreadCount} ใหม่
                         </span>
                       )}
                     </div>
-                    <div style={{ maxHeight: '360px', overflowY: 'auto' }}>
+                    <div className="max-h-[360px] overflow-y-auto">
                       {notifications.length === 0 ? (
-                        <div style={{ padding: '30px 20px', textAlign: 'center', opacity: 0.4 }}>
-                          <i className="fa-regular fa-bell-slash" style={{ fontSize: '1.5rem', display: 'block', marginBottom: '8px' }}></i>
-                          <p style={{ fontSize: '0.8rem' }}>ยังไม่มีการแจ้งเตือน</p>
+                        <div className="p-8 text-center opacity-40">
+                          <i className="fa-regular fa-bell-slash text-2xl block mb-2"></i>
+                          <p className="text-[0.8rem]">ยังไม่มีการแจ้งเตือน</p>
                         </div>
                       ) : (
                         notifications.slice(0, 20).map((notif) => (
                           <button
                             key={notif.id}
                             onClick={() => handleNotifClick(notif)}
-                            style={{
-                              display: 'flex', gap: '10px', width: '100%', padding: '12px 16px',
-                              background: notif.is_read ? 'transparent' : 'rgba(139,195,74,0.08)',
-                              border: 'none', borderBottom: '1px solid rgba(255,255,255,0.04)',
-                              cursor: 'pointer', textAlign: 'left', color: 'var(--white)',
-                              fontFamily: 'inherit', transition: 'background 0.15s',
-                            }}
-                            onMouseEnter={e => (e.currentTarget.style.background = 'rgba(139,195,74,0.15)')}
-                            onMouseLeave={e => (e.currentTarget.style.background = notif.is_read ? 'transparent' : 'rgba(139,195,74,0.08)')}
+                            className={`flex gap-[10px] w-full px-4 py-3 border-none border-b border-white/5 cursor-pointer text-left text-white transition-colors duration-150 ${notif.is_read ? 'bg-transparent hover:bg-transparent' : 'bg-light-moss/10 hover:bg-light-moss/15'}`}
                           >
-                            <div style={{
-                              width: '8px', height: '8px', borderRadius: '50%', marginTop: '6px', flexShrink: 0,
-                              background: notif.is_read ? 'transparent' : '#8bc34a',
-                              boxShadow: notif.is_read ? 'none' : '0 0 8px rgba(139,195,74,0.5)',
-                            }} />
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: '0.82rem', fontWeight: notif.is_read ? 400 : 600, marginBottom: '2px' }}>{notif.title}</div>
-                              <div style={{ fontSize: '0.75rem', opacity: 0.6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{notif.message}</div>
-                              <div style={{ fontSize: '0.65rem', opacity: 0.35, marginTop: '4px' }}>
+                            <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${notif.is_read ? 'bg-transparent shadow-none' : 'bg-light-moss shadow-[0_0_8px_rgba(139,195,74,0.5)]'}`} />
+                            <div className="flex-1 min-w-0">
+                              <div className={`text-[0.82rem] mb-0.5 ${notif.is_read ? 'font-normal' : 'font-semibold'}`}>{notif.title}</div>
+                              <div className="text-[0.75rem] opacity-60 truncate">{notif.message}</div>
+                              <div className="text-[0.65rem] opacity-35 mt-1">
                                 {new Date(notif.created_at).toLocaleString('th-TH', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
                               </div>
                             </div>
@@ -317,7 +289,7 @@ export default function Header() {
                   alt="Profile"
                   width={32}
                   height={32}
-                  style={{ width: '100%', height: '100%', borderRadius: '8px', objectFit: 'cover', maxWidth: '32px', maxHeight: '32px' }}
+                  className="w-full h-full rounded-lg object-cover max-w-[32px] max-h-[32px]"
                   onError={() => setAvatarError(true)}
                 />
               ) : (
@@ -335,52 +307,6 @@ export default function Header() {
       </header>
 
       <CartSidebar open={cartOpen} onClose={() => setCartOpen(false)} />
-
-      <style>{`
-        .search-dropdown {
-          position: absolute;
-          top: calc(100% + 10px);
-          right: 0;
-          width: 340px;
-        }
-        .notif-dropdown {
-          position: absolute;
-          top: calc(100% + 10px);
-          right: 0;
-          width: 360px;
-          background: rgba(10,26,15,0.97);
-          backdrop-filter: blur(20px);
-          border: 1px solid rgba(139,195,74,0.25);
-          border-radius: 14px;
-          box-shadow: 0 15px 40px rgba(0,0,0,0.6);
-          z-index: 100;
-          overflow: hidden;
-        }
-        @media (max-width: 640px) {
-          .search-dropdown {
-            position: fixed;
-            top: 60px;
-            left: 10px;
-            right: 10px;
-            width: auto;
-          }
-          .notif-dropdown {
-            position: fixed;
-            top: 60px;
-            left: 10px;
-            right: 10px;
-            width: auto;
-          }
-        }
-        @keyframes searchDropDown {
-          from { opacity: 0; transform: translateY(-8px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes bellPulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.2); }
-        }
-      `}</style>
     </>
   );
 }

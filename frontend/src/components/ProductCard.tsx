@@ -66,11 +66,10 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
         <Image
           src={product.image || '/images/placeholder.png'}
           alt={product.name}
-          className="product-card-image"
+          className="product-card-image object-cover"
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           priority={priority}
-          style={{ objectFit: 'cover' }}
         />
         {remainingStock > 0 && remainingStock <= 3 && (
           <span className="stock-badge low-stock">เหลือ {remainingStock} ตัว</span>
@@ -87,20 +86,19 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
         <h3 className="product-card-name">{product.name}</h3>
 
         {/* Stock info */}
-        <div style={{ fontSize: '0.75rem', marginBottom: '6px', fontWeight: 600 }}>
+        <div className="text-[0.75rem] mb-[6px] font-semibold">
           {isOutOfStock ? (
-            <span style={{ color: '#ef4444' }}><i className="fa-solid fa-circle-xmark" style={{ marginRight: '4px' }}></i>หมด</span>
+            <span className="text-red-500"><i className="fa-solid fa-circle-xmark mr-1"></i>หมด</span>
           ) : remainingStock <= 3 ? (
-            <span style={{ color: '#f59e0b' }}><i className="fa-solid fa-circle-exclamation" style={{ marginRight: '4px' }}></i>เหลือ {remainingStock} ชิ้น</span>
+            <span className="text-amber-500"><i className="fa-solid fa-circle-exclamation mr-1"></i>เหลือ {remainingStock} ชิ้น</span>
           ) : (
-            <span style={{ color: '#22c55e' }}><i className="fa-solid fa-circle-check" style={{ marginRight: '4px' }}></i>คงเหลือ {remainingStock} ชิ้น</span>
+            <span className="text-green-500"><i className="fa-solid fa-circle-check mr-1"></i>คงเหลือ {remainingStock} ชิ้น</span>
           )}
         </div>
 
         {/* Description */}
         {product.description && (
-          <p style={{ fontSize: '0.75rem', opacity: 0.5, lineHeight: 1.4, marginBottom: '10px',
-            overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const }}>
+          <p className="text-[0.75rem] opacity-50 leading-[1.4] mb-[10px] line-clamp-2">
             {product.description}
           </p>
         )}
@@ -109,10 +107,9 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
 
         <div className="product-card-actions">
           <button
-            className="btn-primary"
+            className={`btn-primary ${isOutOfStock ? 'opacity-50' : ''}`}
             onClick={handleAddToCart}
             disabled={isOutOfStock}
-            style={isOutOfStock ? { opacity: 0.5 } : {}}
           >
             <i className={isOutOfStock ? 'fa-solid fa-ban' : 'fa-solid fa-cart-plus'}></i>
             {isOutOfStock ? 'หมดชั่วคราว' : 'เพิ่มลงตะกร้า'}

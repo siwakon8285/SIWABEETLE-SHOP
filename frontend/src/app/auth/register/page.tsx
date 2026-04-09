@@ -35,10 +35,10 @@ export default function RegisterPage() {
   };
 
   return (
-    <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div className="glass" style={{ maxWidth: '440px', width: '100%', padding: '40px 35px' }}>
-        <h2 style={{ textAlign: 'center', fontSize: '1.6rem', fontWeight: 700, marginBottom: '30px' }}>
-          <i className="fa-solid fa-user-plus" style={{ color: 'var(--light-moss)', marginRight: '10px' }}></i>
+    <div className="min-h-[80vh] flex items-center justify-center p-5">
+      <div className="glass max-w-[440px] w-full px-[35px] py-10">
+        <h2 className="text-center text-[1.6rem] font-bold mb-[30px]">
+          <i className="fa-solid fa-user-plus text-light-moss mr-[10px]"></i>
           สมัครสมาชิก
         </h2>
 
@@ -69,7 +69,7 @@ export default function RegisterPage() {
 
           <div className="form-group">
             <label htmlFor="password">Password <span className="required">*</span></label>
-            <div style={{ position: 'relative' }}>
+            <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="password"
@@ -78,30 +78,26 @@ export default function RegisterPage() {
                 placeholder="••••••••"
                 required
                 minLength={6}
-                style={{ paddingRight: '45px' }}
+                className="pr-[45px]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', color: 'var(--white)', opacity: 0.5,
-                  cursor: 'pointer', fontSize: '0.9rem'
-                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-none text-white opacity-50 cursor-pointer text-[0.9rem]"
               >
                 <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
               </button>
             </div>
           </div>
 
-          <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '10px' }} disabled={loading}>
-            {loading ? <div className="spinner" style={{ width: '18px', height: '18px' }}></div> : 'สมัครสมาชิก'}
+          <button type="submit" className="btn-primary w-full mt-[10px]" disabled={loading}>
+            {loading ? <div className="spinner w-[18px] h-[18px]"></div> : 'สมัครสมาชิก'}
           </button>
         </form>
 
-        <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.9rem', opacity: 0.8 }}>
+        <p className="text-center mt-5 text-[0.9rem] opacity-80">
           มีบัญชีอยู่แล้ว?{' '}
-          <Link href="/auth/login" style={{ color: 'var(--light-moss)', fontWeight: 600 }}>
+          <Link href="/auth/login" className="text-light-moss font-semibold">
             เข้าสู่ระบบ
           </Link>
         </p>

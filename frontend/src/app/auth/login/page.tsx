@@ -70,10 +70,10 @@ function LoginForm() {
   };
 
   return (
-    <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div className="glass" style={{ maxWidth: '440px', width: '100%', padding: '40px 35px' }}>
-        <h2 style={{ textAlign: 'center', fontSize: '1.6rem', fontWeight: 700, marginBottom: '30px' }}>
-          <i className="fa-solid fa-beetle" style={{ color: 'var(--light-moss)', marginRight: '10px' }}></i>
+    <div className="min-h-[80vh] flex items-center justify-center p-5">
+      <div className="glass max-w-[440px] w-full px-[35px] py-10">
+        <h2 className="text-center text-[1.6rem] font-bold mb-[30px]">
+          <i className="fa-solid fa-beetle text-light-moss mr-[10px]"></i>
           เข้าสู่ระบบ
         </h2>
 
@@ -92,7 +92,7 @@ function LoginForm() {
 
           <div className="form-group">
             <label htmlFor="password">Password <span className="required">*</span></label>
-            <div style={{ position: 'relative' }}>
+            <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="password"
@@ -100,62 +100,52 @@ function LoginForm() {
                 onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••"
                 required
-                style={{ paddingRight: '45px' }}
+                className="pr-[45px]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', color: 'var(--white)', opacity: 0.5,
-                  cursor: 'pointer', fontSize: '0.9rem'
-                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-none text-white opacity-50 cursor-pointer text-[0.9rem]"
               >
                 <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
               </button>
             </div>
           </div>
 
-          <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '10px' }} disabled={loading}>
-            {loading ? <div className="spinner" style={{ width: '18px', height: '18px' }}></div> : 'เข้าสู่ระบบ'}
+          <button type="submit" className="btn-primary w-full mt-[10px]" disabled={loading}>
+            {loading ? <div className="spinner w-[18px] h-[18px]"></div> : 'เข้าสู่ระบบ'}
           </button>
 
           {authError && (
-            <div style={{ marginTop: '15px', padding: '10px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', color: '#ef4444', fontSize: '0.85rem', textAlign: 'center' }}>
-              <i className="fa-solid fa-circle-exclamation" style={{ marginRight: '8px' }}></i>
+            <div className="mt-[15px] p-[10px] bg-red-500/10 border border-red-500/30 rounded-lg text-red-500 text-[0.85rem] text-center">
+              <i className="fa-solid fa-circle-exclamation mr-2"></i>
               {authError}
             </div>
           )}
         </form>
 
-        <div style={{ margin: '20px 0', display: 'flex', alignItems: 'center' }}>
-          <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255,255,255,0.1)' }}></div>
-          <span style={{ padding: '0 10px', fontSize: '0.85rem', color: 'var(--white)', opacity: 0.6 }}>หรือ</span>
-          <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255,255,255,0.1)' }}></div>
+        <div className="my-5 flex items-center">
+          <div className="flex-1 h-px bg-white/10"></div>
+          <span className="px-[10px] text-[0.85rem] text-white opacity-60">หรือ</span>
+          <div className="flex-1 h-px bg-white/10"></div>
         </div>
 
         {isInAppBrowser && (
-          <div style={{ marginBottom: '15px', padding: '12px', background: 'rgba(234, 179, 8, 0.15)', border: '1px solid rgba(234, 179, 8, 0.3)', borderRadius: '8px', color: '#eab308', fontSize: '0.85rem', lineHeight: '1.5' }}>
-            <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '8px' }}></i>
+          <div className="mb-[15px] p-3 bg-yellow-500/15 border border-yellow-500/30 rounded-lg text-yellow-500 text-[0.85rem] leading-[1.5]">
+            <i className="fa-solid fa-triangle-exclamation mr-2"></i>
             <strong>แจ้งเตือน:</strong> คุณเปิดเว็บผ่านแอปพลิเคชัน (เช่น Messenger, LINE) 
             ซึ่งอาจถูกบล็อกการล็อกอินด้วย Google
             <br />
-            <span style={{ display: 'inline-block', marginTop: '6px' }}>✅ <b>วิธีแก้:</b> กดจุดไข่ปลา หรือ 3 ขีดมุมหน้าจอ เลือก <b>"เปิดในเบราว์เซอร์"</b></span>
+            <span className="inline-block mt-[6px]">✅ <b>วิธีแก้:</b> กดจุดไข่ปลา หรือ 3 ขีดมุมหน้าจอ เลือก <b>"เปิดในเบราว์เซอร์"</b></span>
           </div>
         )}
 
         <button 
           type="button" 
           onClick={signInWithGoogle}
-          style={{ 
-            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '10px',
-            background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: 'var(--white)', padding: '10px',
-            borderRadius: '4px', cursor: 'pointer', transition: 'all 0.3s ease'
-          }}
-          onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
-          onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
+          className="w-full flex items-center justify-center gap-[10px] mb-[10px] bg-transparent border border-white/20 text-white p-[10px] rounded cursor-pointer transition-all duration-300 hover:bg-white/5"
         >
-          <svg width="18" height="18" viewBox="0 0 48 48" style={{ display: 'block' }}>
+          <svg width="18" height="18" viewBox="0 0 48 48" className="block">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.7 17.74 9.5 24 9.5z"/>
             <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
             <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
@@ -165,9 +155,9 @@ function LoginForm() {
           เข้าสู่ระบบด้วย Google
         </button>
 
-        <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.9rem', opacity: 0.8 }}>
+        <p className="text-center mt-5 text-[0.9rem] opacity-80">
           ยังไม่มีบัญชี?{' '}
-          <Link href="/auth/register" style={{ color: 'var(--light-moss)', fontWeight: 600 }}>
+          <Link href="/auth/register" className="text-light-moss font-semibold">
             สมัครสมาชิก
           </Link>
         </p>
@@ -178,7 +168,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="loading-center" style={{ minHeight: '80vh' }}><div className="spinner"></div></div>}>
+    <Suspense fallback={<div className="loading-center min-h-[80vh]"><div className="spinner"></div></div>}>
       <LoginForm />
     </Suspense>
   );

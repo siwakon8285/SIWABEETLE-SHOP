@@ -61,17 +61,13 @@ function HomeContent() {
       <section className="container" id="shop">
         {/* Search active banner */}
         {searchQuery && (
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            background: 'rgba(139,195,74,0.1)', border: '1px solid rgba(139,195,74,0.25)',
-            borderRadius: '12px', padding: '12px 18px', marginBottom: '20px'
-          }}>
-            <span style={{ fontSize: '0.9rem' }}>
-              <i className="fa-solid fa-magnifying-glass" style={{ color: 'var(--light-moss)', marginRight: '8px' }}></i>
+          <div className="flex items-center justify-between bg-light-moss/10 border border-light-moss/25 rounded-xl px-[18px] py-3 mb-5">
+            <span className="text-[0.9rem]">
+              <i className="fa-solid fa-magnifying-glass text-light-moss mr-2"></i>
               ผลการค้นหา &quot;{searchQuery}&quot; ({filteredProducts.length} รายการ)
             </span>
-            <a href="/" style={{ color: 'var(--light-moss)', fontSize: '0.85rem', fontWeight: 600, textDecoration: 'none' }}>
-              <i className="fa-solid fa-xmark" style={{ marginRight: '4px' }}></i>ล้างการค้นหา
+            <a href="/" className="text-light-moss text-[0.85rem] font-semibold no-underline">
+              <i className="fa-solid fa-xmark mr-1"></i>ล้างการค้นหา
             </a>
           </div>
         )}
@@ -100,7 +96,7 @@ function HomeContent() {
               <ProductCard key={product.id} product={product} priority={index < 4} />
             ))}
             {filteredProducts.length === 0 && (
-              <div className="empty-state" style={{ gridColumn: '1 / -1' }}>
+              <div className="empty-state col-span-full">
                 <p>{searchQuery ? `ไม่พบสินค้าที่ตรงกับ "${searchQuery}"` : 'ไม่พบสินค้าในหมวดนี้'}</p>
               </div>
             )}

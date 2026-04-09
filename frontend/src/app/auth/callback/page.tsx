@@ -45,23 +45,9 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   return (
-    <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <style jsx>{`
-        .spinner {
-          border: 3px solid rgba(255, 255, 255, 0.1);
-          border-left-color: var(--light-moss, #8ab568);
-          border-radius: 50%;
-          width: 30px;
-          height: 30px;
-          animation: spin 1s linear infinite;
-        }
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-      `}</style>
+    <div className="min-h-[80vh] flex items-center justify-center">
       <div className="spinner"></div>
-      <p style={{ marginLeft: '15px', color: 'var(--white)' }}>กำลังเข้าสู่ระบบ...</p>
+      <p className="ml-[15px] text-white">กำลังเข้าสู่ระบบ...</p>
     </div>
   );
 }

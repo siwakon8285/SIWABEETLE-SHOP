@@ -15,7 +15,7 @@ export default function ClientProviders({ children }: { children: ReactNode }) {
         <WishlistProvider>
           <ToastProvider>
             <Header />
-            <main style={{ paddingTop: '120px', minHeight: 'calc(100vh - 1px)' }}>
+            <main className="pt-[120px] min-h-[calc(100vh-1px)]">
               {children}
             </main>
             <Footer />
