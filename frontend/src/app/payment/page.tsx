@@ -76,16 +76,16 @@ export default function PaymentPage() {
   }, [user, loading, router, showToast]);
 
   if (loading || !user || cartLoading || checkingDelivery) {
-    return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner"></div></div>;
+    return <div className="min-h-[60vh] flex items-center justify-center"><div className="spinner"></div></div>;
   }
 
   if (cart.length === 0 && !orderId) {
     return (
-      <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-        <div className="glass" style={{ padding: '40px 30px', textAlign: 'center', maxWidth: '400px' }}>
-          <i className="fa-solid fa-basket-shopping" style={{ fontSize: '3rem', color: 'var(--light-moss)', opacity: 0.3, marginBottom: '20px', display: 'block' }}></i>
-          <h2 style={{ marginBottom: '15px' }}>ไม่มีสินค้าในตะกร้า</h2>
-          <p style={{ opacity: 0.6, marginBottom: '25px' }}>กรุณาเลือกสินค้าก่อนทำการชำระเงิน</p>
+      <div className="min-h-[60vh] flex items-center justify-center p-5">
+        <div className="glass px-[30px] py-10 text-center max-w-[400px]">
+          <i className="fa-solid fa-basket-shopping text-[3rem] text-light-moss opacity-30 mb-5 block"></i>
+          <h2 className="mb-[15px]">ไม่มีสินค้าในตะกร้า</h2>
+          <p className="opacity-60 mb-[25px]">กรุณาเลือกสินค้าก่อนทำการชำระเงิน</p>
           <button className="btn-primary" onClick={() => router.push('/')}>
             <i className="fa-solid fa-arrow-left"></i> กลับไปเลือกสินค้า
           </button>
@@ -165,21 +165,21 @@ export default function PaymentPage() {
   const displayTotals = snapshotTotals || { cartTotal, shipping, grandTotal };
 
   return (
-    <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div className="glass" style={{ maxWidth: '450px', width: '100%', padding: '35px' }}>
-        <h2 style={{ textAlign: 'center', marginBottom: '25px', fontWeight: 700 }}>
-          <i className="fa-solid fa-qrcode" style={{ color: 'var(--light-moss)', marginRight: '10px' }}></i>
+    <div className="min-h-[60vh] flex items-center justify-center p-5">
+      <div className="glass max-w-[450px] w-full p-[35px]">
+        <h2 className="text-center mb-[25px] font-bold">
+          <i className="fa-solid fa-qrcode text-light-moss mr-[10px]"></i>
           ชำระเงินด้วย PromptPay
         </h2>
 
-        <div style={{ background: 'rgba(0,0,0,0.2)', padding: '15px', borderRadius: '12px', marginBottom: '20px' }}>
+        <div className="bg-black/20 p-[15px] rounded-xl mb-5">
           {displayItems.map(item => (
-            <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
+            <div key={item.id} className="flex justify-between mb-2 text-[0.85rem]">
               <span>{item.name} x{item.qty}</span>
               <span>{(item.price * item.qty).toLocaleString()} ฿</span>
             </div>
           ))}
-          <div className="cart-summary-row" style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--glass-border)' }}>
+          <div className="cart-summary-row mt-[10px] pt-[10px] border-t border-[var(--glass-border)]">
             <span>ยอดสินค้า:</span>
             <span>{displayTotals.cartTotal.toLocaleString()} บาท</span>
           </div>
@@ -189,47 +189,36 @@ export default function PaymentPage() {
           </div>
           <div className="cart-total-row">
             <span>ยอดรวมทั้งหมด:</span>
-            <span style={{ color: 'var(--dappled-gold)', fontSize: '1.3rem' }}>{displayTotals.grandTotal.toLocaleString()} บาท</span>
+            <span className="text-dappled-gold text-[1.3rem]">{displayTotals.grandTotal.toLocaleString()} บาท</span>
           </div>
         </div>
 
         {deliveryData && !orderId && (
-          <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', padding: '15px', borderRadius: '12px', marginBottom: '20px' }}>
-            <h4 style={{ color: '#ef4444', marginBottom: '10px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="bg-red-500/10 border border-red-500/30 p-[15px] rounded-xl mb-5">
+            <h4 className="text-red-500 mb-[10px] text-[0.9rem] flex items-center gap-2">
               <i className="fa-solid fa-triangle-exclamation"></i> โปรดเช็คที่อยู่จัดส่งให้ละเอียดก่อนชำระเงิน
             </h4>
-            <div style={{ fontSize: '0.85rem', opacity: 0.9, lineHeight: 1.6 }}>
+            <div className="text-[0.85rem] opacity-90 leading-[1.6]">
               <strong>ผู้รับ:</strong> {deliveryData.full_name}<br />
               <strong>เบอร์ติดต่อ:</strong> {deliveryData.phone}<br />
-              <strong>ที่อยู่:</strong> <span style={{ opacity: 0.8 }}>{deliveryData.address}</span>
-              {deliveryData.note && <><br /><strong>หมายเหตุ:</strong> <span style={{ opacity: 0.8 }}>{deliveryData.note}</span></>}
+              <strong>ที่อยู่:</strong> <span className="opacity-80">{deliveryData.address}</span>
+              {deliveryData.note && <><br /><strong>หมายเหตุ:</strong> <span className="opacity-80">{deliveryData.note}</span></>}
             </div>
-            <div style={{ marginTop: '12px', textAlign: 'right' }}>
+            <div className="mt-3 text-right">
               <button 
                 onClick={() => router.push('/profile?setupDelivery=true&next=/payment')} 
-                style={{ background: 'none', border: 'none', color: 'var(--dappled-gold)', cursor: 'pointer', padding: 0, fontSize: '0.8rem', textDecoration: 'underline' }}>
+                className="bg-transparent border-none text-dappled-gold cursor-pointer p-0 text-[0.8rem] underline">
                 <i className="fa-solid fa-pen"></i> แก้ไขที่อยู่จัดส่ง
               </button>
             </div>
           </div>
         )}
 
-        <div style={{ textAlign: 'center', marginBottom: '20px', minHeight: '280px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+        <div className="text-center mb-5 min-h-[280px] flex justify-center items-center">
           {isLoadingQr ? (
-            <div style={{
-              width: '280px',
-              height: '280px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '16px',
-              border: '2px solid var(--glass-border)',
-              background: 'rgba(255,255,255,0.05)',
-              gap: '12px',
-            }}>
-              <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '2rem', color: 'var(--light-moss)' }}></i>
-              <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>กำลังสร้างคำสั่งซื้อและ QR Code...</span>
+            <div className="w-[280px] h-[280px] flex flex-col items-center justify-center rounded-2xl border-2 border-[var(--glass-border)] bg-white/5 gap-3">
+              <i className="fa-solid fa-circle-notch fa-spin text-[2rem] text-light-moss"></i>
+              <span className="text-[0.8rem] opacity-50">กำลังสร้างคำสั่งซื้อและ QR Code...</span>
             </div>
           ) : qrPayload ? (
             <div>
@@ -272,62 +261,42 @@ export default function PaymentPage() {
               {/* Save button */}
               <button
                 onClick={handleSaveSlip}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                  margin: '12px auto 0', padding: '8px 20px',
-                  background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)',
-                  borderRadius: '8px', color: 'white', cursor: 'pointer',
-                  fontSize: '0.85rem', transition: 'all 0.2s',
-                }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.2)'; }}
-                onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; }}
+                className="flex items-center justify-center gap-2 mt-3 mx-auto px-5 py-2 bg-white/10 border border-white/20 rounded-lg text-white cursor-pointer text-[0.85rem] transition-all duration-200 hover:bg-white/20"
               >
                 <i className="fa-solid fa-download"></i> บันทึกรูป QR
               </button>
             </div>
           ) : (
-            <div style={{
-              width: '280px',
-              height: '280px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '16px',
-              border: '2px solid var(--glass-border)',
-              background: 'rgba(245,158,11,0.1)',
-              color: '#f59e0b',
-            }}>
-              <i className="fa-solid fa-receipt" style={{ fontSize: '2rem', marginBottom: '10px' }}></i>
-              <p style={{ padding: '0 20px', textAlign: 'center' }}>กดปุ่มด้านล่างเพื่อสร้าง QR Code<br/>(จำลองรูปแบบสลิป)</p>
+            <div className="w-[280px] h-[280px] flex flex-col items-center justify-center rounded-2xl border-2 border-[var(--glass-border)] bg-amber-500/10 text-amber-500">
+              <i className="fa-solid fa-receipt text-[2rem] mb-[10px]"></i>
+              <p className="px-5 text-center">กดปุ่มด้านล่างเพื่อสร้าง QR Code<br/>(จำลองรูปแบบสลิป)</p>
             </div>
           )}
         </div>
 
-        <div style={{ background: 'rgba(245,158,11,0.1)', padding: '12px', borderRadius: '8px', marginBottom: '20px', fontSize: '0.85rem', display: 'flex', gap: '10px', alignItems: 'center', border: '1px solid rgba(245,158,11,0.2)' }}>
-          <i className="fa-solid fa-triangle-exclamation" style={{ color: '#f59e0b' }}></i>
+        <div className="bg-amber-500/10 p-3 rounded-lg mb-5 text-[0.85rem] flex gap-[10px] items-center border border-amber-500/20">
+          <i className="fa-solid fa-triangle-exclamation text-amber-500"></i>
           <span>สแกน QR ด้วยแอปธนาคาร เมื่อโอนเสร็จแล้วกดปุ่ม &quot;ยืนยันการชำระเงิน&quot; ร้านจะตรวจสอบยอดโอนและยืนยันให้ครับ</span>
         </div>
 
         {transferConfirmed ? (
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.3)', padding: '20px', borderRadius: '12px', marginBottom: '15px' }}>
-              <i className="fa-solid fa-circle-check" style={{ fontSize: '2rem', color: '#22c55e', marginBottom: '10px', display: 'block' }}></i>
-              <p style={{ fontWeight: 600, marginBottom: '5px' }}>ยืนยันการชำระเงินสำเร็จ!</p>
-              <p style={{ fontSize: '0.85rem', opacity: 0.7 }}>ร้านค้าจะตรวจสอบและยืนยันการชำระเงินให้เร็วที่สุดครับ</p>
+          <div className="text-center">
+            <div className="bg-green-500/15 border border-green-500/30 p-5 rounded-xl mb-[15px]">
+              <i className="fa-solid fa-circle-check text-[2rem] text-green-500 mb-[10px] block"></i>
+              <p className="font-semibold mb-[5px]">ยืนยันการชำระเงินสำเร็จ!</p>
+              <p className="text-[0.85rem] opacity-70">ร้านค้าจะตรวจสอบและยืนยันการชำระเงินให้เร็วที่สุดครับ</p>
             </div>
-            <button className="btn-primary" style={{ width: '100%' }} onClick={() => router.push('/profile?open=tracking')}>
+            <button className="btn-primary w-full" onClick={() => router.push('/profile?open=tracking')}>
               <i className="fa-solid fa-truck-fast"></i> ไปหน้าติดตามสินค้า
             </button>
           </div>
         ) : !qrPayload ? (
-          <button className="btn-primary" style={{ width: '100%' }} onClick={handleCreateOrderAndQr} disabled={isLoadingQr}>
+          <button className="btn-primary w-full" onClick={handleCreateOrderAndQr} disabled={isLoadingQr}>
             <i className="fa-solid fa-receipt"></i> สร้างคำสั่งซื้อและ QR PromptPay
           </button>
         ) : (
           <button 
-            className="btn-primary" 
-            style={{ width: '100%', background: isConfirming ? 'gray' : undefined }} 
+            className={`btn-primary w-full ${isConfirming ? 'bg-gray-500' : ''}`}
             onClick={handleConfirmTransfer}
             disabled={isConfirming}
           >

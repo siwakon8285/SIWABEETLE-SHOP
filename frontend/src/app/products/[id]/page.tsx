@@ -37,15 +37,15 @@ export default function ProductDetailPage() {
   };
 
   if (loading) {
-    return <div className="loading-center" style={{ minHeight: '60vh' }}><div className="spinner"></div></div>;
+    return <div className="loading-center min-h-[60vh]"><div className="spinner"></div></div>;
   }
 
   if (!product) {
     return (
-      <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="glass" style={{ padding: '40px', textAlign: 'center' }}>
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="glass p-10 text-center">
           <h2>ไม่พบสินค้า</h2>
-          <button className="btn-primary" style={{ marginTop: '20px' }} onClick={() => router.push('/')}>
+          <button className="btn-primary mt-5" onClick={() => router.push('/')}>
             กลับหน้าแรก
           </button>
         </div>
@@ -79,7 +79,7 @@ export default function ProductDetailPage() {
   };
 
   return (
-    <div className="container" style={{ padding: '40px 20px', maxWidth: '1200px' }}>
+    <div className="container px-5 py-10 max-w-[1200px]">
       <style>{`
         .product-detail-grid {
           display: grid;
@@ -238,14 +238,14 @@ export default function ProductDetailPage() {
         }
       `}</style>
       
-      <button onClick={() => router.back()} className="btn-secondary" style={{ marginBottom: '25px', padding: '10px 20px', borderRadius: '50px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', cursor: 'pointer' }}>
-        <i className="fa-solid fa-arrow-left" style={{ marginRight: '8px' }}></i> กลับ
+      <button onClick={() => router.back()} className="btn-secondary mb-[25px] px-5 py-[10px] rounded-full bg-black/30 border border-white/10 cursor-pointer">
+        <i className="fa-solid fa-arrow-left mr-2"></i> กลับ
       </button>
 
       <div className="product-detail-grid">
         {/* Gallery Section */}
         <div className="gallery-section">
-          <div className="gallery-container" style={{ borderRadius: '24px', boxShadow: '0 15px 40px rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.05)' }}>
+          <div className="gallery-container rounded-3xl shadow-[0_15px_40px_rgba(0,0,0,0.4)] border border-white/5">
           <img
             src={images[currentImageIndex]}
             alt={product.name}
@@ -283,8 +283,8 @@ export default function ProductDetailPage() {
 
         {/* Product Info */}
         <div className="info-container">
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
-            <span className="product-card-category" style={{ margin: 0 }}>
+          <div className="flex gap-[10px] flex-wrap mb-[10px]">
+            <span className="product-card-category !m-0">
               {CATEGORY_LABELS[product.category] || product.category}
             </span>
           </div>
@@ -292,68 +292,60 @@ export default function ProductDetailPage() {
           <h1 className="product-title">{product.name}</h1>
 
           {/* Stock Status */}
-          <div style={{ marginBottom: '20px' }}>
+          <div className="mb-5">
             {isOutOfStock ? (
-              <div className="stock-badge" style={{ color: '#ef4444', borderColor: 'rgba(239,68,68,0.2)' }}>
+              <div className="stock-badge text-red-500 border-red-500/20">
                 <i className="fa-solid fa-circle-xmark"></i> สินค้าหมดชั่วคราว
               </div>
             ) : product.stock <= 3 ? (
-              <div className="stock-badge" style={{ color: '#f59e0b', borderColor: 'rgba(245,158,11,0.2)' }}>
+              <div className="stock-badge text-amber-500 border-amber-500/20">
                 <i className="fa-solid fa-circle-exclamation"></i> เหลือเพียง {product.stock} ชิ้น
               </div>
             ) : (
-              <div className="stock-badge" style={{ color: 'var(--light-moss)', borderColor: 'rgba(139,195,74,0.2)' }}>
+              <div className="stock-badge text-light-moss border-light-moss/20">
                 <i className="fa-solid fa-circle-check"></i> มีสินค้า ({product.stock} ชิ้นพร้อมส่ง)
               </div>
             )}
           </div>
 
           <div className="price-tag">
-            {product.price.toLocaleString()} <span style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--white)', opacity: 0.8, alignSelf: 'center', textShadow: 'none' }}>บาท</span>
+            {product.price.toLocaleString()} <span className="text-[1.2rem] font-semibold text-white opacity-80 self-center [text-shadow:none]">บาท</span>
           </div>
 
           {product.description && (
-            <div style={{ background: 'rgba(0,0,0,0.2)', padding: '20px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)', marginBottom: '30px' }}>
-              <p style={{ opacity: 0.85, lineHeight: 1.8, fontSize: '0.95rem', margin: 0, whiteSpace: 'pre-wrap' }}>
+            <div className="bg-black/20 p-5 rounded-2xl border border-white/5 mb-[30px]">
+              <p className="opacity-85 leading-[1.8] text-[0.95rem] m-0 whitespace-pre-wrap">
                 {product.description}
               </p>
             </div>
           )}
           
-          <div style={{ display: 'flex', gap: '15px', marginTop: '10px' }}>
+          <div className="flex gap-[15px] mt-[10px]">
             <button
-              className="btn-primary"
+              className={`btn-primary flex-1 p-4 text-[1.1rem] rounded-2xl shadow-[0_10px_25px_rgba(139,195,74,0.3)] cursor-pointer ${isOutOfStock ? 'opacity-50 shadow-none' : ''}`}
               onClick={handleAddToCart}
               disabled={isOutOfStock}
-              style={{ flex: 1, padding: '16px', fontSize: '1.1rem', borderRadius: '16px', boxShadow: '0 10px 25px rgba(139,195,74,0.3)', cursor: 'pointer', ...(isOutOfStock ? { opacity: 0.5, boxShadow: 'none' } : {}) }}
             >
-              <i className={isOutOfStock ? 'fa-solid fa-ban' : 'fa-solid fa-cart-plus'} style={{ marginRight: '10px' }}></i>
+              <i className={`${isOutOfStock ? 'fa-solid fa-ban' : 'fa-solid fa-cart-plus'} mr-[10px]`}></i>
               {isOutOfStock ? 'หมดชั่วคราว' : 'เพิ่มลงตะกร้า'}
             </button>
             <button
               onClick={handleToggleWishlist}
-              style={{ width: '60px', height: '60px', fontSize: '1.4rem', borderRadius: '16px', cursor: 'pointer', transition: 'all 0.3s ease', background: inWishlist ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)', border: `1px solid ${inWishlist ? 'rgba(239,68,68,0.3)' : 'rgba(255,255,255,0.1)'}` }}
+              className={`w-[60px] h-[60px] text-[1.4rem] rounded-2xl cursor-pointer transition-all duration-300 ${inWishlist ? 'bg-red-500/15 border border-red-500/30' : 'bg-white/5 border border-white/10'}`}
             >
-              <i className={inWishlist ? 'fa-solid fa-heart' : 'fa-regular fa-heart'} style={{ color: inWishlist ? '#ef4444' : 'var(--white)' }}></i>
+              <i className={`${inWishlist ? 'fa-solid fa-heart text-red-500' : 'fa-regular fa-heart text-white'}`}></i>
             </button>
           </div>
         </div>
 
         {/* Additional Info (Full Width) */}
         {product.additional_info && (
-          <div style={{ gridColumn: '1 / -1', padding: '0 40px 40px 40px' }} className="additional-info-wrap">
-            <style>{`
-              @media (max-width: 900px) {
-                .additional-info-wrap {
-                  padding: 0 20px 30px 20px !important;
-                }
-              }
-            `}</style>
-            <div style={{ background: 'rgba(239, 68, 68, 0.05)', borderRadius: '16px', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '25px 30px' }}>
-              <h4 style={{ color: '#ef4444', fontSize: '1.15rem', fontWeight: 800, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px', textShadow: '0 4px 15px rgba(239,68,68,0.2)' }}>
+          <div className="col-span-full px-10 pb-10 max-[900px]:px-5 max-[900px]:pb-[30px]">
+            <div className="bg-red-500/5 rounded-2xl border border-red-500/20 px-[30px] py-[25px]">
+              <h4 className="text-red-500 text-[1.15rem] font-extrabold mb-3 flex items-center gap-[10px] [text-shadow:0_4px_15px_rgba(239,68,68,0.2)]">
                 <i className="fa-solid fa-circle-info"></i> ข้อมูลเพิ่มเติม
               </h4>
-              <p style={{ color: 'var(--white)', fontWeight: 400, opacity: 0.95, margin: 0, fontSize: '0.98rem', whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>
+              <p className="text-white font-normal opacity-95 m-0 text-[0.98rem] whitespace-pre-wrap leading-[1.7]">
                 {product.additional_info}
               </p>
             </div>

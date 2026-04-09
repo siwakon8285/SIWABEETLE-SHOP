@@ -42,54 +42,52 @@ export default function WishlistPage() {
     showToast(`เพิ่ม "${p.name}" ลงตะกร้าแล้ว!`);
   };
 
-  if (loading || !user) return <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner"></div></div>;
+  if (loading || !user) return <div className="min-h-[80vh] flex items-center justify-center"><div className="spinner"></div></div>;
 
   return (
-    <div className="container" style={{ padding: '40px 20px', maxWidth: '800px' }}>
-      <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '25px', textAlign: 'center' }}>
-        <i className="fa-solid fa-heart" style={{ color: '#ef4444', marginRight: '10px' }}></i>
+    <div className="container px-5 py-10 max-w-[800px]">
+      <h1 className="text-2xl font-bold mb-[25px] text-center">
+        <i className="fa-solid fa-heart text-red-500 mr-[10px]"></i>
         รายการโปรด
       </h1>
 
       {loadingProducts ? (
-        <div style={{ textAlign: 'center', padding: '60px 0' }}><div className="spinner"></div></div>
+        <div className="text-center py-[60px]"><div className="spinner"></div></div>
       ) : wishlistProducts.length === 0 ? (
-        <div className="glass" style={{ textAlign: 'center', padding: '60px 20px', borderRadius: '16px' }}>
-          <i className="fa-regular fa-heart" style={{ fontSize: '3rem', opacity: 0.2, marginBottom: '15px', display: 'block' }}></i>
-          <p style={{ opacity: 0.5, marginBottom: '15px' }}>ยังไม่มีรายการโปรด</p>
-          <button className="btn-primary" style={{ padding: '10px 24px' }} onClick={() => router.push('/')}>
+        <div className="glass text-center px-5 py-[60px] rounded-2xl">
+          <i className="fa-regular fa-heart text-[3rem] opacity-20 mb-[15px] block"></i>
+          <p className="opacity-50 mb-[15px]">ยังไม่มีรายการโปรด</p>
+          <button className="btn-primary px-6 py-[10px]" onClick={() => router.push('/')}>
             <i className="fa-solid fa-store"></i> เลือกดูสินค้า
           </button>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="flex flex-col gap-3">
           {wishlistProducts.map(p => (
-            <div key={p.id} className="glass" style={{ display: 'flex', alignItems: 'center', gap: '15px', padding: '15px', borderRadius: '14px', transition: 'all 0.2s' }}>
+            <div key={p.id} className="glass flex items-center gap-[15px] p-[15px] rounded-[14px] transition-all duration-200">
               <img src={p.image || '/images/placeholder.png'} alt={p.name}
-                style={{ width: '70px', height: '70px', objectFit: 'cover', borderRadius: '10px', flexShrink: 0, cursor: 'pointer' }}
+                className="w-[70px] h-[70px] object-cover rounded-[10px] shrink-0 cursor-pointer"
                 onError={e => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }}
                 onClick={() => router.push(`/products/${p.id}`)} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: '0.95rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-[0.95rem] truncate cursor-pointer"
                   onClick={() => router.push(`/products/${p.id}`)}>
                   {p.name}
                 </div>
-                <div style={{ fontSize: '0.8rem', opacity: 0.5, marginTop: '2px' }}>
+                <div className="text-[0.8rem] opacity-50 mt-0.5">
                   {CATEGORY_LABELS[p.category] || p.category}
                 </div>
-                <div style={{ color: 'var(--dappled-gold)', fontWeight: 700, fontSize: '1rem', marginTop: '4px' }}>
+                <div className="text-dappled-gold font-bold text-base mt-1">
                   {p.price.toLocaleString()} ฿
                 </div>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flexShrink: 0 }}>
+              <div className="flex flex-col gap-[6px] shrink-0">
                 <button onClick={() => handleAddToCart(p)}
-                  style={{ padding: '8px 14px', borderRadius: '8px', background: 'rgba(139,195,74,0.15)', border: '1px solid rgba(139,195,74,0.3)',
-                    color: 'var(--light-moss)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, transition: 'all 0.2s' }}>
+                  className="px-[14px] py-2 rounded-lg bg-light-moss/15 border border-light-moss/30 text-light-moss cursor-pointer text-[0.8rem] font-semibold transition-all duration-200">
                   <i className="fa-solid fa-cart-plus"></i> ใส่ตะกร้า
                 </button>
                 <button onClick={() => handleRemove(p.id)}
-                  style={{ padding: '8px 14px', borderRadius: '8px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)',
-                    color: '#ef4444', cursor: 'pointer', fontSize: '0.8rem', transition: 'all 0.2s' }}>
+                  className="px-[14px] py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-500 cursor-pointer text-[0.8rem] transition-all duration-200">
                   <i className="fa-solid fa-trash"></i> ลบ
                 </button>
               </div>

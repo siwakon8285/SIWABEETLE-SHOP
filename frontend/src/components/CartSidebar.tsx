@@ -28,7 +28,7 @@ export default function CartSidebar({ open, onClose }: CartSidebarProps) {
         <div className="cart-items-list">
           {cart.length === 0 ? (
             <div className="empty-state">
-              <i className="fa-solid fa-basket-shopping" style={{ fontSize: '2rem', marginBottom: '15px', display: 'block', opacity: 0.3 }}></i>
+              <i className="fa-solid fa-basket-shopping text-[2rem] mb-[15px] block opacity-30"></i>
               <p>ตะกร้าว่างเปล่า</p>
             </div>
           ) : (
@@ -60,12 +60,11 @@ export default function CartSidebar({ open, onClose }: CartSidebarProps) {
                       +
                     </button>
                     <button
-                      className="qty-btn"
+                      className="qty-btn ml-auto text-red-500"
                       onClick={() => removeFromCart(item.product.id)}
-                      style={{ marginLeft: 'auto', color: '#ef4444' }}
                       title="ลบ"
                     >
-                      <i className="fa-solid fa-trash-can" style={{ fontSize: '0.75rem' }}></i>
+                      <i className="fa-solid fa-trash-can text-[0.75rem]"></i>
                     </button>
                   </div>
                 </div>
@@ -86,11 +85,10 @@ export default function CartSidebar({ open, onClose }: CartSidebarProps) {
             </div>
             <div className="cart-total-row">
               <span>ยอดรวมทั้งหมด:</span>
-              <span style={{ color: 'var(--dappled-gold)' }}>{grandTotal.toLocaleString()} บาท</span>
+              <span className="text-dappled-gold">{grandTotal.toLocaleString()} บาท</span>
             </div>
             <button
-              className="btn-primary"
-              style={{ width: '100%', marginTop: '15px' }}
+              className="btn-primary w-full mt-[15px]"
               onClick={() => {
                 onClose();
                 window.location.href = '/payment';

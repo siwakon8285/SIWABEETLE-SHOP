@@ -35,21 +35,17 @@ const fadeIn = `
 function Modal({ open, onClose, title, icon, children }: { open: boolean; onClose: () => void; title: string; icon: string; children: React.ReactNode }) {
   if (!open) return null;
   return (
-    <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
+    <div className="modal-overlay fixed inset-0 z-[9999] flex items-center justify-center p-5"
       onClick={onClose}>
-      <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.30)', backdropFilter: 'blur(12px)' }} />
-      <div className="modal-content" style={{ position: 'relative', background: 'linear-gradient(145deg, rgba(20,50,25,0.97), rgba(10,30,15,0.98))',
-        border: '1px solid rgba(139,195,74,0.2)', borderRadius: '20px', maxWidth: '700px', width: '100%',
-        maxHeight: '85vh', overflowY: 'auto', padding: '30px', boxShadow: '0 25px 60px rgba(0,0,0,0.15)' }}
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[12px]" />
+      <div className="modal-content relative bg-gradient-to-br from-[rgba(20,50,25,0.97)] to-[rgba(10,30,15,0.98)] border border-light-moss/20 rounded-[20px] max-w-[700px] w-full max-h-[85vh] overflow-y-auto p-[30px] shadow-[0_25px_60px_rgba(0,0,0,0.15)]"
         onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '15px' }}>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700 }}>
-            <i className={icon} style={{ color: 'var(--dappled-gold)', marginRight: '10px' }}></i>
+        <div className="flex justify-between items-center mb-5 border-b border-white/[0.06] pb-[15px]">
+          <h3 className="text-[1.15rem] font-bold">
+            <i className={icon + ' text-dappled-gold mr-[10px]'}></i>
             {title}
           </h3>
-          <button onClick={onClose} style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)',
-            border: '1px solid rgba(255,255,255,0.1)', color: 'var(--white)', cursor: 'pointer', fontSize: '1rem',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
+          <button onClick={onClose} className="w-9 h-9 rounded-full bg-white/[0.08] border border-white/10 text-[var(--white)] cursor-pointer text-base flex items-center justify-center transition-all duration-200 hover:bg-white/15">
             <i className="fa-solid fa-xmark"></i>
           </button>
         </div>
@@ -272,7 +268,7 @@ export default function ProfilePage() {
     }
   };
 
-  if (loading || !user) return <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner"></div></div>;
+  if (loading || !user) return <div className="min-h-[80vh] flex items-center justify-center"><div className="spinner"></div></div>;
 
   const categories = [
     { value: 'adult', label: 'ตัวเต็มวัย' }, { value: 'larva', label: 'ตัวอ่อน' },
@@ -305,12 +301,12 @@ export default function ProfilePage() {
   };
 
   const productFormUI = (onSubmit: (e: React.FormEvent) => void, submitLabel: string) => (
-    <form onSubmit={onSubmit} style={{ marginTop: '15px' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+    <form onSubmit={onSubmit} className="mt-[15px]">
+      <div className="grid grid-cols-2 gap-3">
         <div className="form-group"><label>ชื่อสินค้า *</label><input type="text" value={productForm.name} onChange={e => setProductForm({ ...productForm, name: e.target.value })} required /></div>
         <div className="form-group"><label>หมวดหมู่</label>
           <select value={productForm.category} onChange={e => setProductForm({ ...productForm, category: e.target.value })}
-            style={{ width: '100%', padding: '10px 12px', background: 'rgba(0,0,0,0.3)', border: '1px solid var(--glass-border)', borderRadius: '8px', color: 'var(--white)' }}>
+            className="w-full px-3 py-[10px] bg-black/30 border border-[var(--glass-border)] rounded-lg text-[var(--white)]">
             {categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
         <div className="form-group"><label>ราคา (บาท) *</label><input type="number" value={productForm.price} onChange={e => setProductForm({ ...productForm, price: Number(e.target.value) })} required min={0} /></div>
         <div className="form-group"><label>สต็อก *</label><input type="number" value={productForm.stock} onChange={e => setProductForm({ ...productForm, stock: Number(e.target.value) })} required min={0} /></div>
@@ -320,35 +316,31 @@ export default function ProfilePage() {
       <div className="form-group">
         <label>รูปสินค้า</label>
         <div onClick={() => productImageRef.current?.click()}
-          style={{ cursor: 'pointer', border: '2px dashed rgba(139,195,74,0.3)', borderRadius: '12px', padding: '15px',
-            display: 'flex', alignItems: 'center', gap: '15px', background: 'rgba(0,0,0,0.15)', transition: 'all 0.2s' }}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(139,195,74,0.6)'; e.currentTarget.style.background = 'rgba(0,0,0,0.25)'; }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(139,195,74,0.3)'; e.currentTarget.style.background = 'rgba(0,0,0,0.15)'; }}>
+          className="cursor-pointer border-2 border-dashed border-light-moss/30 rounded-xl p-[15px] flex items-center gap-[15px] bg-black/15 transition-all duration-200 hover:border-light-moss/60 hover:bg-black/25">
           {productForm.image ? (
-            <img src={productForm.image} alt="preview" style={{ width: '70px', height: '70px', objectFit: 'cover', borderRadius: '8px', flexShrink: 0 }}
+            <img src={productForm.image} alt="preview" className="w-[70px] h-[70px] object-cover rounded-lg shrink-0"
               onError={e => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }} />
           ) : (
-            <div style={{ width: '70px', height: '70px', borderRadius: '8px', background: 'rgba(139,195,74,0.1)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <i className="fa-solid fa-image" style={{ fontSize: '1.5rem', opacity: 0.3 }}></i>
+            <div className="w-[70px] h-[70px] rounded-lg bg-light-moss/10 flex items-center justify-center shrink-0">
+              <i className="fa-solid fa-image text-[1.5rem] opacity-30"></i>
             </div>
           )}
           <div>
-            <p style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: '4px' }}>
-              <i className="fa-solid fa-cloud-arrow-up" style={{ marginRight: '6px', color: 'var(--light-moss)' }}></i>
+            <p className="font-semibold text-[0.85rem] mb-1">
+              <i className="fa-solid fa-cloud-arrow-up mr-[6px] text-light-moss"></i>
               {productForm.image ? 'เปลี่ยนรูป' : 'เลือกรูปสินค้า'}
             </p>
-            <p style={{ fontSize: '0.7rem', opacity: 0.4 }}>กดเพื่อเลือกรูปจากเครื่อง (ไม่เกิน 5MB)</p>
+            <p className="text-[0.7rem] opacity-40">กดเพื่อเลือกรูปจากเครื่อง (ไม่เกิน 5MB)</p>
           </div>
         </div>
-        <input ref={productImageRef} type="file" accept="image/*" onChange={handleProductImageUpload} style={{ display: 'none' }} />
+        <input ref={productImageRef} type="file" accept="image/*" onChange={handleProductImageUpload} className="hidden" />
       </div>
 
       <div className="form-group"><label>รายละเอียด</label><textarea value={productForm.description} onChange={e => setProductForm({ ...productForm, description: e.target.value })} placeholder="รายละเอียดสินค้า..." /></div>
       <div className="form-group"><label>ข้อมูลเพิ่มเติม <span style={{fontSize: '0.75rem', color: '#ef4444'}}>(แสดงเป็นตัวหนังสือสีแดงใต้รูปภาพ)</span></label><textarea value={productForm.additional_info} onChange={e => setProductForm({ ...productForm, additional_info: e.target.value })} placeholder="ข้อมูลเพิ่มเติม..." /></div>
-      <div style={{ display: 'flex', gap: '10px' }}>
-        <button type="submit" className="btn-primary" style={{ flex: 2 }}><i className="fa-solid fa-check"></i> {submitLabel}</button>
-        <button type="button" className="btn-secondary" style={{ flex: 1 }} onClick={() => { setShowAddProduct(false); setEditProductTarget(null); }}>ยกเลิก</button>
+      <div className="flex gap-[10px]">
+        <button type="submit" className="btn-primary flex-[2]"><i className="fa-solid fa-check"></i> {submitLabel}</button>
+        <button type="button" className="btn-secondary flex-1" onClick={() => { setShowAddProduct(false); setEditProductTarget(null); }}>ยกเลิก</button>
       </div>
     </form>
   );
@@ -389,87 +381,77 @@ export default function ProfilePage() {
   return (
     <>
       <style>{fadeIn}</style>
-      <div className="container" style={{ padding: '50px 20px 80px', maxWidth: '600px' }}>
+      <div className="container px-5 pt-[50px] pb-20 max-w-[600px]">
         {/* Profile Card */}
-        <div className="glass profile-header" style={{ padding: '40px 30px 30px', textAlign: 'center', marginBottom: '30px',
-          background: 'linear-gradient(145deg, rgba(20,50,25,0.6), rgba(10,30,15,0.7))',
-          borderRadius: '20px', border: '1px solid rgba(139,195,74,0.15)',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.3)' }}>
+        <div className="glass profile-header px-[30px] pt-10 pb-[30px] text-center mb-[30px] bg-gradient-to-br from-[rgba(20,50,25,0.6)] to-[rgba(10,30,15,0.7)] rounded-[20px] border border-light-moss/15 shadow-[0_8px_32px_rgba(0,0,0,0.3)]">
 
           {/* Avatar */}
-          <div className="profile-avatar-wrap" onClick={handleAvatarClick}
-            style={{ width: '100px', height: '100px', borderRadius: '50%', overflow: 'hidden',
-              margin: '0 auto 12px', border: '3px solid var(--light-moss)', cursor: 'pointer', position: 'relative',
-              boxShadow: '0 4px 20px rgba(139,195,74,0.2)', background: 'rgba(139,195,74,0.08)' }}
+          <div className="profile-avatar-wrap w-[100px] h-[100px] rounded-full overflow-hidden mx-auto mb-3 border-[3px] border-light-moss cursor-pointer relative shadow-[0_4px_20px_rgba(139,195,74,0.2)] bg-light-moss/[0.08]" onClick={handleAvatarClick}
             title="กดเพื่อเปลี่ยนรูป">
             {profile?.avatar && profile.avatar.length > 20 && !avatarBroken ? (
               <img src={profile.avatar} alt="Avatar"
-                style={{ width: '100%', height: '100%', objectFit: 'cover', background: 'white' }}
+                className="w-full h-full object-cover bg-white"
                 onError={() => setAvatarBroken(true)} />
             ) : (
-              <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <i className="fa-solid fa-user" style={{ fontSize: '3rem', color: 'var(--light-moss)', opacity: 0.8 }}></i>
+              <div className="w-full h-full flex items-center justify-center">
+                <i className="fa-solid fa-user text-[3rem] text-light-moss opacity-80"></i>
               </div>
             )}
-            <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex',
-              alignItems: 'center', justifyContent: 'center', opacity: 0, transition: 'opacity 0.25s' }}
-              onMouseEnter={e => (e.currentTarget.style.opacity = '1')} onMouseLeave={e => (e.currentTarget.style.opacity = '0')}>
-              <i className="fa-solid fa-camera" style={{ color: 'white', fontSize: '1.4rem' }}></i>
+            <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 transition-opacity duration-[250ms] hover:opacity-100">
+              <i className="fa-solid fa-camera text-white text-[1.4rem]"></i>
             </div>
           </div>
-          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarChange} style={{ display: 'none' }} />
-          <p style={{ fontSize: '0.7rem', opacity: 0.3, marginBottom: '8px' }}>กดที่รูปเพื่อเปลี่ยน</p>
+          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+          <p className="text-[0.7rem] opacity-30 mb-2">กดที่รูปเพื่อเปลี่ยน</p>
 
           {/* Username */}
           {editingName ? (
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginBottom: '8px' }}>
+            <div className="flex gap-2 justify-center mb-2">
               <input type="text" value={newUsername} onChange={e => setNewUsername(e.target.value)} autoFocus
-                style={{ padding: '8px 14px', background: 'rgba(0,0,0,0.3)', border: '1px solid var(--glass-border)', borderRadius: '10px', color: 'var(--white)', width: '180px', fontSize: '0.9rem' }} />
-              <button className="btn-primary" style={{ padding: '8px 14px', fontSize: '0.85rem', borderRadius: '10px' }}
+                className="px-[14px] py-2 bg-black/30 border border-[var(--glass-border)] rounded-[10px] text-[var(--white)] w-[180px] text-[0.9rem]" />
+              <button className="btn-primary px-[14px] py-2 text-[0.85rem] rounded-[10px]"
                 onClick={async () => { if (!newUsername.trim()) return; const ok = await updateUsername(newUsername.trim()); if (ok) { setEditingName(false); showToast('เปลี่ยนชื่อเรียบร้อย'); } else showToast('เปลี่ยนชื่อไม่ได้', 'error'); }}>
                 ✓
               </button>
-              <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.85rem', borderRadius: '10px' }} onClick={() => setEditingName(false)}>✕</button>
+              <button className="btn-secondary px-[14px] py-2 text-[0.85rem] rounded-[10px]" onClick={() => setEditingName(false)}>✕</button>
             </div>
           ) : (
-            <h2 style={{ fontSize: '1.6rem', fontWeight: 700, marginBottom: '4px', letterSpacing: '-0.5px' }}>
+            <h2 className="text-[1.6rem] font-bold mb-1 tracking-tight">
               {profile?.username || 'User'}
               <button onClick={() => { setNewUsername(profile?.username || ''); setEditingName(true); }}
-                style={{ marginLeft: '8px', opacity: 0.3, fontSize: '0.7rem', background: 'none', border: 'none', color: 'var(--white)', cursor: 'pointer', transition: 'opacity 0.2s' }}
-                onMouseEnter={e => (e.currentTarget.style.opacity = '0.8')} onMouseLeave={e => (e.currentTarget.style.opacity = '0.3')}>
+                className="ml-2 opacity-30 text-[0.7rem] bg-transparent border-none text-[var(--white)] cursor-pointer transition-opacity duration-200 hover:opacity-80">
                 <i className="fa-solid fa-pen-nib"></i>
               </button>
             </h2>
           )}
 
-          <p style={{ color: 'var(--light-moss)', opacity: 0.6, fontSize: '0.85rem', marginBottom: '6px' }}>{profile?.email || user.email}</p>
+          <p className="text-light-moss opacity-60 text-[0.85rem] mb-[6px]">{profile?.email || user.email}</p>
 
           {isAdmin && (
-            <span className="admin-badge" style={{ display: 'inline-block', marginTop: '6px', color: '#1a1a1a', padding: '5px 16px', borderRadius: '50px', fontSize: '0.78rem', fontWeight: 700 }}>
-              <i className="fa-solid fa-crown" style={{ marginRight: '5px' }}></i> Admin
+            <span className="admin-badge inline-block mt-[6px] text-[#1a1a1a] px-4 py-[5px] rounded-full text-[0.78rem] font-bold">
+              <i className="fa-solid fa-crown mr-[5px]"></i> Admin
             </span>
           )}
         </div>
 
         {/* Action Buttons Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${actionButtons.length}, 1fr)`, gap: '14px', marginBottom: '30px' }}>
+        <div className="grid gap-[14px] mb-[30px]" style={{ gridTemplateColumns: `repeat(${actionButtons.length}, 1fr)` }}>
           {actionButtons.map((btn, i) => (
-            <button key={i} onClick={btn.onClick} className="profile-action-btn glass"
-              style={{ padding: '28px 12px', textAlign: 'center', cursor: 'pointer',
-                border: `1px solid ${btn.border}`, background: btn.bg, borderRadius: '16px' }}>
+            <button key={i} onClick={btn.onClick} className="profile-action-btn glass px-3 py-7 text-center cursor-pointer rounded-2xl"
+              style={{ border: `1px solid ${btn.border}`, background: btn.bg }}>
               <div className="action-icon" style={{ animationDelay: `${i * 0.5}s` }}>
-                <i className={btn.icon} style={{ fontSize: '2rem', color: btn.color, display: 'block', marginBottom: '12px' }}></i>
+                <i className={`${btn.icon} block mb-3`} style={{ fontSize: '2rem', color: btn.color }}></i>
               </div>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block' }}>{btn.label}</span>
-              <span style={{ display: 'block', fontSize: '0.7rem', opacity: 0.45, marginTop: '5px' }}>{btn.sub}</span>
+              <span className="text-[0.85rem] font-semibold block">{btn.label}</span>
+              <span className="block text-[0.7rem] opacity-45 mt-[5px]">{btn.sub}</span>
             </button>
           ))}
         </div>
 
         {/* Logout */}
-        <button className="btn-secondary" style={{ width: '100%', padding: '14px', color: '#ef4444', borderColor: 'rgba(239,68,68,0.25)', borderRadius: '14px', transition: 'all 0.3s' }}
+        <button className="btn-secondary w-full py-[14px] text-red-500 border-red-500/25 rounded-[14px] transition-all duration-300"
           onClick={async () => { await signOut(); showToast('ออกจากระบบแล้ว'); router.push('/'); }}>
-          <i className="fa-solid fa-power-off" style={{ marginRight: '8px' }}></i> ออกจากระบบ
+          <i className="fa-solid fa-power-off mr-2"></i> ออกจากระบบ
         </button>
       </div>
 
@@ -478,39 +460,39 @@ export default function ProfilePage() {
       {/* Product Management */}
       <Modal open={showProductModal} onClose={() => { setShowProductModal(false); setShowAddProduct(false); setEditProductTarget(null); }}
         title={`จัดการสินค้า (${products.length})`} icon="fa-solid fa-boxes-stacked">
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '15px' }}>
-          <button className="btn-primary" style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+        <div className="flex justify-end mb-[15px]">
+          <button className="btn-primary px-4 py-2 text-[0.85rem]"
             onClick={() => { setShowAddProduct(true); setEditProductTarget(null); setProductForm({ name: '', category: 'adult', price: 0, image: '', stock: 0, description: '', additional_info: '' }); }}>
             <i className="fa-solid fa-plus"></i> เพิ่มสินค้า
           </button>
         </div>
         {showAddProduct && !editProductTarget && (
-          <div style={{ background: 'rgba(0,0,0,0.2)', padding: '20px', borderRadius: '14px', marginBottom: '15px', border: '1px solid rgba(139,195,74,0.2)' }}>
-            <h4 style={{ marginBottom: '5px', color: 'var(--light-moss)', fontSize: '0.95rem' }}><i className="fa-solid fa-plus-circle"></i> เพิ่มสินค้าใหม่</h4>
+          <div className="bg-black/20 p-5 rounded-[14px] mb-[15px] border border-light-moss/20">
+            <h4 className="mb-[5px] text-light-moss text-[0.95rem]"><i className="fa-solid fa-plus-circle"></i> เพิ่มสินค้าใหม่</h4>
             {productFormUI(handleAddProduct, 'เพิ่มสินค้า')}
           </div>
         )}
         {editProductTarget && (
-          <div style={{ background: 'rgba(0,0,0,0.2)', padding: '20px', borderRadius: '14px', marginBottom: '15px', border: '1px solid rgba(212,160,23,0.3)' }}>
-            <h4 style={{ marginBottom: '5px', color: 'var(--dappled-gold)', fontSize: '0.95rem' }}><i className="fa-solid fa-pen-to-square"></i> แก้ไข: {editProductTarget.name}</h4>
+          <div className="bg-black/20 p-5 rounded-[14px] mb-[15px] border border-[rgba(212,160,23,0.3)]">
+            <h4 className="mb-[5px] text-dappled-gold text-[0.95rem]"><i className="fa-solid fa-pen-to-square"></i> แก้ไข: {editProductTarget.name}</h4>
             {productFormUI(handleEditProduct, 'บันทึกการแก้ไข')}
           </div>
         )}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '350px', overflowY: 'auto' }}>
+        <div className="flex flex-col gap-[6px] max-h-[350px] overflow-y-auto">
           {products.map(p => (
-            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(0,0,0,0.15)', padding: '10px', borderRadius: '10px', transition: 'background 0.2s' }}>
+            <div key={p.id} className="flex items-center gap-[10px] bg-black/15 p-[10px] rounded-[10px] transition-colors duration-200 hover:bg-black/25">
               <img src={p.image || '/images/placeholder.png'} alt={p.name}
-                style={{ width: '45px', height: '45px', objectFit: 'cover', borderRadius: '8px', flexShrink: 0 }}
+                className="w-[45px] h-[45px] object-cover rounded-lg shrink-0"
                 onError={e => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
-                <div style={{ fontSize: '0.75rem', opacity: 0.5 }}>{CATEGORY_LABELS[p.category] || p.category} · {p.price.toLocaleString()}฿ · สต็อก: {p.stock}</div>
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-[0.85rem] truncate">{p.name}</div>
+                <div className="text-[0.75rem] opacity-50">{CATEGORY_LABELS[p.category] || p.category} · {p.price.toLocaleString()}฿ · สต็อก: {p.stock}</div>
               </div>
-              <div style={{ display: 'flex', gap: '5px', flexShrink: 0 }}>
-                <button onClick={() => openEditProduct(p)} style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(139,195,74,0.15)', border: '1px solid rgba(139,195,74,0.3)', color: 'var(--light-moss)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
-                  <i className="fa-solid fa-pen" style={{ fontSize: '0.75rem' }}></i></button>
-                <button onClick={() => handleDeleteProduct(p.id, p.name)} style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
-                  <i className="fa-solid fa-trash" style={{ fontSize: '0.75rem' }}></i></button>
+              <div className="flex gap-[5px] shrink-0">
+                <button onClick={() => openEditProduct(p)} className="w-8 h-8 rounded-lg bg-light-moss/15 border border-light-moss/30 text-light-moss cursor-pointer flex items-center justify-center transition-all duration-200 hover:bg-light-moss/25">
+                  <i className="fa-solid fa-pen text-[0.75rem]"></i></button>
+                <button onClick={() => handleDeleteProduct(p.id, p.name)} className="w-8 h-8 rounded-lg bg-red-500/15 border border-red-500/30 text-red-500 cursor-pointer flex items-center justify-center transition-all duration-200 hover:bg-red-500/25">
+                  <i className="fa-solid fa-trash text-[0.75rem]"></i></button>
               </div>
             </div>
           ))}
@@ -520,30 +502,30 @@ export default function ProfilePage() {
       {/* Delivery Info */}
       <Modal open={showDeliveryModal} onClose={() => { setShowDeliveryModal(false); setIsEditingDelivery(false); }} title="ข้อมูลการจัดส่ง" icon="fa-solid fa-truck-fast">
         {!isEditingDelivery && deliveryInfo ? (
-          <div style={{ padding: '10px 0' }}>
-             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                <h4 style={{ margin: 0, color: 'var(--light-moss)', fontSize: '1.05rem' }}>ที่อยู่ที่บันทึกไว้สำหรับจัดส่ง</h4>
-                <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '0.85rem' }} onClick={() => setIsEditingDelivery(true)}>
-                  <i className="fa-solid fa-pen" style={{ marginRight: '6px' }}></i> แก้ไขที่อยู่
+          <div className="py-[10px]">
+             <div className="flex justify-between items-center mb-[15px]">
+                <h4 className="m-0 text-light-moss text-[1.05rem]">ที่อยู่ที่บันทึกไว้สำหรับจัดส่ง</h4>
+                <button className="btn-secondary px-[14px] py-2 text-[0.85rem]" onClick={() => setIsEditingDelivery(true)}>
+                  <i className="fa-solid fa-pen mr-[6px]"></i> แก้ไขที่อยู่
                 </button>
              </div>
-             <div style={{ background: 'rgba(0,0,0,0.25)', padding: '20px', borderRadius: '16px', border: '1px solid rgba(139,195,74,0.2)' }}>
-                <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <i className="fa-regular fa-user" style={{ color: 'var(--dappled-gold)', width: '20px' }}></i>
-                  <span style={{ fontSize: '0.95rem' }}><strong>ชื่อผู้รับ:</strong> <span style={{ opacity: 0.9 }}>{deliveryInfo.full_name}</span></span>
+             <div className="bg-black/25 p-5 rounded-2xl border border-light-moss/20">
+                <div className="mb-3 flex items-center gap-[10px]">
+                  <i className="fa-regular fa-user text-dappled-gold w-5"></i>
+                  <span className="text-[0.95rem]"><strong>ชื่อผู้รับ:</strong> <span className="opacity-90">{deliveryInfo.full_name}</span></span>
                 </div>
-                <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <i className="fa-solid fa-phone" style={{ color: 'var(--dappled-gold)', width: '20px' }}></i>
-                  <span style={{ fontSize: '0.95rem' }}><strong>เบอร์ติดต่อ:</strong> <span style={{ opacity: 0.9 }}>{deliveryInfo.phone}</span></span>
+                <div className="mb-3 flex items-center gap-[10px]">
+                  <i className="fa-solid fa-phone text-dappled-gold w-5"></i>
+                  <span className="text-[0.95rem]"><strong>เบอร์ติดต่อ:</strong> <span className="opacity-90">{deliveryInfo.phone}</span></span>
                 </div>
-                <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                  <i className="fa-solid fa-location-dot" style={{ color: 'var(--dappled-gold)', width: '20px', marginTop: '4px' }}></i>
-                  <span style={{ fontSize: '0.95rem', lineHeight: 1.5 }}><strong>ที่อยู่:</strong> <br/><span style={{ opacity: 0.8 }}>{deliveryInfo.address}</span></span>
+                <div className="mb-3 flex items-start gap-[10px]">
+                  <i className="fa-solid fa-location-dot text-dappled-gold w-5 mt-1"></i>
+                  <span className="text-[0.95rem] leading-[1.5]"><strong>ที่อยู่:</strong> <br/><span className="opacity-80">{deliveryInfo.address}</span></span>
                 </div>
                 {deliveryInfo.note && (
-                  <div style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                    <i className="fa-regular fa-comment-dots" style={{ color: 'var(--dappled-gold)', width: '20px', marginTop: '4px' }}></i>
-                    <span style={{ fontSize: '0.85rem' }}><strong>หมายเหตุ:</strong> <span style={{ opacity: 0.7 }}>{deliveryInfo.note}</span></span>
+                  <div className="mt-[15px] pt-[15px] border-t border-white/5 flex items-start gap-[10px]">
+                    <i className="fa-regular fa-comment-dots text-dappled-gold w-5 mt-1"></i>
+                    <span className="text-[0.85rem]"><strong>หมายเหตุ:</strong> <span className="opacity-70">{deliveryInfo.note}</span></span>
                   </div>
                 )}
              </div>
@@ -554,10 +536,10 @@ export default function ProfilePage() {
             <div className="form-group"><label>เบอร์โทรศัพท์ *</label><input type="tel" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} required placeholder="08x-xxx-xxxx" /></div>
             <div className="form-group"><label>ที่อยู่จัดส่ง *</label><textarea value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} required placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์" /></div>
             <div className="form-group"><label>หมายเหตุ</label><textarea value={formData.note} onChange={e => setFormData({ ...formData, note: e.target.value })} placeholder="เช่น เวลาที่สะดวกรับ" /></div>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="submit" className="btn-primary" style={{ flex: 3 }}><i className="fa-solid fa-check"></i> บันทึกข้อมูลจัดส่ง</button>
+            <div className="flex gap-[10px]">
+              <button type="submit" className="btn-primary flex-[3]"><i className="fa-solid fa-check"></i> บันทึกข้อมูลจัดส่ง</button>
               {deliveryInfo && (
-                <button type="button" className="btn-secondary" style={{ flex: 1 }} onClick={() => setIsEditingDelivery(false)}>ยกเลิก</button>
+                <button type="button" className="btn-secondary flex-1" onClick={() => setIsEditingDelivery(false)}>ยกเลิก</button>
               )}
             </div>
           </form>
@@ -567,15 +549,15 @@ export default function ProfilePage() {
       {/* Orders */}
       <Modal open={showOrdersModal} onClose={() => { setShowOrdersModal(false); setExpandedOrder(null); setExpandedOrderDetails(null); setOrderSearch(''); }} title="ประวัติการสั่งซื้อ" icon="fa-solid fa-receipt">
         {/* Search */}
-        <div style={{ marginBottom: '15px', position: 'relative' }}>
-          <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.4 }}></i>
+        <div className="mb-[15px] relative">
+          <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 opacity-40"></i>
           <input type="text" placeholder="ค้นหา Order ID, สถานะ..." value={orderSearch} onChange={e => setOrderSearch(e.target.value)}
-            style={{ width: '100%', padding: '10px 12px 10px 36px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: 'var(--white)', fontSize: '0.85rem' }} />
+            className="w-full pl-9 pr-3 py-[10px] bg-black/30 border border-white/10 rounded-[10px] text-[var(--white)] text-[0.85rem]" />
         </div>
         {orders.filter(o => !orderSearch || o.order_id.toLowerCase().includes(orderSearch.toLowerCase()) || (STATUS_LABELS[o.status as OrderStatus] || o.status).includes(orderSearch)).length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 0' }}>
-            <i className="fa-solid fa-basket-shopping" style={{ fontSize: '2.5rem', opacity: 0.2, marginBottom: '15px', display: 'block' }}></i>
-            <p style={{ opacity: 0.4 }}>{orderSearch ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีประวัติการสั่งซื้อ'}</p>
+          <div className="text-center py-10">
+            <i className="fa-solid fa-basket-shopping text-[2.5rem] opacity-20 mb-[15px] block"></i>
+            <p className="opacity-40">{orderSearch ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีประวัติการสั่งซื้อ'}</p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -700,10 +682,10 @@ export default function ProfilePage() {
       {/* Tracking Modal */}
       <Modal open={showTrackingModal} onClose={() => { setShowTrackingModal(false); setTrackingSearch(''); }} title={isAdmin ? 'ติดตามสินค้า (Admin)' : 'ติดตามสินค้า'} icon="fa-solid fa-truck-fast">
         {/* Search */}
-        <div style={{ marginBottom: '15px', position: 'relative' }}>
-          <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.4 }}></i>
+        <div className="mb-[15px] relative">
+          <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 opacity-40"></i>
           <input type="text" placeholder="ค้นหา Order ID, สถานะ, เลขพัสดุ..." value={trackingSearch} onChange={e => setTrackingSearch(e.target.value)}
-            style={{ width: '100%', padding: '10px 12px 10px 36px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: 'var(--white)', fontSize: '0.85rem' }} />
+            className="w-full pl-9 pr-3 py-[10px] bg-black/30 border border-white/10 rounded-[10px] text-[var(--white)] text-[0.85rem]" />
         </div>
         {(() => {
           const CARRIERS = [
@@ -729,9 +711,9 @@ export default function ProfilePage() {
           const q = trackingSearch.toLowerCase();
           const filtered = orders.filter(o => !trackingSearch || o.order_id.toLowerCase().includes(q) || (STATUS_LABELS[o.status as OrderStatus] || '').toLowerCase().includes(q) || (o.tracking_number || '').toLowerCase().includes(q));
           if (filtered.length === 0) return (
-            <div style={{ textAlign: 'center', padding: '40px 0' }}>
-              <i className="fa-solid fa-box-open" style={{ fontSize: '2.5rem', opacity: 0.2, marginBottom: '15px', display: 'block' }}></i>
-              <p style={{ opacity: 0.4 }}>{trackingSearch ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีรายการสั่งซื้อ'}</p>
+            <div className="text-center py-10">
+              <i className="fa-solid fa-box-open text-[2.5rem] opacity-20 mb-[15px] block"></i>
+              <p className="opacity-40">{trackingSearch ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีรายการสั่งซื้อ'}</p>
             </div>
           );
           return (
@@ -874,33 +856,33 @@ export default function ProfilePage() {
 
       {/* 2FA Modal */}
       <Modal open={show2FAModal} onClose={() => { setShow2FAModal(false); setVerifyCode(''); setQrBase64(''); }} title="ตั้งค่า 2-Factor Authentication" icon="fa-solid fa-shield-halved">
-        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <p style={{ color: 'var(--white)', opacity: 0.8, fontSize: '0.9rem', marginBottom: '15px' }}>
+        <div className="text-center mb-5">
+          <p className="text-[var(--white)] opacity-80 text-[0.9rem] mb-[15px]">
             สแกน QR Code นี้ด้วยแอป Authenticator (เช่น Google Authenticator หรือ Authy)
           </p>
           {qrBase64 ? (
-            <div style={{ background: 'white', padding: '15px', borderRadius: '12px', display: 'inline-block', marginBottom: '15px' }}>
-              <img src={`data:image/png;base64,${qrBase64}`} alt="2FA QR Code" style={{ width: '200px', height: '200px' }} />
+            <div className="bg-white p-[15px] rounded-xl inline-block mb-[15px]">
+              <img src={`data:image/png;base64,${qrBase64}`} alt="2FA QR Code" className="w-[200px] h-[200px]" />
             </div>
           ) : (
-            <div style={{ padding: '60px', opacity: 0.5 }}><i className="fa-solid fa-circle-notch fa-spin fa-2x"></i></div>
+            <div className="p-[60px] opacity-50"><i className="fa-solid fa-circle-notch fa-spin fa-2x"></i></div>
           )}
           {totpSecret && (
-            <div style={{ marginBottom: '20px' }}>
-              <p style={{ fontSize: '0.8rem', opacity: 0.5, marginBottom: '5px' }}>หรือกรอกรหัสนี้ด้วยตัวเอง</p>
-              <code style={{ background: 'rgba(0,0,0,0.3)', padding: '8px 15px', borderRadius: '8px', fontSize: '1.1rem', letterSpacing: '2px', color: 'var(--dappled-gold)' }}>
+            <div className="mb-5">
+              <p className="text-[0.8rem] opacity-50 mb-[5px]">หรือกรอกรหัสนี้ด้วยตัวเอง</p>
+              <code className="bg-black/30 px-[15px] py-2 rounded-lg text-[1.1rem] tracking-[2px] text-dappled-gold">
                 {totpSecret}
               </code>
             </div>
           )}
         </div>
-        <form onSubmit={handleVerify2FA} style={{ background: 'rgba(0,0,0,0.2)', padding: '20px', borderRadius: '14px', border: '1px solid rgba(255,152,0,0.3)' }}>
-          <div className="form-group" style={{ marginBottom: '15px' }}>
-            <label style={{ color: '#ff9800' }}>กรอกรหัส 6 หลักเพื่อยืนยัน</label>
+        <form onSubmit={handleVerify2FA} className="bg-black/20 p-5 rounded-[14px] border border-[rgba(255,152,0,0.3)]">
+          <div className="form-group mb-[15px]">
+            <label className="text-[#ff9800]">กรอกรหัส 6 หลักเพื่อยืนยัน</label>
             <input type="text" value={verifyCode} onChange={e => setVerifyCode(e.target.value)} required placeholder="123456" maxLength={6}
-              style={{ padding: '12px 15px', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,152,0,0.4)', borderRadius: '10px', color: 'var(--white)', fontSize: '1.2rem', letterSpacing: '8px', textAlign: 'center' }} />
+              className="px-[15px] py-3 bg-black/40 border border-[rgba(255,152,0,0.4)] rounded-[10px] text-[var(--white)] text-[1.2rem] tracking-[8px] text-center" />
           </div>
-          <button type="submit" className="btn-primary" style={{ width: '100%', padding: '12px', fontSize: '1rem', background: '#ff9800' }} disabled={verifyCode.length !== 6}>
+          <button type="submit" className="btn-primary w-full py-3 text-base bg-[#ff9800]" disabled={verifyCode.length !== 6}>
             <i className="fa-solid fa-check-circle"></i> เปิดใช้งาน 2FA
           </button>
         </form>
