@@ -22,7 +22,7 @@
 | **Frontend** | Next.js 16.1.6, React 19.2.3, TypeScript, Vanilla CSS |
 | **Backend** | Rust (Axum 0.7), Tokio, SQLx 0.8 |
 | **Database** | Supabase (PostgreSQL) + Storage |
-| **Payment** | Omise API (PromptPay QR) |
+| **Payment** | PromptPay QR (Generated locally via Rust) |
 | **Auth** | Supabase Auth + JWT (ES256/HS256) + TOTP 2FA |
 | **Deployment** | Vercel (Frontend) + Render (Backend) |
 
@@ -35,7 +35,7 @@
 - **Node.js** ≥ 18
 - **Rust** ≥ 1.70
 - **Supabase** account with project
-- **Omise** account (for payment)
+
 
 ### Frontend Setup
 
@@ -80,7 +80,7 @@ DATABASE_URL=postgresql://...
 SUPABASE_URL=https://xxxxx.supabase.co
 SUPABASE_JWT_SECRET=your-jwt-secret
 SUPABASE_SERVICE_KEY=eyJhb...
-OMISE_SECRET_KEY=skey_test_...
+TOTP_ENCRYPTION_KEY=your-32-byte-hex-key
 HOST=0.0.0.0
 PORT=8080
 ```

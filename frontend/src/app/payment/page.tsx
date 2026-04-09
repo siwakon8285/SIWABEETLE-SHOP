@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import html2canvas from 'html2canvas';
 import { useCart } from '@/hooks/useCart';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
@@ -22,6 +23,26 @@ export default function PaymentPage() {
   const [deliveryData, setDeliveryData] = useState<Record<string, string> | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const [transferConfirmed, setTransferConfirmed] = useState(false);
+  const slipRef = useRef<HTMLDivElement>(null);
+
+  const handleSaveSlip = async () => {
+    if (!slipRef.current) return;
+    try {
+      const canvas = await html2canvas(slipRef.current, {
+        backgroundColor: '#ffffff',
+        scale: 3,
+        useCORS: true,
+      });
+      const link = document.createElement('a');
+      link.download = `QR-PromptPay-${orderId || 'slip'}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('บันทึกรูป QR สำเร็จ!', 'success');
+    } catch (err) {
+      console.error('Error saving slip:', err);
+      showToast('ไม่สามารถบันทึกรูปได้ กรุณาลองใหม่', 'error');
+    }
+  };
 
   // Snapshots for displaying after the cart is cleared
   const [snapshotItems, setSnapshotItems] = useState<{ id: string, name: string, qty: number, price: number }[]>([]);
@@ -211,8 +232,58 @@ export default function PaymentPage() {
               <span style={{ fontSize: '0.8rem', opacity: 0.5 }}>กำลังสร้างคำสั่งซื้อและ QR Code...</span>
             </div>
           ) : qrPayload ? (
-            <div style={{ background: 'white', padding: '16px', borderRadius: '16px', display: 'inline-block' }}>
-              <QRCodeSVG value={qrPayload} size={248} level="M" />
+            <div>
+              <div ref={slipRef} style={{ 
+                background: 'white', 
+                borderRadius: '8px', 
+                overflow: 'hidden', 
+                boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                width: '100%',
+                maxWidth: '300px',
+                fontFamily: 'sans-serif',
+                margin: '0 auto'
+              }}>
+                {/* Header */}
+                <div style={{ background: '#113566', padding: '12px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
+                     <span style={{ color: 'white', fontSize: '1rem', fontWeight: 800, letterSpacing: '1px' }}>THAI QR</span>
+                     <span style={{ color: 'white', fontSize: '0.5rem', fontWeight: 400, letterSpacing: '2px', opacity: 0.9, marginTop: '2px' }}>PAYMENT</span>
+                  </div>
+                </div>
+                
+                {/* QR Code section */}
+                <div style={{ padding: '24px 24px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'white' }}>
+                  <QRCodeSVG value={qrPayload} size={220} level="M" />
+                  <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                     <span style={{ color: '#113566', fontSize: '1.2rem', fontWeight: 800, fontStyle: 'italic', position: 'relative' }}>
+                       Prompt<span style={{ color: '#F18021' }}>Pay</span>
+                     </span>
+                  </div>
+                </div>
+
+                {/* Account and Amount details */}
+                <div style={{ padding: '12px 16px', textAlign: 'center', color: '#1e293b', borderTop: '2px dashed #cbd5e1', background: '#f8fafc' }}>
+                   <p style={{ margin: '0 0 6px 0', fontSize: '0.9rem', fontWeight: 600 }}>นายศิวกร บุญดี</p>
+                   <p style={{ margin: '0 0 4px 0', fontSize: '0.8rem', color: '#64748b' }}>เลขอ้างอิง: {orderId}</p>
+                   <p style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#113566' }}>{paymentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท</p>
+                </div>
+              </div>
+
+              {/* Save button */}
+              <button
+                onClick={handleSaveSlip}
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                  margin: '12px auto 0', padding: '8px 20px',
+                  background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)',
+                  borderRadius: '8px', color: 'white', cursor: 'pointer',
+                  fontSize: '0.85rem', transition: 'all 0.2s',
+                }}
+                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.2)'; }}
+                onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; }}
+              >
+                <i className="fa-solid fa-download"></i> บันทึกรูป QR
+              </button>
             </div>
           ) : (
             <div style={{
@@ -228,26 +299,10 @@ export default function PaymentPage() {
               color: '#f59e0b',
             }}>
               <i className="fa-solid fa-receipt" style={{ fontSize: '2rem', marginBottom: '10px' }}></i>
-              <p>กดปุ่มด้านล่างเพื่อสร้าง QR Code ที่ผูกกับออเดอร์จริง</p>
+              <p style={{ padding: '0 20px', textAlign: 'center' }}>กดปุ่มด้านล่างเพื่อสร้าง QR Code<br/>(จำลองรูปแบบสลิป)</p>
             </div>
           )}
         </div>
-
-        {orderId && (
-          <p style={{ textAlign: 'center', marginBottom: '12px', fontSize: '0.9rem' }}>
-            เลขคำสั่งซื้อ: <strong>{orderId}</strong>
-          </p>
-        )}
-
-        {paymentAmount > 0 && (
-          <p style={{ textAlign: 'center', marginBottom: '12px', fontSize: '1.1rem', fontWeight: 700, color: 'var(--dappled-gold)' }}>
-            ยอดที่ต้องโอน: {paymentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท
-          </p>
-        )}
-
-        <p style={{ textAlign: 'center', fontWeight: 600, marginBottom: '15px' }}>
-          ชื่อบัญชี: นายศิวกร บุญดี (PromptPay)
-        </p>
 
         <div style={{ background: 'rgba(245,158,11,0.1)', padding: '12px', borderRadius: '8px', marginBottom: '20px', fontSize: '0.85rem', display: 'flex', gap: '10px', alignItems: 'center', border: '1px solid rgba(245,158,11,0.2)' }}>
           <i className="fa-solid fa-triangle-exclamation" style={{ color: '#f59e0b' }}></i>

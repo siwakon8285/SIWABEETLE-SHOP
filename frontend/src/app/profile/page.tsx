@@ -707,7 +707,7 @@ export default function ProfilePage() {
         </div>
         {(() => {
           const CARRIERS = [
-            { value: 'kerry', label: '🟠 Kerry Express', url: 'https://th.kerryexpress.com/th/track/?track=' },
+            { value: 'kerry', label: '🟠 KEX Express (Kerry)', url: 'https://th.kex-express.com/th/track/?track=' },
             { value: 'flash', label: '⚡ Flash Express', url: 'https://flashexpress.com/fle/tracking?se=' },
             { value: 'thaipost', label: '📮 ไปรษณีย์ไทย', url: 'https://track.thailandpost.co.th/?trackNumber=' },
             { value: 'jt', label: '🔴 J&T Express', url: 'https://www.jtexpress.co.th/index/query/gzquery.html?billcode=' },
@@ -765,7 +765,7 @@ export default function ProfilePage() {
                       </div>
                     ) : (
                       <div style={{ marginBottom: '16px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0', marginBottom: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0', marginBottom: '12px' }}>
                           {timelineSteps.map((step, i) => {
                             const isAct = i <= ci;
                             const isCur = i === ci;
@@ -775,7 +775,7 @@ export default function ProfilePage() {
                                 <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: isCur ? '#22c55e' : isAct ? 'rgba(34,197,94,0.6)' : 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, boxShadow: isCur ? '0 0 12px rgba(34,197,94,0.5)' : 'none' }}>
                                   <i className={step.icon} style={{ fontSize: '0.9rem', color: isAct ? 'white' : 'rgba(255,255,255,0.3)' }}></i>
                                 </div>
-                                <span style={{ fontSize: '0.65rem', marginTop: '6px', opacity: isAct ? 0.9 : 0.3, fontWeight: isCur ? 700 : 400, color: isCur ? '#22c55e' : 'inherit' }}>{step.label}</span>
+                                <span style={{ fontSize: '0.65rem', marginTop: '6px', opacity: isAct ? 0.9 : 0.3, fontWeight: isCur ? 700 : 400, color: isCur ? '#22c55e' : 'inherit', textAlign: 'center' }}>{step.label}</span>
                               </div>
                             );
                           })}

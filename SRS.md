@@ -19,9 +19,10 @@
 - **State Management:** React Hooks Context (`useCart`, `useWishlist`, `useAuth`)
 - **Authentication:** Supabase Auth (ยืนยันอีเมล/รหัสผ่าน และ Google OAuth)
 - **Payment Library:** `promptpay-qr`, `qrcode.react` สำหรับสร้างและแสดงผล QR Code PromptPay
+- **QR Slip Export:** `html2canvas` สำหรับบันทึกสลิปการชำระเงินเป็นรูปภาพ PNG
 - **Icons:** FontAwesome 6.4.0
 - **Fonts:** Google Fonts (Outfit, Prompt)
-- **Image Optimization:** `next/image` Component พร้อม `remotePatterns` สำหรับ Supabase Storage และ Omise API
+- **Image Optimization:** `next/image` Component พร้อม `remotePatterns` สำหรับ Supabase Storage
 - **Performance Monitoring:** Vercel Speed Insights (`@vercel/speed-insights`)
 - **Deployment:** Vercel
 
@@ -31,7 +32,7 @@
 - **Runtime:** Tokio
 - **Database ORM:** SQLx 0.8 (PostgreSQL driver)
 - **Authentication:** JWT Verification (รองรับ ES256 + HS256), 2FA (TOTP via `totp-rs`)
-- **HTTP Client:** `reqwest` 0.13 (สำหรับเชื่อมต่อ Omise API + Supabase JWKS)
+- **HTTP Client:** `reqwest` 0.13 (สำหรับเชื่อมต่อ Supabase JWKS + Storage Upload)
 - **Security:** 
   - CORS อนุญาตเฉพาะ `ALLOWED_ORIGINS`
   - Rate Limiting 2 ชั้น (Global 100/min, Sensitive 20/min per IP) ผ่าน `governor` + `dashmap`
@@ -84,11 +85,17 @@
 
 ### 2.4 Checkout & Payment (ระบบชำระเงิน)
 
-- **PromptPay QR Integration:** เชื่อมต่อกับ Omise API (ผ่าน Backend) เปลี่ยนสกุลเงินเป็น Satang และสร้าง Dynamic QR Code ตามยอดสั่งซื้อ พร้อมระบบเช็คออเดอร์ซ้ำซ้อน (Idempotent Payment) เพื่อหลีกเลี่ยงการสร้าง Charge ID ใหม่ให้เปลืองทรัพยากร
+- **PromptPay QR Integration:** สร้าง EMVCo QR Payload ตรงจากฝั่ง Rust Backend (ไม่พึ่ง API ภายนอก) โดยใช้เบอร์ PromptPay + ยอดชำระเงินเพื่อ generate Dynamic QR Code ตามมาตรฐาน BOT PromptPay (CRC16-CCITT) รองรับ Idempotent Payment เพื่อป้องกันการสร้าง QR ซ้ำซ้อน
+- **QR Slip Design:** หน้าชำระเงินแสดง QR Code ในรูปแบบสลิป Thai QR Payment สมจริง ประกอบด้วย:
+  - Header แบรนด์ "Thai QR Payment" พร้อม Logo PromptPay
+  - ข้อมูลชื่อบัญชีรับเงิน (Account Name), Order ID, และยอดชำระเงิน
+  - QR Code ขนาดใหญ่ชัดเจนสำหรับสแกนจ่ายผ่านแอปธนาคาร
+  - ปุ่ม "💾 บันทึกสลิป" ใช้ `html2canvas` แปลงสลิปทั้งส่วนเป็นรูป PNG คุณภาพสูงสำหรับดาวน์โหลด
+- **Confirm Transfer:** ปุ่มยืนยันการโอนเงิน อัปเดตสถานะ Order เป็น `confirming` และสร้าง Notification แจ้ง Admin อัตโนมัติ
 - **Checkout Fields (Shipping Details):** เพิ่มฟอร์มกล่องให้กรอกที่อยู่สำหรับจัดส่งสินค้าและผู้รับบนหน้า Checkout อย่างครบถ้วน ซึ่งดึงข้อมูลจาก Profile ผู้ใช้มาตั้งต้นให้ทันที
 - **LCP Optimized Payment Page:** หน้าชำระเงินถูกออกแบบให้แสดง Order Summary (text) ก่อน QR Code เพื่อลด Largest Contentful Paint (LCP) จาก ~18 วินาที เหลือ ~1 วินาที พร้อม Loading Skeleton ระหว่างโหลดหน้า
 - **Transaction Flow:** ใช้ "การแจ้งโอนผ่าน Facebook" เพิ่ม Touchpoint เพื่อให้ผู้ดูแลร้านค้า (แอดมิน) ช่วยตรวจสอบความถูกต้องและคอนเฟิร์มก่อนแพ็คของลงกล่อง
-- **Omise Webhook:** รองรับ webhook สำหรับ auto-confirm payment ในอนาคต
+- **Payment Migration (Omise → Local):** ระบบชำระเงินถูกย้ายจากการพึ่งพา Omise API มาเป็นการสร้าง QR Payload ภายใน Rust Backend ทั้งหมด ลด External Dependency, ลด latency, และตัดค่าใช้จ่าย API ออก พร้อมลบ Omise environment variables, webhook endpoint, CSP rules, และ next/image remotePatterns ที่ไม่จำเป็นออกทั้งหมด
 
 ### 2.5 Admin Control Panel (ระบบควบคุมและบันทึกสำหรับผู้ดูแล)
 
@@ -97,7 +104,14 @@
 - **Image Upload via Backend:** Admin อัปโหลดรูปสินค้าแบบ Base64 → Backend แปลงและอัปโหลดเข้า Supabase Storage ให้อัตโนมัติ
 - **Analytics:** สรุปยอดขาย, จำนวนคำสั่งซื้อ (วันนี้/เดือนนี้/ทั้งหมด) และสินค้ายอดฮิต (Top 5)
 - **Real-Time Admin Notifications:** แจ้งเตือนแอดมินทันทีที่มีผู้ใช้ยืนยันการชำระเงิน (Confirm Payment) โดยบันทึกลงฐานข้อมูล `notifications` และรอพิจารณาออเดอร์
-- **Tracking Updates:** อัปเดตสถานะขนส่งพัสดุ (Tracking Numbers) ลงระบบให้ลูกค้าตรวจสอบได้
+- **Tracking Updates:** อัปเดตสถานะขนส่งพัสดุ (Tracking Numbers) ลงระบบให้ลูกค้าตรวจสอบได้ รองรับ Carrier หลายค่าย:
+  - **Thailand Post** — ลิงก์ไปยัง track.thailandpost.co.th
+  - **Flash Express** — ลิงก์ไปยัง flashexpress.com
+  - **KEX Express (Kerry)** — ลิงก์ไปยัง kex-express.com (อัปเดตจาก Kerry ตาม Rebranding)
+  - **J&T Express** — ลิงก์ไปยัง jtexpress.co.th
+  - **Ninja Van** — ลิงก์ไปยัง ninjavan.co/th
+  - **DHL Express** — ลิงก์ไปยัง dhl.com
+  - **อื่นๆ (Other)** — กรอกชื่อ Carrier เอง
 - **Flexible Product Fields:** รองรับฟิลด์ `additional_info` (ข้อมูลเพิ่มเติม) สำหรับแนบรายละเอียดพิเศษใต้รูปภาพสินค้า
 - **Audit Logging System:**
   - เก็บบันทึกประวัติการเปลี่ยนแปลงข้อมูลทั้งหมดของร้านค้า (Audit Log)
@@ -111,6 +125,8 @@
 - **Explicit Error Handling (Inline Form Errors):** เพิ่ม UX โดยการแสดงข้อความตีกลับสีแดงแจ้งเตือนใกล้กับจุดพิมพ์ input/ปุ่มกดทันทีที่ใส่รหัสผิด ลดการพึ่งพา Toast เล็กๆ ที่ปลิวหายไปเองได้
 - **Toast Notifications:** ระบบแจ้งเตือนแบบ slide-in พร้อม auto-dismiss
 - **Loading States:** Shimmer skeleton สำหรับหน้า Payment, Spinner สำหรับ Cart hydration เพื่อป้องกัน content flash
+- **Order Tracking Timeline:** แสดงสถานะคำสั่งซื้อแบบ Visual Timeline (Pending → Confirmed → Shipped → Delivered) พร้อม connector lines และ pulse animation บน active step รองรับ Mobile Responsive ด้วย `align-items: flex-start` + centered labels เพื่อป้องกันปัญหา connector เลื่อนเมื่อ text มีความยาวต่างกัน
+- **QR Slip Save:** ปุ่ม "💾 บันทึกสลิป" บนหน้า Payment แปลง Thai QR Payment slip ทั้ง DOM element เป็นรูปภาพ PNG คุณภาพสูง (scale 2x) ผ่าน `html2canvas` ดาวน์โหลดอัตโนมัติตั้งชื่อไฟล์: `siwabeetle-payment-{orderId}.png`
 
 ---
 
@@ -131,7 +147,7 @@
 - **Payment Page Restructuring:** ย้าย Order Summary (text) ให้แสดงก่อน QR Code ทำให้ LCP element เป็น text (~1s) แทน QR image (~18s)
 - **`next/image` Adoption:** เปลี่ยน `<img>` ทุกตัวเป็น `next/image` เพื่อ Automatic WebP, resizing, lazy loading
 - **Image Priority Preloading:** เพิ่ม `priority` prop ให้ 4 ProductCards แรกบนหน้าแรกเพื่อ preload above-the-fold images
-- **Remote Image Config:** เพิ่ม `images.remotePatterns` ใน `next.config.ts` สำหรับ Supabase Storage และ Omise API
+- **Remote Image Config:** เพิ่ม `images.remotePatterns` ใน `next.config.ts` สำหรับ Supabase Storage
 - **Payment Skeleton (`loading.tsx`):** Shimmer animation แสดงทันทีก่อน page JS โหลดเสร็จ ลด perceived load time
 - **Cart Hydration Guard (`cartLoading`):** ป้องกัน "ไม่มีสินค้า" flash ระหว่างโหลด cart จาก localStorage
 
@@ -143,7 +159,7 @@
 | :-------------------- | :------------------------------------------------ | :-------------------------------------------------------------------------- |
 | `profiles`            | ข้อมูลผู้ใช้, สิทธิ์เข้าถึง และรหัสลับความปลอดภัย | `id`, `username`, `email`, `role`, `totp_enabled`, `totp_secret`            |
 | `products`            | รายการสินค้าร้าน Siwabeetle                       | `id`, `name`, `category`, `price`, `image`, `stock`, `description`, `additional_info`, `is_featured`, `is_new`, `is_bestseller`, `gallery_images` |
-| `orders`              | ประวัติใบเสร็จสั่งซื้อและสถานะพัสดุ               | `id`, `order_id` (UUID), `user_id`, `subtotal`, `shipping`, `total`, `status`, `tracking_number`, `note`, `omise_charge_id`, `omise_qr_image_url`, `payment_amount`, `paid_at` |
+| `orders`              | ประวัติใบเสร็จสั่งซื้อและสถานะพัสดุ               | `id`, `order_id` (UUID), `user_id`, `subtotal`, `shipping`, `total`, `status`, `tracking_number`, `note`, `payment_amount`, `paid_at` |
 | `order_items`         | รายละเอียดสินค้าย่อยในบิลแต่ละใบ                  | `id`, `order_id`, `product_id`, `product_name`, `price`, `quantity`, `subtotal` |
 | `delivery_info`       | ที่อยู่จัดส่งลูกค้า                               | `id`, `user_id`, `full_name`, `phone`, `address`, `note`                    |
 | `wishlist`            | คอลเลกชันสินค้ากดหัวใจของลูกค้า                   | `id`, `user_id`, `product_id`                                               |
@@ -192,7 +208,10 @@
 | GET/POST | `/api/v1/delivery` | ดู/บันทึกข้อมูลจัดส่ง |
 | GET/POST | `/api/v1/wishlist` | ดู/เพิ่มรายการโปรด |
 | DELETE | `/api/v1/wishlist/:product_id` | ลบรายการโปรด |
-| POST | `/api/v1/payment/promptpay` | สร้าง QR Code PromptPay (ผ่าน Omise) |
+| POST | `/api/v1/payment/promptpay` | สร้าง QR Code PromptPay (generate payload จาก Rust) |
+| POST | `/api/v1/payment/confirm-transfer` | ยืนยันการโอนเงิน (อัปเดตสถานะ Order + แจ้งเตือน Admin) |
+| GET | `/api/v1/notifications` | ดึงรายการแจ้งเตือนของผู้ใช้ (Admin ดูทั้งหมด) |
+| PUT | `/api/v1/notifications/:id/read` | อ่านแจ้งเตือนแล้ว (mark as read) |
 
 ### Admin Routes (ต้อง Bearer Token + role: admin + 2FA)
 | Method | Path | 2FA Required | Description |
@@ -202,16 +221,14 @@
 | PUT | `/api/v1/admin/products/:id` | ✅ | แก้ไขสินค้า |
 | DELETE | `/api/v1/admin/products/:id` | ✅ | ลบสินค้า |
 | GET | `/api/v1/admin/orders` | ❌ | ดูคำสั่งซื้อทั้งหมด |
-| PUT | `/api/v1/admin/orders/:order_id` | ✅ | อัปเดตสถานะ/tracking |
+| GET | `/api/v1/admin/orders/:order_id` | ❌ | ดูรายละเอียดคำสั่งซื้อ (พร้อม items) |
+| PUT | `/api/v1/admin/orders/:order_id` | ✅ | อัปเดตสถานะ/tracking/carrier |
+| DELETE | `/api/v1/admin/orders/:order_id` | ❌ | ลบคำสั่งซื้อ |
 | GET | `/api/v1/admin/analytics` | ❌ | สรุปยอดขาย |
 | GET | `/api/v1/admin/audit-logs` | ❌ | ดูประวัติ audit |
 | POST | `/api/v1/admin/2fa/setup` | ✅* | ตั้งค่า 2FA (ต้องยืนยัน TOTP เดิมถ้าเปิดไว้แล้ว) |
 | POST | `/api/v1/admin/2fa/verify` | ❌ | ยืนยันรหัส 2FA |
 
-### Webhook
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/api/v1/webhooks/omise` | รับ webhook จาก Omise เมื่อชำระเงินสำเร็จ |
 
 ---
 
@@ -228,7 +245,7 @@ frontend/src/
 │   │   ├── login/page.tsx      # หน้าเข้าสู่ระบบ
 │   │   └── register/page.tsx   # หน้าสมัครสมาชิก
 │   ├── payment/
-│   │   ├── page.tsx            # หน้าชำระเงิน PromptPay QR (LCP optimized)
+│   │   ├── page.tsx            # หน้าชำระเงิน PromptPay QR (Thai QR slip + Save PNG + LCP optimized)
 │   │   └── loading.tsx         # Shimmer skeleton ระหว่างโหลดหน้า
 │   ├── products/
 │   │   └── [id]/page.tsx       # หน้ารายละเอียดสินค้า
@@ -276,12 +293,12 @@ backend/src/
 | `products.rs` | ดึงรายการสินค้า, สินค้ารายตัว |
 | `orders.rs` | สร้างคำสั่งซื้อ, ดูประวัติ, ดูรายละเอียด |
 | `admin.rs` | CRUD สินค้า, จัดการออเดอร์, Analytics, 2FA, Audit Logs |
-| `payment.rs` | สร้าง PromptPay QR ผ่าน Omise API |
-| `webhooks.rs` | รับ Omise webhook เพื่อ auto-confirm payment |
+| `payment.rs` | สร้าง PromptPay QR Payload (EMVCo standard, generate locally) + ยืนยันการโอนเงิน |
 | `profile.rs` | ดู/แก้ไขโปรไฟล์ผู้ใช้ |
 | `delivery.rs` | CRUD ที่อยู่จัดส่ง |
 | `wishlist.rs` | CRUD รายการโปรด |
 | `notifications.rs` | ลงทะเบียนแจ้งเตือนสินค้ากลับมามีสต็อก |
+| `app_notifications.rs` | ระบบแจ้งเตือน In-App (ดึงรายการ, mark as read) สำหรับ Admin |
 
 ---
 
@@ -294,10 +311,10 @@ backend/src/
 - **Centralized AppError:** ปรับการทำงานของการขว้าง Error เป็น `AppError` ส่วนกลาง เพื่อให้ HTTP Response มีมาตรฐานเดียวกัน และซ่อนเร้น Error Log จริงของ Database บน Backend ไม่ให้ส่งถึง Client
 - **CORS & CSP Handling:** นำไปใช้จริงอย่างเข้มงวด
   - **CORS บน Axum:** จำกัดเฉพาะระบุโดเมน (ผ่าน `ALLOWED_ORIGINS`) ไม่เปิด Any ป้องกันการดึงข้อมูลจากเว็บเถื่อน
-  - **CSP บน Next.js:** ล็อก `img-src` แบบชี้เจาะจงไปที่ `*.supabase.co` และ `*.omise.co` รวมถึงล็อก `connect-src` เฉพาะ Server ของระบบ ปิดช่องโหว่ XSS ระดับสูง
+  - **CSP บน Next.js:** ล็อก `img-src` แบบชี้เจาะจงไปที่ `*.supabase.co` รวมถึงล็อก `connect-src` เฉพาะ Server ของระบบ ปิดช่องโหว่ XSS ระดับสูง
 - **DDoS & Brute Force Protection (Rate Limiting):** เขียน Custom Middleware บน Axum ทำงานคู่กับ In-memory store `dashmap` มัดรวมกับ `governor` crate (แทนที่ tower_governor เนื่องจากปัญหาติด Compatibility กับ Axum 0.7) แบ่งโควต้า Global (100 ครั้ง/นาที) และ Strict สำหรับหน้า Sensitive อย่าง Payment/Admin (20 ครั้ง/นาที) บล็อกตาม IP
 - **Security Headers Injection:** ซ้อน Layer ป้องกัน Clickjacking และ MIME-sniffing ลงในทุก API response ของ Backend (`X-Content-Type-Options` และ `X-Frame-Options`)
-- **Omise API Keys Security:** Secret Key จำกัดอยู่ใน Rust Backend Environment Variables ปิดโอกาส Access Token ถูกเปิดเผยจาก Client-side
+- **PromptPay Phone Security:** เบอร์ PromptPay จำกัดอยู่ใน Rust Backend Environment Variables ป้องกันข้อมูลส่วนตัวรั่วออกจาก Client-side
 - **Supabase JWT ES256 Migration:** Backend `auth.rs` รองรับ Asymmetric JWT (ES256) โดยดึง Public Key จาก JWKS Endpoint (`.well-known/jwks.json`) มาแคชอัตโนมัติ พร้อม fallback กลับเป็น HS256 ถ้าจำเป็น
 - **2FA Re-setup Protection:** ป้องกันการตั้งค่า 2FA ใหม่โดยไม่ได้รับอนุญาต — ต้องยืนยันรหัส TOTP ปัจจุบันก่อนจึงจะสร้าง QR ใหม่ได้ เมื่อ setup ใหม่ ระบบจะ reset `totp_enabled = false` บังคับให้ verify รหัสใหม่
 - **Encrypted 2FA Secrets (AES-256-GCM):** รหัสผ่าน `totp_secret` ในตาราง `profiles` จะไม่ถูกเก็บเป็น Plaintext อีกต่อไป แต่จะถูกเข้ารหัสผ่านอัลกอริทึม AES-256-GCM ฝั่ง Rust ก่อนโยนลง Database และใช้ตัวแปร `TOTP_ENCRYPTION_KEY` ใน `.env` เป็นเครื่องถอดรหัส (แม้ Database หลุด แฮกเกอร์ก็ไม่สามารถเอา Secret ไปเจนโค้ด 2FA ได้) พร้อมระบบ Explicit Error Handling คืนค่า `HTTP 500` และ Logging ทันทีหากถอดรหัสล้มเหลวเพื่อป้องกัน Silent Failures บน Production
@@ -314,14 +331,19 @@ backend/src/
 - **Responsive Layout Optimization:** ปรับปรุงหน้า Product Detail ให้รองรับหน้าจอคอมพิวเตอร์กว้างถึง `1200px` และจัดวางรูปภาพแบบ Top-left เพื่อให้เนื้อหาและปุ่มสั่งซื้ออยู่ในตำแหน่งที่เข้าถึงง่ายที่สุด (Above the fold)
 - **Auth Refresh Token Recovery:** ป้องกัน `AuthApiError: Invalid Refresh Token` จากการแสดงผล Error บนหน้าจอ โดยเพิ่มการตรวจ error จาก `getSession()` ใน `useAuth` hook — หาก refresh token หมดอายุหรือ invalid ระบบจะ sign out เงียบๆ และเคลียร์ session ทั้งหมดทันที แทนที่จะ throw error ให้ผู้ใช้เห็น
 - **Crypto & TOTP Consolidation:** ย้ายไฟล์ `crypto.rs` (AES-256-GCM encryption) และ `totp.rs` (TOTP generation/verification) จากโฟลเดอร์ `utils/` เข้ารวมอยู่ใน `middleware/` เพื่อให้โครงสร้างของ Backend ตรงตาม AGENTS.md อย่างสมบูรณ์ โดยไม่มีโมดูลนอกเหนือจากที่ระบุไว้
-- **Idempotent Payment Generation:** ออกแบบให้ระบบชำระเงิน PromptPay (Omise) มีการตรวจสอบ `omise_charge_id` ที่เคยถูกสร้างไว้แล้ว หากมีระบบจะทำการ Return รูป QR Code อันเดิมกลับไปให้ Client เพื่อไม่ให้ระบบต้องเสียเวลาและโควต้า API สร้าง Charge ใหม่สำหรับ Order เดิมซ้ำซ้อน
+- **Idempotent Payment Generation:** ออกแบบให้ระบบชำระเงิน PromptPay มีการตรวจสอบว่า Order เดิมถูกสร้าง QR ไปแล้วหรือไม่ หากมีระบบจะทำการ Return QR Payload อันเดิมกลับไปให้ Client เพื่อไม่ให้ระบบสร้าง QR ซ้ำซ้อนสำหรับ Order เดิม
+- **Payment System Migration (Omise → Local PromptPay):** ตัดการพึ่งพา Omise API ออกทั้งหมด เปลี่ยนไปใช้ `infrastructure/services/promptpay_qr.rs` สำหรับ generate EMVCo QR Payload ตรงจากฝั่ง Rust Backend ข้อดี: (1) ไม่มีค่าใช้จ่าย API (2) ลด latency จากการเรียก 3rd party (3) ลดพื้นผิวโจมตี (attack surface) ของระบบ (4) ไม่ต้องจัดการ webhook signature verification สิ่งที่ถูกลบออก: `OMISE_SECRET_KEY`, `OMISE_WEBHOOK_SECRET` env vars, `/api/v1/webhooks/omise` endpoint, `api.omise.co` จาก CSP/remotePatterns, `webhooks.rs` handler
+- **Order Tracking Timeline (Mobile Fix):** แก้ปัญหา connector lines เลื่อนบนมือถือเมื่อ label text มีความยาวต่างกัน — เปลี่ยนจาก `align-items: center` เป็น `flex-start` และ center labels ด้วย `text-align: center` แยก
+- **Carrier Rebranding (Kerry → KEX Express):** อัปเดต tracking URL จาก `kerryexpress.com` เป็น `kex-express.com` ตาม rebranding อย่างเป็นทางการ และเปลี่ยนชื่อแสดงผลเป็น "KEX Express (Kerry)" เพื่อให้ลูกค้าจำได้
+- **QR Slip Save (html2canvas):** เพิ่มฟีเจอร์บันทึกสลิป Thai QR Payment เป็นรูปภาพ PNG ผ่าน `html2canvas` library — ใช้ `useRef` จับ DOM element ของ slip → render เป็น canvas (scale 2x) → แปลงเป็น data URL → trigger download อัตโนมัติ ช่วยให้ผู้ใช้นำรูปไปเปิดในแอปธนาคารเพื่อสแกนจ่ายได้สะดวก
+
 ---
 
 ## 9. Security Headers (next.config.ts)
 
 | Header | Value |
 |--------|-------|
-| `Content-Security-Policy` | Restrict `img-src` (เฉพาะ Supabase/Omise) และ `connect-src` (เฉพาะ Backend/Omise) ป้องกัน XSS |
+| `Content-Security-Policy` | Restrict `img-src` (เฉพาะ Supabase) และ `connect-src` (เฉพาะ Backend/Supabase) ป้องกัน XSS |
 | `X-Frame-Options` | DENY |
 | `X-Content-Type-Options` | nosniff |
 | `Referrer-Policy` | strict-origin-when-cross-origin |
@@ -339,8 +361,7 @@ backend/src/
 | `SUPABASE_SERVICE_KEY` | Service Role Key สำหรับ write operations |
 | `HOST` | Server bind address (default: 0.0.0.0) |
 | `PORT` | Server port (default: 8080) |
-| `OMISE_SECRET_KEY` | Omise payment API key |
-| `OMISE_WEBHOOK_SECRET` | Secret สำหรับตรวจสอบ Webhook Signature จาก Omise |
+| `PROMPTPAY_PHONE` | เบอร์โทรศัพท์ PromptPay สำหรับรับชำระเงิน |
 | `TOTP_ENCRYPTION_KEY` | AES-256-GCM 32-byte hex key สำหรับเข้ารหัส `totp_secret` |
 
 ### Frontend (.env.local)
@@ -363,6 +384,7 @@ backend/src/
 | `@vercel/speed-insights` | ^2.0.0 |
 | `promptpay-qr` | ^0.5.0 |
 | `qrcode.react` | ^4.2.0 |
+| `html2canvas` | ^1.4.1 |
 | `typescript` | ^5 |
 
 ### Backend (Cargo.toml)
