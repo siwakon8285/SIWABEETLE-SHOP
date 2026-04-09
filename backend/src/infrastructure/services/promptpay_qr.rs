@@ -1,7 +1,7 @@
-/// Pure Rust PromptPay QR payload generator
-/// Follows EMVCo Merchant Presented Mode specification
-/// Reference: BOT PromptPay QR Standard (based on EMVCo QR Code Specification)
-/// No external crate needed — TLV builder + CRC16-CCITT implemented here
+// Pure Rust PromptPay QR payload generator
+// Follows EMVCo Merchant Presented Mode specification
+// Reference: BOT PromptPay QR Standard (based on EMVCo QR Code Specification)
+// No external crate needed — TLV builder + CRC16-CCITT implemented here
 
 /// Format a phone number from Thai local format (08x) to international (0066x)
 fn format_phone(phone: &str) -> String {

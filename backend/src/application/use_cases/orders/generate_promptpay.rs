@@ -2,7 +2,7 @@ use uuid::Uuid;
 use rust_decimal::prelude::ToPrimitive;
 use crate::domain::repositories::order_repository::OrderRepository;
 use crate::infrastructure::services::promptpay_qr;
-use crate::schemas::GenerateQrResponse;
+use crate::infrastructure::http::schemas::GenerateQrResponse;
 use crate::errors::AppError;
 
 pub struct GeneratePromptpayUseCase<O: OrderRepository> {

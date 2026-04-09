@@ -1,8 +1,8 @@
 use uuid::Uuid;
 use crate::domain::repositories::admin_repository::AdminRepository;
 use crate::errors::AppError;
-use crate::middleware::totp::generate_totp_secret;
-use crate::middleware::crypto;
+use crate::infrastructure::http::middleware::totp::generate_totp_secret;
+use crate::infrastructure::http::middleware::crypto;
 
 pub struct Setup2faUseCase<R: AdminRepository> {
     repo: R,

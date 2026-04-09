@@ -6,9 +6,9 @@ use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
-    middleware::auth::AuthUser,
+    infrastructure::http::middleware::auth::AuthUser,
     domain::entities::delivery::DeliveryInfo,
-    schemas::{ApiResponse, UpsertDeliveryRequest},
+    infrastructure::http::schemas::{ApiResponse, UpsertDeliveryRequest},
     infrastructure::database::delivery_db::DeliveryDb,
     application::use_cases::orders::{
         get_delivery::GetDeliveryUseCase,

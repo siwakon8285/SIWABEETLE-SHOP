@@ -5,7 +5,7 @@ use crate::domain::entities::product::Product;
 use crate::domain::repositories::order_repository::{OrderRepository, CreateOrderInput};
 use crate::domain::repositories::product_repository::ProductRepository;
 use crate::errors::AppError;
-use crate::schemas::CreateOrderItemRequest;
+use crate::infrastructure::http::schemas::CreateOrderItemRequest;
 
 pub struct CreateOrderUseCase<O: OrderRepository, P: ProductRepository> {
     order_repo: O,

@@ -6,9 +6,9 @@ use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
-    middleware::auth::AuthUser,
+    infrastructure::http::middleware::auth::AuthUser,
     domain::entities::profile::Profile,
-    schemas::ApiResponse,
+    infrastructure::http::schemas::ApiResponse,
     infrastructure::database::profile_db::ProfileDb,
     application::use_cases::profile::{
         get_profile::GetProfileUseCase,

@@ -6,9 +6,9 @@ use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
-    middleware::auth::AuthUser,
+    infrastructure::http::middleware::auth::AuthUser,
     domain::entities::wishlist::WishlistItem,
-    schemas::{ApiResponse, WishlistRequest},
+    infrastructure::http::schemas::{ApiResponse, WishlistRequest},
     infrastructure::database::wishlist_db::WishlistDb,
     application::use_cases::products::{
         get_wishlist::GetWishlistUseCase,

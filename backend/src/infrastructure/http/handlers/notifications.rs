@@ -9,8 +9,8 @@ use uuid::Uuid;
 use crate::{
     state::AppState,
     errors::AppError,
-    schemas::{ApiResponse, StockNotificationRequest},
-    middleware::auth::AuthUser,
+    infrastructure::http::schemas::{ApiResponse, StockNotificationRequest},
+    infrastructure::http::middleware::auth::AuthUser,
     infrastructure::database::notification_db::NotificationDb,
     infrastructure::database::app_notification_db::AppNotificationDb,
     application::use_cases::products::subscribe_notification::SubscribeNotificationUseCase,
@@ -41,7 +41,7 @@ pub async fn get_app_notifications(
     let profile = sqlx::query!("SELECT role FROM profiles WHERE id = $1", auth.user_id)
         .fetch_optional(&state.pool)
         .await
-        .map_err(|e| AppError::Database(e))?;
+        .map_err(AppError::Database)?;
     let role = profile.and_then(|p| p.role).unwrap_or_else(|| "user".to_string());
 
     let target_user_id = if role == "admin" {
@@ -71,7 +71,7 @@ pub async fn mark_app_notification_read(
     let profile = sqlx::query!("SELECT role FROM profiles WHERE id = $1", auth.user_id)
         .fetch_optional(&state.pool)
         .await
-        .map_err(|e| AppError::Database(e))?;
+        .map_err(AppError::Database)?;
     let role = profile.and_then(|p| p.role).unwrap_or_else(|| "user".to_string());
 
     let target_user_id = if role == "admin" {

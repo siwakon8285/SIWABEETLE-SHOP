@@ -6,9 +6,9 @@ use std::sync::Arc;
 use crate::{
     state::AppState,
     errors::AppError,
-    middleware::auth::AuthUser,
+    infrastructure::http::middleware::auth::AuthUser,
     domain::entities::order::Order,
-    schemas::{ApiResponse, CreateOrderRequest, OrderWithItems},
+    infrastructure::http::schemas::{ApiResponse, CreateOrderRequest, OrderWithItems},
     infrastructure::database::{order_db::OrderDb, product_db::ProductDb},
     application::use_cases::orders::{
         create_order::CreateOrderUseCase,
