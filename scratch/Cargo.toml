@@ -1,9 +1,0 @@
-[package]
-name = "scratch"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-tokio = { version = "1.0", features = ["full"] }
-sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono"] }
-dotenvy = "0.15"
