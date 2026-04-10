@@ -1,0 +1,13 @@
+{
+  "status": "init",
+  "executionArgs": {
+    "projectName": "Siwabeetle-Shop",
+    "projectPath": "c:\\Projects_Siwabeetle_Shop\\Siwabeetle Shop",
+    "testIds": [],
+    "additionalInstruction": "Please re-test specifically TC011, TC012, and TC016 to verify that my recent bug fixes have resolved the issues. Also for TC026 or any normal user flow, do not use siwakon8285@gmail.com because it has admin privileges; use a standard test user account instead.",
+    "serverMode": "development",
+    "envs": {
+      "API_KEY": "sk-user-RlYjwXosCZmLvJ1CtpurmeQklyrkKi6Bsbelp6ICTqS7Vw2C5MtsOXXutsSc7o98jGO_JAf7OItlbrpJWK0Lnzu628RnNcoVssKkZo0Xers4U2TKlwfShygHIvgHuqcvsT8"
+    }
+  }
+}

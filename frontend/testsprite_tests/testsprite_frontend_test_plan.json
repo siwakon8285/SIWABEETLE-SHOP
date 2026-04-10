@@ -1,9 +1,9 @@
 [
   {
     "id": "TC001",
-    "title": "Add a product to the cart and see the cart count update",
-    "description": "Verifies a shopper can select a quantity on product detail, add to cart, and see the cart indicator increase.",
-    "category": "Product Detail & Add to Cart",
+    "title": "Complete checkout with auth redirect and PromptPay QR flow",
+    "description": "Verifies a guest can add an item to cart, is redirected to login when starting checkout, and after logging in can complete delivery info to see a PromptPay QR and confirm transfer.",
+    "category": "Checkout & Payment (PromptPay QR)",
     "steps": [
       {
         "type": "action",
@@ -11,28 +11,201 @@
       },
       {
         "type": "action",
-        "description": "Click a product card"
+        "description": "Add a product to the cart from the homepage product catalog"
       },
       {
         "type": "action",
-        "description": "Select a valid product quantity"
+        "description": "Open the cart sidebar"
       },
       {
         "type": "action",
-        "description": "Add the product to the cart"
+        "description": "Initiate checkout from the cart sidebar"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the email field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "action",
+        "description": "Fill valid delivery information into the checkout form"
+      },
+      {
+        "type": "action",
+        "description": "Confirm the order to generate payment"
       },
       {
         "type": "assertion",
-        "description": "Verify the shopping cart indicator shows an increased item count"
+        "description": "Verify a payment QR code and order summary are displayed"
+      },
+      {
+        "type": "action",
+        "description": "Confirm the transfer action"
       }
     ],
     "priority": "High"
   },
   {
     "id": "TC002",
-    "title": "Authenticated shopper completes checkout from cart and reaches confirmation",
-    "description": "Verifies that an authenticated shopper can review the cart, proceed through the payment flow, and see a confirmation or payment instructions at the end.",
-    "category": "Checkout & Payment",
+    "title": "Add a product to cart and view it in the cart sidebar",
+    "description": "Verifies a guest can add a product from the homepage and then sees it listed in the cart sidebar with an updated total.",
+    "category": "Add to Cart",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Add a product to the cart from the product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the added cart item is listed in the cart sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cart total price is displayed and is greater than zero"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC003",
+    "title": "Cart sidebar updates badge and totals after adding multiple items",
+    "description": "Verifies a guest can add 1–3 items and the cart sidebar shows updated item count/badge and totals consistent with the cart contents.",
+    "category": "Checkout & Payment (PromptPay QR)",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Add a first product to the cart from the homepage product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Add a second product to the cart from the homepage product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cart sidebar shows multiple line items and a non-zero total"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cart badge/count reflects the items in the cart"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC004",
+    "title": "Cart sidebar open and close behavior while continuing to browse",
+    "description": "Verifies a guest can open and close the cart sidebar and continue browsing the catalog without losing the cart state.",
+    "category": "Checkout & Payment (PromptPay QR)",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Add a product to the cart from the homepage product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "action",
+        "description": "Close the cart sidebar"
+      },
+      {
+        "type": "action",
+        "description": "Scroll the homepage product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the previously added product is still present in the cart sidebar"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC005",
+    "title": "Protected payment route requires authentication",
+    "description": "Verifies that navigating to the payment page while logged out redirects the user to the login page and prevents access to checkout.",
+    "category": "Checkout & Payment (PromptPay QR)",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /payment"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the user is prompted to authenticate before accessing payment"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC006",
+    "title": "Cart badge reflects multiple added items",
+    "description": "Verifies adding multiple products updates the cart badge/count and the cart sidebar shows multiple line items with a non-zero total.",
+    "category": "Add to Cart",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Add a first product to the cart from the product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Add a second product to the cart from the product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cart shows multiple items and the cart badge/count reflects multiple items"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cart total price is displayed and is greater than the single-item total"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC007",
+    "title": "Logout returns to guest state and re-blocks payment page",
+    "description": "Verifies a logged-in user can log out from the profile page, the UI returns to guest state, and accessing payment redirects to login.",
+    "category": "Profile & Logout",
     "steps": [
       {
         "type": "action",
@@ -40,102 +213,44 @@
       },
       {
         "type": "action",
-        "description": "Fill in the email field with {{LOGIN_USER}}"
+        "description": "Fill {{LOGIN_USER}} into the email field"
       },
       {
         "type": "action",
-        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
-      },
-      {
-        "type": "action",
-        "description": "Submit the login form"
-      },
-      {
-        "type": "action",
-        "description": "Open the cart"
-      },
-      {
-        "type": "action",
-        "description": "Start checkout"
-      },
-      {
-        "type": "action",
-        "description": "Proceed to payment"
-      },
-      {
-        "type": "assertion",
-        "description": "Verify an order confirmation or payment instructions are displayed"
-      }
-    ],
-    "priority": "High"
-  },
-  {
-    "id": "TC003",
-    "title": "Open a product from the homepage and see product details",
-    "description": "Verifies a guest can open a product detail from the homepage and see key product fields rendered.",
-    "category": "Browse Products (Homepage)",
-    "steps": [
-      {
-        "type": "action",
-        "description": "Navigate to /"
-      },
-      {
-        "type": "action",
-        "description": "Scroll through product listings"
-      },
-      {
-        "type": "action",
-        "description": "Click a product card"
-      },
-      {
-        "type": "assertion",
-        "description": "Verify product name, price, description, images, and stock status are displayed"
-      }
-    ],
-    "priority": "High"
-  },
-  {
-    "id": "TC004",
-    "title": "Guest is prompted to log in during checkout and resumes on payment page",
-    "description": "Verifies that an unauthenticated shopper starting checkout is redirected to login and can resume checkout to reach the payment page after logging in.",
-    "category": "Checkout & Payment",
-    "steps": [
-      {
-        "type": "action",
-        "description": "Navigate to /"
-      },
-      {
-        "type": "action",
-        "description": "Open the cart"
-      },
-      {
-        "type": "action",
-        "description": "Start checkout"
-      },
-      {
-        "type": "action",
-        "description": "Fill in the email field with {{LOGIN_USER}}"
-      },
-      {
-        "type": "action",
-        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+        "description": "Fill {{LOGIN_PASSWORD}} into the password field"
       },
       {
         "type": "action",
         "description": "Submit the login form"
       },
       {
+        "type": "action",
+        "description": "Click the navigation entry to open the profile page"
+      },
+      {
+        "type": "action",
+        "description": "Perform logout"
+      },
+      {
         "type": "assertion",
-        "description": "Verify the user lands on the payment page"
+        "description": "Verify the navbar shows the user is logged out"
+      },
+      {
+        "type": "action",
+        "description": "Navigate to /payment"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the user is redirected to the login page"
       }
     ],
     "priority": "High"
   },
   {
-    "id": "TC005",
-    "title": "Log in successfully and reach the homepage",
-    "description": "Verifies a returning shopper can log in with valid email/password and is redirected to the homepage.",
-    "category": "Login (Email + Password)",
+    "id": "TC008",
+    "title": "Log in and reach authenticated homepage state",
+    "description": "Verifies a user can log in with valid credentials and then sees an authenticated state on the homepage navigation.",
+    "category": "User Login",
     "steps": [
       {
         "type": "action",
@@ -156,119 +271,48 @@
       {
         "type": "assertion",
         "description": "Verify the user lands on the homepage"
-      }
-    ],
-    "priority": "High"
-  },
-  {
-    "id": "TC006",
-    "title": "Protected route redirects unauthenticated user from payment page to login",
-    "description": "Verifies that an unauthenticated user cannot access the payment page directly and is redirected to authenticate.",
-    "category": "Checkout & Payment",
-    "steps": [
-      {
-        "type": "action",
-        "description": "Navigate to /payment"
       },
       {
         "type": "assertion",
-        "description": "Verify the user lands on the login page"
-      }
-    ],
-    "priority": "High"
-  },
-  {
-    "id": "TC007",
-    "title": "Add the same product twice and see aggregated cart quantity",
-    "description": "Verifies adding the same product again increases the cart indicator to reflect an aggregated quantity.",
-    "category": "Product Detail & Add to Cart",
-    "steps": [
-      {
-        "type": "action",
-        "description": "Navigate to /"
-      },
-      {
-        "type": "action",
-        "description": "Click a product card"
-      },
-      {
-        "type": "action",
-        "description": "Add the product to the cart"
-      },
-      {
-        "type": "action",
-        "description": "Add the product to the cart again"
-      },
-      {
-        "type": "assertion",
-        "description": "Verify the shopping cart indicator reflects an increased aggregated item count"
-      }
-    ],
-    "priority": "High"
-  },
-  {
-    "id": "TC008",
-    "title": "After logging in from protected payment route, user can reach payment page",
-    "description": "Verifies that when redirected to login from the protected payment route, a successful login allows the user to reach the payment page to continue checkout.",
-    "category": "Checkout & Payment",
-    "steps": [
-      {
-        "type": "action",
-        "description": "Navigate to /payment"
-      },
-      {
-        "type": "action",
-        "description": "Fill in the email field with {{LOGIN_USER}}"
-      },
-      {
-        "type": "action",
-        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
-      },
-      {
-        "type": "action",
-        "description": "Submit the login form"
-      },
-      {
-        "type": "assertion",
-        "description": "Verify the user lands on the payment page"
+        "description": "Verify the navbar shows the user as signed in"
       }
     ],
     "priority": "High"
   },
   {
     "id": "TC009",
-    "title": "Show invalid-credentials error on failed login",
-    "description": "Verifies the login form displays an invalid-credentials error when the user submits a wrong password.",
-    "category": "Login (Email + Password)",
+    "title": "Search existing product and scroll/highlight matching product card",
+    "description": "Verifies a user can search for an existing product from the homepage, select a dropdown result, and the page scrolls to and highlights the matching product card.",
+    "category": "Search",
     "steps": [
       {
         "type": "action",
-        "description": "Navigate to /auth/login"
+        "description": "Navigate to /"
       },
       {
         "type": "action",
-        "description": "Fill {{LOGIN_USER}} into the email field"
+        "description": "Open the search control"
       },
       {
         "type": "action",
-        "description": "Fill wrong-password into the password field"
+        "description": "Fill a query for an existing product into the search field"
       },
       {
         "type": "action",
-        "description": "Submit the login form"
+        "description": "Select a matching result from the search dropdown"
       },
       {
         "type": "assertion",
-        "description": "Verify an invalid credentials error message is visible"
+        "description": "Verify the homepage scrolls to and highlights the matching product card"
       }
     ],
     "priority": "High"
   },
   {
     "id": "TC010",
-    "title": "Order summary and shipping details are visible on payment page",
-    "description": "Verifies that after starting checkout, the payment page shows an order summary and shipping details for review before proceeding.",
-    "category": "Checkout & Payment",
+    "title": "Login and view wishlist with a saved item",
+    "description": "Verifies an authenticated user can add a product to wishlist from the homepage and then see it listed on the wishlist page.",
+    "category": "Wishlist",
     "steps": [
       {
         "type": "action",
@@ -288,53 +332,65 @@
       },
       {
         "type": "action",
-        "description": "Open the cart"
+        "description": "Click the navigation item to go to the homepage catalog"
       },
       {
         "type": "action",
-        "description": "Start checkout"
+        "description": "Add a product to the wishlist from a product card"
+      },
+      {
+        "type": "action",
+        "description": "Click the navigation item to go to the wishlist page"
       },
       {
         "type": "assertion",
-        "description": "Verify an order summary is displayed"
-      },
-      {
-        "type": "assertion",
-        "description": "Verify shipping details are displayed"
+        "description": "Verify at least one wishlist item is displayed"
       }
     ],
     "priority": "High"
   },
   {
     "id": "TC011",
-    "title": "Search from the homepage and see filtered results",
-    "description": "Verifies a shopper can search from the homepage and see a filtered product list.",
-    "category": "Browse Products (Homepage)",
+    "title": "Create a new account and become signed in",
+    "description": "Verifies a new user can register successfully and then sees an authenticated state in the navbar.",
+    "category": "User Registration",
     "steps": [
       {
         "type": "action",
-        "description": "Navigate to /"
+        "description": "Navigate to /auth/register"
       },
       {
         "type": "action",
-        "description": "Fill a valid keyword into the header search field"
+        "description": "Fill testuser+{{UNIQUE}}@example.com into the email field"
       },
       {
         "type": "action",
-        "description": "Submit the search"
+        "description": "Fill ValidPass123! into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Fill ValidPass123! into the confirm password field if present"
+      },
+      {
+        "type": "action",
+        "description": "Submit the registration form"
       },
       {
         "type": "assertion",
-        "description": "Verify a filtered set of products is displayed"
+        "description": "Verify the user lands on the homepage"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the navbar shows the user as signed in"
       }
     ],
-    "priority": "Medium"
+    "priority": "High"
   },
   {
     "id": "TC012",
-    "title": "Payment cannot proceed with an empty cart",
-    "description": "Verifies that attempting to start checkout with an empty cart is blocked and the user is guided to add items before paying.",
-    "category": "Checkout & Payment",
+    "title": "Save payment slip after QR is displayed",
+    "description": "Verifies that after generating a payment QR, the user can trigger saving the slip and sees a UI indication that saving was initiated or completed.",
+    "category": "Checkout & Payment (PromptPay QR)",
     "steps": [
       {
         "type": "action",
@@ -354,78 +410,44 @@
       },
       {
         "type": "action",
-        "description": "Open the cart"
-      },
-      {
-        "type": "action",
-        "description": "Start checkout"
-      },
-      {
-        "type": "assertion",
-        "description": "Verify an empty cart state or guidance to add items is displayed"
-      }
-    ],
-    "priority": "Medium"
-  },
-  {
-    "id": "TC013",
-    "title": "Search from the homepage and see an empty state when nothing matches",
-    "description": "Verifies a shopper sees a no-results empty state when searching for a keyword with no matches.",
-    "category": "Browse Products (Homepage)",
-    "steps": [
-      {
-        "type": "action",
         "description": "Navigate to /"
       },
       {
         "type": "action",
-        "description": "Fill a unique keyword unlikely to match any product into the header search field"
+        "description": "Add a product to the cart from the homepage product catalog"
       },
       {
         "type": "action",
-        "description": "Submit the search"
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "action",
+        "description": "Initiate checkout from the cart sidebar"
+      },
+      {
+        "type": "action",
+        "description": "Fill valid delivery information into the checkout form"
+      },
+      {
+        "type": "action",
+        "description": "Confirm the order to generate payment"
+      },
+      {
+        "type": "action",
+        "description": "Save the payment slip to the device"
       },
       {
         "type": "assertion",
-        "description": "Verify a no-results empty state message is visible"
+        "description": "Verify a save-slip confirmation or success indication is visible"
       }
     ],
-    "priority": "Medium"
+    "priority": "High"
   },
   {
-    "id": "TC014",
-    "title": "Prevent login submission with an invalid email format",
-    "description": "Verifies the login form shows a validation error when the email format is invalid.",
-    "category": "Login (Email + Password)",
-    "steps": [
-      {
-        "type": "action",
-        "description": "Navigate to /auth/login"
-      },
-      {
-        "type": "action",
-        "description": "Fill invalid-email into the email field"
-      },
-      {
-        "type": "action",
-        "description": "Fill any-password into the password field"
-      },
-      {
-        "type": "action",
-        "description": "Submit the login form"
-      },
-      {
-        "type": "assertion",
-        "description": "Verify an email validation error is visible"
-      }
-    ],
-    "priority": "Low"
-  },
-  {
-    "id": "TC015",
-    "title": "Require a password on login",
-    "description": "Verifies the login form shows a validation error when the password field is empty.",
-    "category": "Login (Email + Password)",
+    "id": "TC013",
+    "title": "Reject login with invalid credentials",
+    "description": "Verifies submitting the login form with an incorrect password shows an invalid-credentials error and does not log the user in.",
+    "category": "User Login",
     "steps": [
       {
         "type": "action",
@@ -437,7 +459,7 @@
       },
       {
         "type": "action",
-        "description": "Fill  into the password field"
+        "description": "Fill invalid-password into the password field"
       },
       {
         "type": "action",
@@ -445,7 +467,400 @@
       },
       {
         "type": "assertion",
-        "description": "Verify a password validation error is visible"
+        "description": "Verify an invalid credentials error is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the navbar shows the user as signed out"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC014",
+    "title": "View profile information after login",
+    "description": "Verifies an authenticated user can log in, navigate to the profile page, and see profile information displayed.",
+    "category": "Profile & Logout",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /auth/login"
+      },
+      {
+        "type": "action",
+        "description": "Fill {{LOGIN_USER}} into the email field"
+      },
+      {
+        "type": "action",
+        "description": "Fill {{LOGIN_PASSWORD}} into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "action",
+        "description": "Click the navigation entry to open the profile page"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify profile information is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC015",
+    "title": "Remove product from wishlist and reach empty state",
+    "description": "Verifies an authenticated user can remove a previously wishlisted product and the wishlist updates to show removal or an empty state when last item is removed.",
+    "category": "Wishlist",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /auth/login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the email field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "action",
+        "description": "Click the navigation item to go to the homepage catalog"
+      },
+      {
+        "type": "action",
+        "description": "Add a product to the wishlist from a product card"
+      },
+      {
+        "type": "action",
+        "description": "Click the navigation item to go to the wishlist page"
+      },
+      {
+        "type": "action",
+        "description": "Remove the product from the wishlist"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the wishlist no longer shows that product and an updated or empty-state UI is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC016",
+    "title": "Search-to-cart flow from highlighted result",
+    "description": "Verifies a user can use search to reach a matching product card and add that product to the cart from the homepage.",
+    "category": "Search",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the search control"
+      },
+      {
+        "type": "action",
+        "description": "Fill a query for an existing product into the search field"
+      },
+      {
+        "type": "action",
+        "description": "Select a matching result from the search dropdown"
+      },
+      {
+        "type": "action",
+        "description": "Add the highlighted product to the cart from its product card"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cart sidebar shows at least one item and a non-zero total"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC017",
+    "title": "Cart sidebar open and close without losing items",
+    "description": "Verifies the cart sidebar can be opened and closed and the cart contents remain intact when reopened.",
+    "category": "Add to Cart",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Add a product to the cart from the product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "action",
+        "description": "Close the cart sidebar"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the previously added cart item is still listed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC018",
+    "title": "Wishlist page is protected for logged-out users",
+    "description": "Verifies that a logged-out visitor cannot access the wishlist page and is prompted to authenticate instead.",
+    "category": "Wishlist",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /wishlist"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the user is prompted to authenticate before accessing wishlist"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC019",
+    "title": "Protected profile route redirects to login when logged out",
+    "description": "Verifies that attempting to access the profile page while logged out redirects the user to the login page.",
+    "category": "Profile & Logout",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /profile"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the user is redirected to the login page"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC020",
+    "title": "Order creation requires delivery info validation",
+    "description": "Verifies that an authenticated user cannot confirm an order without completing required delivery information and sees validation feedback.",
+    "category": "Checkout & Payment (PromptPay QR)",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /auth/login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the email field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "action",
+        "description": "Click the link or navigation item to go to the payment page"
+      },
+      {
+        "type": "action",
+        "description": "Attempt to confirm the order without filling required delivery fields"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a delivery information validation error is visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC021",
+    "title": "Cart persists after page refresh within the same session",
+    "description": "Verifies cart items added on the homepage remain in the cart after refreshing the page in the same browser session.",
+    "category": "Add to Cart",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Add a product to the cart from the product catalog"
+      },
+      {
+        "type": "action",
+        "description": "Press F5 to refresh the page"
+      },
+      {
+        "type": "action",
+        "description": "Open the cart sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the previously added cart item is still listed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC022",
+    "title": "Logout is idempotent from profile",
+    "description": "Verifies that triggering logout from the profile page leaves the user in a consistent guest state without showing authenticated-only UI.",
+    "category": "Profile & Logout",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /auth/login"
+      },
+      {
+        "type": "action",
+        "description": "Fill {{LOGIN_USER}} into the email field"
+      },
+      {
+        "type": "action",
+        "description": "Fill {{LOGIN_PASSWORD}} into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "action",
+        "description": "Click the navigation entry to open the profile page"
+      },
+      {
+        "type": "action",
+        "description": "Perform logout"
+      },
+      {
+        "type": "action",
+        "description": "Navigate to /profile"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the user is redirected to the login page"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC023",
+    "title": "Validate required fields on login",
+    "description": "Verifies the login form blocks submission when required fields are empty and shows validation feedback.",
+    "category": "User Login",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /auth/login"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a required-field validation error is visible"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC024",
+    "title": "Validate required fields on registration",
+    "description": "Verifies the registration form blocks submission when required fields are empty and shows validation feedback.",
+    "category": "User Registration",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /auth/register"
+      },
+      {
+        "type": "action",
+        "description": "Submit the registration form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a required-field validation error is visible"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC025",
+    "title": "Search with no matches shows no-results state",
+    "description": "Verifies a user sees a no-results indication in the search dropdown when the query matches no products.",
+    "category": "Search",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the search control"
+      },
+      {
+        "type": "action",
+        "description": "Fill a query that matches no products into the search field"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a no-products-found indication is displayed in the dropdown"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC026",
+    "title": "Profile page does not expose admin/dashboard content to non-admin users",
+    "description": "Verifies that a standard authenticated user can view their profile without seeing admin-only dashboard sections.",
+    "category": "Profile & Logout",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /auth/login"
+      },
+      {
+        "type": "action",
+        "description": "Fill {{LOGIN_USER}} into the email field"
+      },
+      {
+        "type": "action",
+        "description": "Fill {{LOGIN_PASSWORD}} into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "action",
+        "description": "Click the navigation entry to open the profile page"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify admin or dashboard-only sections are not displayed"
       }
     ],
     "priority": "Low"

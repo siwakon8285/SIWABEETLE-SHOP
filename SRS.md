@@ -15,7 +15,7 @@
 - **Framework:** Next.js 16.1.6 (App Router)
 - **Library:** React 19.2.3
 - **Language:** TypeScript
-- **Styling:** Custom Vanilla CSS (Global variables, Glassmorphism design, ธีม "Siwabeetle Forest")
+- **Styling:** Tailwind CSS (ตั้งค่าระบบสี/Glassmorphism ธีม "Siwabeetle Forest" ผ่าน `tailwind.config.ts`)
 - **State Management:** React Hooks Context (`useCart`, `useWishlist`, `useAuth`)
 - **Authentication:** Supabase Auth (ยืนยันอีเมล/รหัสผ่าน และ Google OAuth)
 - **Payment Library:** `promptpay-qr`, `qrcode.react` สำหรับสร้างและแสดงผล QR Code PromptPay
@@ -238,9 +238,8 @@
 frontend/src/
 ├── app/
 │   ├── layout.tsx              # Root layout (SEO metadata, fonts, CSP, SpeedInsights)
-│   ├── globals.css             # Global CSS (19KB, ธีม Siwabeetle Forest)
-│   ├── page.tsx                # หน้าหลัก (Product catalog + category filter)
-│   ├── page.module.css         # CSS Module สำหรับหน้าหลัก
+│   ├── globals.css             # Global CSS (ย้ายมาใช้ Tailwind directives และ base layers)
+│   ├── page.tsx                # หน้าหลัก (Product catalog + category filter ผสาน Tailwind)
 │   ├── auth/
 │   │   ├── login/page.tsx      # หน้าเข้าสู่ระบบ
 │   │   └── register/page.tsx   # หน้าสมัครสมาชิก
@@ -281,15 +280,15 @@ backend/src/
 ├── state.rs        # AppState สำหรับแชร์ Database Pool และ Config ไปยัง Handlers
 ├── domain/         # Domain Layer: Core Entities (อิสระจาก DB) และ Repository Interfaces/Traits
 ├── application/    # Application Layer: Use Cases บรรจุ Business Logic (แยก 1 งานต่อ 1 ไฟล์)
-├── infrastructure/ # Infrastructure Layer: จัดการฐานข้อมูล (SQLx Database Impls) และ 3rd Party APIs
-├── handlers/       # HTTP/Transport Layer: แปลง Request → เรียกใช้งาน Use Case → แปลงผลลัพธ์เป็น Response
-├── middleware/     # Auth (JWT), Rate limiting, Crypto (AES-256-GCM) และ TOTP
-├── schemas/        # API Request/Response Schemas (DTO) ปิดกั้นฟิลด์อ่อนไหว
+├── infrastructure/ # Infrastructure Layer: บริหารส่วนประกอบนอกเหนือจาก Business Logic หลัก
+│   ├── database/   # Database Implementations (SQLx) สำหรับต่อกับ PostgreSQL
+│   ├── http/       # HTTP Transport Layer รวบรวมข้อมูลเกี่ยวข้องกับเส้นทางข้อมูล HTTP ทั้งหมด (handlers, middleware, routers, schemas)
+│   └── services/   # บริการภายนอกและ 3rd Party APIs ตัวอย่างเช่น `promptpay_qr.rs`
 ```
 
-### 7.1 Handler Files
-| ไฟล์ | ความรับผิดชอบ |
-|------|---------------|
+### 7.1 HTTP Layer (`infrastructure/http/`)
+| กลุ่มข้อมูล | ความรับผิดชอบ |
+|-------------|---------------|
 | `products.rs` | ดึงรายการสินค้า, สินค้ารายตัว |
 | `orders.rs` | สร้างคำสั่งซื้อ, ดูประวัติ, ดูรายละเอียด |
 | `admin.rs` | CRUD สินค้า, จัดการออเดอร์, Analytics, 2FA, Audit Logs |
@@ -336,6 +335,9 @@ backend/src/
 - **Order Tracking Timeline (Mobile Fix):** แก้ปัญหา connector lines เลื่อนบนมือถือเมื่อ label text มีความยาวต่างกัน — เปลี่ยนจาก `align-items: center` เป็น `flex-start` และ center labels ด้วย `text-align: center` แยก
 - **Carrier Rebranding (Kerry → KEX Express):** อัปเดต tracking URL จาก `kerryexpress.com` เป็น `kex-express.com` ตาม rebranding อย่างเป็นทางการ และเปลี่ยนชื่อแสดงผลเป็น "KEX Express (Kerry)" เพื่อให้ลูกค้าจำได้
 - **QR Slip Save (html2canvas):** เพิ่มฟีเจอร์บันทึกสลิป Thai QR Payment เป็นรูปภาพ PNG ผ่าน `html2canvas` library — ใช้ `useRef` จับ DOM element ของ slip → render เป็น canvas (scale 2x) → แปลงเป็น data URL → trigger download อัตโนมัติ ช่วยให้ผู้ใช้นำรูปไปเปิดในแอปธนาคารเพื่อสแกนจ่ายได้สะดวก
+- **Frontend Styling Migration (Vanilla → Tailwind):** ย้ายระบบออกแบบของแอปพลิเคชันจาก Custom Vanilla CSS (`page.module.css`) ไปเป็น Tailwind CSS Utility Classes ทั้งหมด และฝังค่าสีกราฟิก "Siwabeetle Forest" (แบรนด์ ดำ-ทอง-เขียวป่า) ลงใน `tailwind.config.ts` ลดปัญหา CSS ปะทะกัน (scope collisions) ได้ 100% พร้อมจัดการ Responsive ได้ลื่นไหลขึ้น
+- **Backend Clean Architecture Consolidation:** ลบโครงสร้าง Legacy (`handlers/`, `middleware/`, `routes/`, และ `schemas/`) ออกแบบถอนรากถอนโคน และยกทั้งหมดมาทำงานภายใต้กรอบของ `infrastructure/http/` เพื่อให้ระบบเป็น Clean Architecture สมบูรณ์แบบทุกอณู โดยผูก Router ศูนย์กลางสำเร็จและบังคับการเข้าถึงของ HTTP ให้อยู่ถูกที่ทาง
+- **Aggressive Garbage Collection:** ลบไฟล์ขยะที่ไม่ได้ใช้จากช่วงแปรเปลี่ยน (Dead Code) อาทิ Package `promptpay-qr` ฝั่ง Frontend, ไฟล์ทดสอบ `.sql` ดัมมี่, สคริปต์ Python โบราณสำหรับจัดการฐานข้อมูล, และไฟล์ log ค้างจ่าย ออกทั้งหมดเพื่อให้พื้นที่เก็บรักษาสะอาดหมดจดและพร้อมต่อยอดฟีเจอร์ใหม่
 
 ---
 
@@ -382,9 +384,9 @@ backend/src/
 | `react` / `react-dom` | 19.2.3 |
 | `@supabase/supabase-js` | ^2.98.0 |
 | `@vercel/speed-insights` | ^2.0.0 |
-| `promptpay-qr` | ^0.5.0 |
 | `qrcode.react` | ^4.2.0 |
 | `html2canvas` | ^1.4.1 |
+| `tailwindcss` | ^3.4.1 |
 | `typescript` | ^5 |
 
 ### Backend (Cargo.toml)

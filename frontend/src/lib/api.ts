@@ -158,12 +158,12 @@ export async function fetchDeliveryInfo(): Promise<DeliveryInfo | null> {
   return res.data || null;
 }
 
-export async function upsertDeliveryInfo(data: Omit<DeliveryInfo, 'id' | 'user_id' | 'updated_at'>): Promise<DeliveryInfo | null> {
+export async function upsertDeliveryInfo(data: Omit<DeliveryInfo, 'id' | 'user_id' | 'updated_at'>): Promise<{ success: boolean; data: DeliveryInfo | null; message?: string }> {
   const res = await apiFetch<DeliveryInfo>('/api/v1/delivery', {
     method: 'POST',
     body: JSON.stringify(data),
   });
-  return res.data || null;
+  return { success: res.success, data: res.data || null, message: res.message };
 }
 
 // ==========================================

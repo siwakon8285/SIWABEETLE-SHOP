@@ -1,68 +1,86 @@
 version: "2"
 type: frontend
 tech_stack:
-  - TypeScript
-  - Next.js 16 (App Router)
-  - Tailwind CSS
-  - Supabase Auth
+  - language: TypeScript
+  - framework: Next.js 16.1.6
+  - ui_library: Tailwind CSS
+  - other: Supabase Auth, React Context, html2canvas, qrcode.react
 routes:
   - path: /
-    file: app/page.tsx
+    file: src/app/page.tsx
     auth_required: false
-    description: Homepage and product listing
+    description: Homepage and product catalog
   - path: /auth/login
-    file: app/auth/login/page.tsx
+    file: src/app/auth/login/page.tsx
     auth_required: false
-    description: User Login Page
+    description: User login page
+  - path: /auth/register
+    file: src/app/auth/register/page.tsx
+    auth_required: false
+    description: User registration page
   - path: /products/[id]
-    file: app/products/[id]/page.tsx
+    file: src/app/products/[id]/page.tsx
     auth_required: false
     description: Product details page
-  - path: /payment
-    file: app/payment/page.tsx
+  - path: /profile
+    file: src/app/profile/page.tsx
     auth_required: true
-    description: Checkout and payment process
+    description: User profile and admin dashboard
+  - path: /payment
+    file: src/app/payment/page.tsx
+    auth_required: true
+    description: Checkout and payment generation page
+  - path: /wishlist
+    file: src/app/wishlist/page.tsx
+    auth_required: true
+    description: User wishlist
 features:
-  - name: Login Flow
-    description: User authenticate using email and password via Supabase Auth
+  - name: User Login
+    description: Login with email and password credentials
     files:
-      - app/auth/login/page.tsx
+      - src/app/auth/login/page.tsx
+      - src/hooks/useAuth.tsx
     entry_route: /auth/login
     user_interactions:
-      - Fill email in email input field
-      - Fill password in password input field
-      - Click "Sign In" or "Login" button
-      - Wait for redirection to homepage upon successful execution
+      - Fill email input field
+      - Fill password input field
+      - Click Login button to submit
+      - See error message on invalid credentials
     api_calls:
       - method: POST
-        endpoint: https://*.supabase.co/auth/v1/token
-  - name: Browse Products
-    description: User can view list of products on the homepage and click on an item to see details
+        endpoint: supabase_auth
+    auth_required: false
+  - name: Add to Cart
+    description: Add products to local shopping cart
     files:
-      - app/page.tsx
-      - app/products/[id]/page.tsx
+      - src/components/ProductCard.tsx
+      - src/components/CartSidebar.tsx
+      - src/hooks/useCart.tsx
     entry_route: /
     user_interactions:
-      - Scroll through the products on homepage
-      - Click on a specific product card
-      - View product information on the product details page
-  - name: Add to Cart
-    description: User can add a specific product to the shopping cart
+      - Click "Add to Cart" button on product
+      - Open Cart sidebar
+      - View total items and price
+    api_calls: []
+    auth_required: false
+  - name: Checkout Payment
+    description: Process orders and generate QR
     files:
-      - app/products/[id]/page.tsx
-    entry_route: /products/[id]
-    user_interactions:
-      - Select product quantity
-      - Click "Add to Cart" button
-      - Verify the shopping cart icon updates
-  - name: Checkout Process
-    description: User proceeds to checkout from the cart
-    files:
-      - app/payment/page.tsx
+      - src/app/payment/page.tsx
+      - src/components/CartSidebar.tsx
     entry_route: /payment
     user_interactions:
-      - Click on cart icon to open cart
-      - Click "Checkout" button
-      - Review order summary
-      - Proceed to payment (e.g. PromptPay generation)
+      - Click "Checkout" in cart
+      - Fill delivery info
+      - Verify total
+      - Click Confirm order
+      - Display QR Code payload
+      - Click Save Slip
+      - Click Confirm Transfer
+    api_calls:
+      - method: POST
+        endpoint: /api/v1/payment/promptpay
+      - method: POST
+        endpoint: /api/v1/orders
+    auth_required: true
 known_limitations: []

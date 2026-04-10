@@ -13,7 +13,7 @@ import type { Product } from '@/types';
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { addToCart, cart } = useCart();
+  const { addToCart, cart, setIsCartOpen } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -65,6 +65,7 @@ export default function ProductDetailPage() {
       return;
     }
     addToCart(product);
+    setIsCartOpen(true);
     showToast(`เพิ่ม ${product.name} ลงตะกร้าแล้ว`);
   };
 

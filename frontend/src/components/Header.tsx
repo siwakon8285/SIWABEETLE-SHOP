@@ -14,12 +14,11 @@ import type { Product, AppNotification } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
 
 export default function Header() {
-  const { cartCount } = useCart();
+  const { cartCount, isCartOpen, setIsCartOpen } = useCart();
   const { wishlist } = useWishlist();
   const { user, profile } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const [cartOpen, setCartOpen] = useState(false);
 
   // Search
   const [searchOpen, setSearchOpen] = useState(false);
@@ -298,7 +297,7 @@ export default function Header() {
             </Link>
 
             {/* Cart */}
-            <button className="nav-btn cart-btn" onClick={() => setCartOpen(true)} title="ตะกร้า">
+            <button className="nav-btn cart-btn" onClick={() => setIsCartOpen(true)} title="ตะกร้า">
               <i className="fa-solid fa-basket-shopping"></i>
               {cartCount > 0 && <span className="badge">{cartCount}</span>}
             </button>
@@ -306,7 +305,7 @@ export default function Header() {
         </div>
       </header>
 
-      <CartSidebar open={cartOpen} onClose={() => setCartOpen(false)} />
+      <CartSidebar open={isCartOpen} onClose={() => setIsCartOpen(false)} />
     </>
   );
 }

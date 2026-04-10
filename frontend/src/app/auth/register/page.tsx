@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 export default function RegisterPage() {
-  const { signUp } = useAuth();
+  const { signUp, signIn } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
   const [username, setUsername] = useState('');
@@ -28,8 +28,13 @@ export default function RegisterPage() {
     if (result.error) {
       showToast(result.error, 'error');
     } else {
-      showToast('สมัครสมาชิกสำเร็จ! กรุณายืนยันอีเมลของคุณ');
-      router.push('/auth/login');
+      showToast('สมัครสมาชิกสำเร็จ! กำลังเข้าสู่ระบบ...', 'success');
+      const loginRes = await signIn(email, password);
+      if (!loginRes.error) {
+        router.push('/');
+      } else {
+        router.push('/auth/login');
+      }
     }
     setLoading(false);
   };

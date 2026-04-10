@@ -156,8 +156,8 @@ export default function ProfilePage() {
   const handleSaveDelivery = async (e: React.FormEvent) => {
     e.preventDefault();
     const result = await upsertDeliveryInfo(formData);
-    if (result) { 
-      setDeliveryInfo(result); 
+    if (result.success && result.data) { 
+      setDeliveryInfo(result.data); 
       showToast('บันทึกข้อมูลจัดส่งเรียบร้อย'); 
       if (nextRoute) {
         setShowDeliveryModal(false);
@@ -167,7 +167,7 @@ export default function ProfilePage() {
         setIsEditingDelivery(false);
       }
     }
-    else showToast('ไม่สามารถบันทึกได้', 'error');
+    else showToast(result.message || 'ไม่สามารถบันทึกได้ กรุณาตรวจสอบข้อมูล', 'error');
   };
 
   const copyToClipboard = async (text: string) => {

@@ -14,6 +14,8 @@ interface CartContextType {
   removeFromCart: (productId: number) => void;
   updateQty: (productId: number, delta: number) => void;
   clearCart: () => void;
+  isCartOpen: boolean;
+  setIsCartOpen: (open: boolean) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -23,6 +25,7 @@ const SHIPPING_COST = 100;
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartLoading, setCartLoading] = useState(true);
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   // Load cart from localStorage and refresh data
   useEffect(() => {
@@ -107,7 +110,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <CartContext.Provider value={{ cart, cartCount, cartTotal, shipping, grandTotal, cartLoading, addToCart, removeFromCart, updateQty, clearCart }}>
+    <CartContext.Provider value={{ cart, cartCount, cartTotal, shipping, grandTotal, cartLoading, addToCart, removeFromCart, updateQty, clearCart, isCartOpen, setIsCartOpen }}>
       {children}
     </CartContext.Provider>
   );

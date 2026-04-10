@@ -16,7 +16,7 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, priority = false }: ProductCardProps) {
-  const { addToCart, cart } = useCart();
+  const { addToCart, cart, setIsCartOpen } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -46,6 +46,7 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
       return;
     }
     addToCart(product);
+    setIsCartOpen(true);
     showToast(`เพิ่ม ${product.name} ลงตะกร้าแล้ว`);
   };
 
