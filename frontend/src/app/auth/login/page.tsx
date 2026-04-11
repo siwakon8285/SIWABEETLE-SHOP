@@ -7,6 +7,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 
+function sanitizeNextPath(value: string | null): string {
+  if (!value) return '/';
+  if (!value.startsWith('/') || value.startsWith('//')) return '/';
+  return value;
+}
+
 function LoginForm() {
   const { signIn, signInWithGoogle } = useAuth();
   const { showToast } = useToast();
@@ -30,11 +36,12 @@ function LoginForm() {
   // If ?next= is present, store it. Otherwise, use the stored value as fallback.
   const nextParam = searchParams.get('next');
   const nextUrl = (() => {
+    const safeNext = sanitizeNextPath(nextParam);
     if (nextParam) {
-      sessionStorage.setItem('loginRedirectTo', nextParam);
-      return nextParam;
+      sessionStorage.setItem('loginRedirectTo', safeNext);
+      return safeNext;
     }
-    return sessionStorage.getItem('loginRedirectTo') || '/';
+    return sanitizeNextPath(sessionStorage.getItem('loginRedirectTo'));
   })();
 
   const handleSubmit = async (e: React.FormEvent) => {

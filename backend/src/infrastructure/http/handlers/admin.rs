@@ -103,7 +103,11 @@ async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::H
         return Err(AppError::Forbidden("Only admins can perform this action".to_string()));
     }
 
-    if require_2fa && profile.totp_enabled == Some(true) {
+    if require_2fa {
+        if profile.totp_enabled != Some(true) {
+            tracing::warn!("Admin {} attempted sensitive action without 2FA enrolled", auth.user_id);
+            return Err(AppError::Forbidden("2FA enrollment is mandatory for this action".to_string()));
+        }
         let code = headers.get("x-totp-code")
             .and_then(|v| v.to_str().ok())
             .unwrap_or("");
@@ -134,7 +138,7 @@ pub async fn update_stock(
     Path(id): Path<i32>,
     Json(req): Json<UpdateStockRequest>,
 ) -> Result<Json<ApiResponse<Product>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = UpdateStockUseCase::new(repo);
     let product = use_case.execute(auth.user_id, id, req.stock).await?;
@@ -233,7 +237,7 @@ pub async fn admin_list_orders(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<Order>>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminListOrdersUseCase::new(repo);
     let orders = use_case.execute().await?;
@@ -247,7 +251,7 @@ pub async fn admin_get_order(
     headers: axum::http::HeaderMap,
     Path(order_id): Path<String>,
 ) -> Result<Json<ApiResponse<crate::infrastructure::http::schemas::admin::AdminOrderDetails>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminGetOrderUseCase::new(repo);
     let order_details = use_case.execute(&order_id).await?;
@@ -261,7 +265,7 @@ pub async fn admin_delete_order(
     headers: axum::http::HeaderMap,
     Path(order_id): Path<String>,
 ) -> Result<Json<ApiResponse<bool>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminDeleteOrderUseCase::new(repo);
     use_case.execute(&order_id).await?;
@@ -290,7 +294,7 @@ pub async fn admin_analytics(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Analytics>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = GetAnalyticsUseCase::new(repo);
     let analytics = use_case.execute().await?;
@@ -303,7 +307,7 @@ pub async fn admin_list_audit_logs(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<AuditLog>>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = ListAuditLogsUseCase::new(repo);
     let logs = use_case.execute().await?;

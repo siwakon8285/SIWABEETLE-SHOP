@@ -27,7 +27,7 @@ impl AppConfig {
             supabase_service_key: std::env::var("SUPABASE_SERVICE_KEY")
                 .expect("SUPABASE_SERVICE_KEY must be set"),
             supabase_jwt_secret: std::env::var("SUPABASE_JWT_SECRET")
-                .unwrap_or_else(|_| "super-secret-jwt-token-with-at-least-32-characters-long".to_string()),
+                .expect("SUPABASE_JWT_SECRET must be set"),
             promptpay_phone: std::env::var("PROMPTPAY_PHONE")
                 .expect("PROMPTPAY_PHONE must be set"),
             totp_encryption_key: std::env::var("TOTP_ENCRYPTION_KEY")
@@ -43,4 +43,3 @@ impl AppConfig {
         }
     }
 }
-

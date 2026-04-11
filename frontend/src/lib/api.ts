@@ -2,6 +2,16 @@ import type { ApiResponse, Product, Order, DeliveryInfo, WishlistItem, Profile, 
 import { supabase } from './supabase';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+let adminTotpSessionCode: { code: string; expiresAt: number } | null = null;
+
+function getAdminTotpCode(): string | null {
+  if (!adminTotpSessionCode) return null;
+  if (Date.now() >= adminTotpSessionCode.expiresAt) {
+    adminTotpSessionCode = null;
+    return null;
+  }
+  return adminTotpSessionCode.code;
+}
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -14,7 +24,7 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   }
 
   if (typeof window !== 'undefined') {
-    const totpCode = localStorage.getItem('admin_totp_code');
+    const totpCode = getAdminTotpCode();
     if (totpCode) {
       headers['X-TOTP-Code'] = totpCode;
     }
@@ -45,8 +55,10 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
       });
       
       if (code && code.length === 6) {
-        localStorage.setItem('admin_totp_code', code);
-        setTimeout(() => localStorage.removeItem('admin_totp_code'), 60000);
+        adminTotpSessionCode = {
+          code,
+          expiresAt: Date.now() + 60_000,
+        };
         const retryHeaders = await getAuthHeaders();
         let retryRes: Response;
         try {
@@ -54,12 +66,12 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<Api
             ...options,
             headers: { ...retryHeaders, ...(options.headers as Record<string, string> || {}) },
           });
-        } catch (err: unknown) {
+          } catch (err: unknown) {
           const message = err instanceof Error ? err.message : 'Network request failed';
           return { success: false, message };
         }
         if (!retryRes.ok) {
-          localStorage.removeItem('admin_totp_code');
+          adminTotpSessionCode = null;
           let text = '';
           try { text = await retryRes.text(); } catch { /* ignore */ }
           return { success: false, message: text || `Error ${retryRes.status}` };

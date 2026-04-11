@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS profiles (
     email TEXT,
     avatar TEXT DEFAULT 'beetle_avatar.png',
     role VARCHAR(20) DEFAULT 'customer', -- customer, admin
+    totp_secret TEXT,
+    totp_enabled BOOLEAN DEFAULT false,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -29,6 +31,7 @@ CREATE TABLE IF NOT EXISTS products (
     image TEXT NOT NULL,
     stock INTEGER DEFAULT 0,
     description TEXT,
+    additional_info TEXT,
     is_featured BOOLEAN DEFAULT false,
     is_new BOOLEAN DEFAULT false,
     is_bestseller BOOLEAN DEFAULT false,
@@ -106,6 +109,19 @@ CREATE TABLE IF NOT EXISTS stock_notifications (
     notified BOOLEAN DEFAULT false,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     notified_at TIMESTAMPTZ
+);
+
+-- ==========================================
+-- AUDIT LOGS
+-- ==========================================
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    admin_id UUID NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    action VARCHAR(100) NOT NULL,
+    target_type VARCHAR(100) NOT NULL,
+    target_id VARCHAR(255) NOT NULL,
+    details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ==========================================
@@ -286,8 +302,21 @@ SELECT setval ('products_id_seq', 17);
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON profiles;
-CREATE POLICY "Public profiles are viewable by everyone" ON profiles FOR
-SELECT USING (true);
+DROP POLICY IF EXISTS "Users can view own profile" ON profiles;
+CREATE POLICY "Users can view own profile" ON profiles FOR
+SELECT USING (auth.uid () = id);
+
+DROP POLICY IF EXISTS "Admins can view all profiles" ON profiles;
+CREATE POLICY "Admins can view all profiles" ON profiles FOR
+SELECT USING (
+    EXISTS (
+        SELECT 1
+        FROM profiles
+        WHERE
+            id = auth.uid ()
+            AND role = 'admin'
+    )
+);
 
 DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
 CREATE POLICY "Users can update own profile" ON profiles FOR

@@ -8,6 +8,12 @@ import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchOrder, fetchPr
 import type { DeliveryInfo, Order, Product, AdminOrderDetails } from '@/types';
 import { STATUS_LABELS, STATUS_COLORS, CATEGORY_LABELS, type OrderStatus } from '@/types';
 
+function sanitizeNextPath(value: string | null): string | null {
+  if (!value) return null;
+  if (!value.startsWith('/') || value.startsWith('//')) return null;
+  return value;
+}
+
 // ========== Animated Styles ==========
 const fadeIn = `
 @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
@@ -107,8 +113,9 @@ export default function ProfilePage() {
       if (p.get('setupDelivery') === 'true') {
         setShowDeliveryModal(true);
         setIsEditingDelivery(true);
-        if (p.get('next')) {
-          setNextRoute(p.get('next'));
+        const next = sanitizeNextPath(p.get('next'));
+        if (next) {
+          setNextRoute(next);
         }
         // Clean up URL without triggering a full page reload so user isn't stuck if they refresh
         window.history.replaceState({}, '', '/profile');
