@@ -5,7 +5,7 @@ use crate::domain::entities::product::Product;
 use crate::domain::repositories::order_repository::{OrderRepository, CreateOrderInput};
 use crate::domain::repositories::product_repository::ProductRepository;
 use crate::errors::AppError;
-use crate::infrastructure::http::schemas::CreateOrderItemRequest;
+use crate::application::dtos::order_dtos::CreateOrderItemDto;
 
 pub struct CreateOrderUseCase<O: OrderRepository, P: ProductRepository> {
     order_repo: O,
@@ -17,7 +17,7 @@ impl<O: OrderRepository, P: ProductRepository> CreateOrderUseCase<O, P> {
         Self { order_repo, product_repo }
     }
 
-    pub async fn execute(&self, user_id: Uuid, items: Vec<CreateOrderItemRequest>, note: Option<String>) -> Result<Order, AppError> {
+    pub async fn execute(&self, user_id: Uuid, items: Vec<CreateOrderItemDto>, note: Option<String>) -> Result<Order, AppError> {
         if items.is_empty() {
             return Err(AppError::BadRequest("Order must contain at least one item".to_string()));
         }

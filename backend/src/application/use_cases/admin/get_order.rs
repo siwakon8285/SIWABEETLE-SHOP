@@ -1,6 +1,6 @@
 use crate::domain::repositories::admin_repository::AdminRepository;
 use crate::errors::AppError;
-use crate::infrastructure::http::schemas::admin::AdminOrderDetails;
+use crate::application::dtos::admin_dtos::AdminOrderDetails;
 
 pub struct AdminGetOrderUseCase<R: AdminRepository> {
     repo: R,

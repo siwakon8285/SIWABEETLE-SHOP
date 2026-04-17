@@ -1,8 +1,8 @@
 use uuid::Uuid;
 use crate::domain::repositories::admin_repository::AdminRepository;
 use crate::errors::AppError;
-use crate::infrastructure::http::middleware::totp::verify_totp_code;
-use crate::infrastructure::http::middleware::crypto;
+use crate::application::utils::totp::verify_totp_code;
+use crate::application::utils::crypto;
 
 pub struct Verify2faUseCase<R: AdminRepository> {
     repo: R,

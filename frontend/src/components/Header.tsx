@@ -123,12 +123,24 @@ export default function Header() {
   }, [searchOpen]);
 
   const goToProduct = (id: number) => {
-    const product = allProducts.find(p => p.id === id);
     setSearchOpen(false);
     setQuery('');
     
-    // Navigate to product detail page directly
-    router.push(`/products/${id}`);
+    // Instead of navigating to product detail, scroll to it on the home page
+    if (pathname === '/') {
+      setTimeout(() => {
+        const el = document.getElementById(`product-${id}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('transition-all', 'duration-300', 'shadow-[0_0_30px_rgba(139,195,74,0.5)]', 'scale-105');
+          setTimeout(() => {
+            el.classList.remove('shadow-[0_0_30px_rgba(139,195,74,0.5)]', 'scale-105');
+          }, 1500);
+        }
+      }, 100);
+    } else {
+      router.push(`/?scrollTo=${id}`);
+    }
   };
 
   // Handle scrollTo param after navigation

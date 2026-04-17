@@ -1,13 +1,6 @@
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 pub struct GenerateQrRequest {
     pub order_id: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct GenerateQrResponse {
-    pub order_id: String,
-    pub qr_payload: String,
-    pub amount: f64,
 }

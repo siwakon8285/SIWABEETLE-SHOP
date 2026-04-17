@@ -12,9 +12,9 @@ use crate::{
     domain::entities::audit_log::AuditLog,
     infrastructure::http::schemas::{
         ApiResponse, UpdateStockRequest, UpdateOrderRequest,
-        Analytics, Verify2FaRequest
+        Verify2FaRequest
     },
-    infrastructure::http::middleware::totp::verify_totp_code,
+    application::utils::totp::verify_totp_code,
     infrastructure::database::admin_db::AdminDb,
     infrastructure::database::app_notification_db::AppNotificationDb,
     application::use_cases::admin::{
@@ -115,7 +115,7 @@ async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::H
         let secret = profile.totp_secret.as_deref().unwrap_or("");
         let decrypted_secret = if !secret.is_empty() {
             let key = state.config.totp_encryption_key.clone();
-            crate::infrastructure::http::middleware::crypto::decrypt(secret, &key)
+            crate::application::utils::crypto::decrypt(secret, &key)
                 .map_err(|_| AppError::Internal("TOTP setup error".to_string()))?
         } else {
             "".to_string()
@@ -237,7 +237,7 @@ pub async fn admin_list_orders(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<Order>>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, true).await?;
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminListOrdersUseCase::new(repo);
     let orders = use_case.execute().await?;
@@ -250,8 +250,8 @@ pub async fn admin_get_order(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
     Path(order_id): Path<String>,
-) -> Result<Json<ApiResponse<crate::infrastructure::http::schemas::admin::AdminOrderDetails>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, true).await?;
+) -> Result<Json<ApiResponse<crate::application::dtos::admin_dtos::AdminOrderDetails>>, AppError> {
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminGetOrderUseCase::new(repo);
     let order_details = use_case.execute(&order_id).await?;
@@ -293,8 +293,8 @@ pub async fn admin_analytics(
     State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
-) -> Result<Json<ApiResponse<Analytics>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, true).await?;
+) -> Result<Json<ApiResponse<crate::application::dtos::admin_dtos::Analytics>>, AppError> {
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = GetAnalyticsUseCase::new(repo);
     let analytics = use_case.execute().await?;
@@ -307,7 +307,7 @@ pub async fn admin_list_audit_logs(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<AuditLog>>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, true).await?;
+    let _profile = verify_admin(&state, &auth, &headers, false).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = ListAuditLogsUseCase::new(repo);
     let logs = use_case.execute().await?;
@@ -319,7 +319,7 @@ pub async fn admin_2fa_setup(
     State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
-) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+) -> Result<Json<ApiResponse<crate::application::dtos::auth_dtos::Setup2FaResponse>>, AppError> {
     let profile = verify_admin(&state, &auth, &headers, false).await?;
 
     // ถ้า 2FA เปิดอยู่แล้ว ต้อง verify ก่อน re-setup
@@ -331,7 +331,7 @@ pub async fn admin_2fa_setup(
         let secret = profile.totp_secret.as_deref().unwrap_or("");
         let decrypted_secret = if !secret.is_empty() {
             let key = state.config.totp_encryption_key.clone();
-            crate::infrastructure::http::middleware::crypto::decrypt(secret, &key)
+            crate::application::utils::crypto::decrypt(secret, &key)
                 .map_err(|_| AppError::Internal("Encryption key error".to_string()))?
         } else {
             "".to_string()

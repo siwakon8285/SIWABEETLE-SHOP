@@ -1,5 +1,5 @@
 use uuid::Uuid;
-use crate::infrastructure::http::schemas::OrderWithItems;
+use crate::application::dtos::order_dtos::OrderWithItems;
 use crate::domain::repositories::order_repository::OrderRepository;
 use crate::errors::AppError;
 

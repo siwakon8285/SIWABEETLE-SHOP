@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-04-09
+**Last Updated:** 2026-04-17
 
 ---
 
@@ -336,8 +336,10 @@ backend/src/
 - **Carrier Rebranding (Kerry → KEX Express):** อัปเดต tracking URL จาก `kerryexpress.com` เป็น `kex-express.com` ตาม rebranding อย่างเป็นทางการ และเปลี่ยนชื่อแสดงผลเป็น "KEX Express (Kerry)" เพื่อให้ลูกค้าจำได้
 - **QR Slip Save (html2canvas):** เพิ่มฟีเจอร์บันทึกสลิป Thai QR Payment เป็นรูปภาพ PNG ผ่าน `html2canvas` library — ใช้ `useRef` จับ DOM element ของ slip → render เป็น canvas (scale 2x) → แปลงเป็น data URL → trigger download อัตโนมัติ ช่วยให้ผู้ใช้นำรูปไปเปิดในแอปธนาคารเพื่อสแกนจ่ายได้สะดวก
 - **Frontend Styling Migration (Vanilla → Tailwind):** ย้ายระบบออกแบบของแอปพลิเคชันจาก Custom Vanilla CSS (`page.module.css`) ไปเป็น Tailwind CSS Utility Classes ทั้งหมด และฝังค่าสีกราฟิก "Siwabeetle Forest" (แบรนด์ ดำ-ทอง-เขียวป่า) ลงใน `tailwind.config.ts` ลดปัญหา CSS ปะทะกัน (scope collisions) ได้ 100% พร้อมจัดการ Responsive ได้ลื่นไหลขึ้น
-- **Backend Clean Architecture Consolidation:** ลบโครงสร้าง Legacy (`handlers/`, `middleware/`, `routes/`, และ `schemas/`) ออกแบบถอนรากถอนโคน และยกทั้งหมดมาทำงานภายใต้กรอบของ `infrastructure/http/` เพื่อให้ระบบเป็น Clean Architecture สมบูรณ์แบบทุกอณู โดยผูก Router ศูนย์กลางสำเร็จและบังคับการเข้าถึงของ HTTP ให้อยู่ถูกที่ทาง
+- **Backend Clean Architecture Consolidation:** ลบโครงสร้าง Legacy (`handlers/`, `middleware/`, `routes/`, และ `schemas/`) ออกแบบถอนรากถอนโคน และยกทั้งหมดมาทำงานภายใต้กรอบของ `infrastructure/http/` เพื่อให้ระบบเป็น Clean Architecture สมบูรณ์แบบทุกอณู โดยผูก Router ศูนย์กลางสำเร็จและบังคับการเข้าถึงของ HTTP ให้อยู่ถูกที่ทาง สร้าง `application/dtos/` แยก Data Transfer Object ของ Repository เพื่อให้ Application Layer เป็นอิสระจาก Infrastructure ขั้นสูงสุดตามกฎ AGENTS.md
 - **Aggressive Garbage Collection:** ลบไฟล์ขยะที่ไม่ได้ใช้จากช่วงแปรเปลี่ยน (Dead Code) อาทิ Package `promptpay-qr` ฝั่ง Frontend, ไฟล์ทดสอบ `.sql` ดัมมี่, สคริปต์ Python โบราณสำหรับจัดการฐานข้อมูล, และไฟล์ log ค้างจ่าย ออกทั้งหมดเพื่อให้พื้นที่เก็บรักษาสะอาดหมดจดและพร้อมต่อยอดฟีเจอร์ใหม่
+- **Differentiated 2FA Enforcement Strategy**: ปรับแก้ลอจิกการร้องขอ 2FA สำหรับฝั่งแอดมิน โดยผ่อนปรนให้การอ่านข้อมูล (GET / Read Operations) เช่น ดูยอดขาย (Analytics) หรือรายการสั่งซื้อ ไม่ต้องยืนยัน 2FA ทำให้การโหลดหน้า Dashboard เข้าใช้งานได้อย่างลื่นไหล ในขณะที่จำกัดการใส่ 2FA เฉพาะการกระทำเปลี่ยนแปลงข้อมูล (Mutation) อย่างการแก้ไขสินค้าหรือล็อกออเดอร์
+- **Search Navigation Pattern (UX Refinement)**: ปรับปรุงระบบช่องค้นหาสินค้าด้านบน (Global Search) ให้เน้นแสดงผลแบบ Jump & Scroll — เมื่อค้นเจอและคลิกที่สินค้า ระบบจะไม่พากระโดดไปหน้า Detail แต่อัตโนมัติพากลับไปหน้า Home (`/`) และเลื่อนลงไปหาสินค้านั้นพร้อมระบบ Animation Highlight จุดสนใจให้โดดเด่นขึ้น
 
 ---
 

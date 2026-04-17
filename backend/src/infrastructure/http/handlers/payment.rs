@@ -7,7 +7,8 @@ use std::sync::Arc;
 use crate::{
     errors::AppError,
     infrastructure::http::middleware::auth::AuthUser,
-    infrastructure::http::schemas::{ApiResponse, GenerateQrRequest, GenerateQrResponse},
+    infrastructure::http::schemas::{ApiResponse, GenerateQrRequest},
+    application::dtos::payment_dtos::GenerateQrResponse,
     state::AppState,
     infrastructure::database::order_db::OrderDb,
     infrastructure::database::app_notification_db::AppNotificationDb,

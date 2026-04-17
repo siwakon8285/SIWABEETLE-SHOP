@@ -8,7 +8,8 @@ use crate::{
     errors::AppError,
     infrastructure::http::middleware::auth::AuthUser,
     domain::entities::order::Order,
-    infrastructure::http::schemas::{ApiResponse, CreateOrderRequest, OrderWithItems},
+    infrastructure::http::schemas::{ApiResponse, CreateOrderRequest},
+    application::dtos::order_dtos::OrderWithItems,
     infrastructure::database::{order_db::OrderDb, product_db::ProductDb},
     application::use_cases::orders::{
         create_order::CreateOrderUseCase,

@@ -1,6 +1,6 @@
 use chrono::Utc;
 use crate::domain::repositories::admin_repository::AdminRepository;
-use crate::infrastructure::http::schemas::Analytics;
+use crate::application::dtos::admin_dtos::Analytics;
 use crate::errors::AppError;
 
 pub struct GetAnalyticsUseCase<R: AdminRepository> {
