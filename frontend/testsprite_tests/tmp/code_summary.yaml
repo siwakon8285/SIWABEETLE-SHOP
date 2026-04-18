@@ -1,19 +1,20 @@
 version: "2"
 type: frontend
 tech_stack:
-  - language: TypeScript
-  - framework: Next.js 16.1.6
-  - ui_library: Tailwind CSS
-  - other: Supabase Auth, React Context, html2canvas, qrcode.react
+  - next.js 16.1.6
+  - react 19.2.3
+  - tailwind css
+  - supabase auth
+  - context api
 routes:
   - path: /
     file: src/app/page.tsx
     auth_required: false
-    description: Homepage and product catalog
+    description: Home page displaying product catalog with search
   - path: /auth/login
     file: src/app/auth/login/page.tsx
     auth_required: false
-    description: User login page
+    description: User and admin login page
   - path: /auth/register
     file: src/app/auth/register/page.tsx
     auth_required: false
@@ -22,21 +23,21 @@ routes:
     file: src/app/products/[id]/page.tsx
     auth_required: false
     description: Product details page
+  - path: /payment
+    file: src/app/payment/page.tsx
+    auth_required: false
+    description: Payment and checkout page with PromptPay QR
   - path: /profile
     file: src/app/profile/page.tsx
     auth_required: true
-    description: User profile and admin dashboard
-  - path: /payment
-    file: src/app/payment/page.tsx
-    auth_required: true
-    description: Checkout and payment generation page
+    description: User profile, order history, and admin dashboard
   - path: /wishlist
     file: src/app/wishlist/page.tsx
     auth_required: true
     description: User wishlist
 features:
-  - name: User Login
-    description: Login with email and password credentials
+  - name: User Authentication
+    description: Login and register with email and password via Supabase
     files:
       - src/app/auth/login/page.tsx
       - src/hooks/useAuth.tsx
@@ -45,42 +46,43 @@ features:
       - Fill email input field
       - Fill password input field
       - Click Login button to submit
-      - See error message on invalid credentials
+      - View redirect on successful login
     api_calls:
       - method: POST
-        endpoint: supabase_auth
+        endpoint: supabase auth
     auth_required: false
-  - name: Add to Cart
-    description: Add products to local shopping cart
+  - name: Product Catalog and Search
+    description: Browse products and search by name
     files:
-      - src/components/ProductCard.tsx
-      - src/components/CartSidebar.tsx
-      - src/hooks/useCart.tsx
+      - src/app/page.tsx
+      - src/components/Header.tsx
     entry_route: /
     user_interactions:
-      - Click "Add to Cart" button on product
-      - Open Cart sidebar
-      - View total items and price
-    api_calls: []
+      - Enter query into search bar
+      - Click search result to scroll to item
+      - Click viewing product detail page
+    api_calls:
+      - method: GET
+        endpoint: /api/v1/products
     auth_required: false
-  - name: Checkout Payment
-    description: Process orders and generate QR
+  - name: Shopping Cart and Checkout
+    description: Add items to cart and execute checkout via PromptPay QR
     files:
-      - src/app/payment/page.tsx
+      - src/hooks/useCart.tsx
       - src/components/CartSidebar.tsx
-    entry_route: /payment
+      - src/app/payment/page.tsx
+    entry_route: /
     user_interactions:
-      - Click "Checkout" in cart
-      - Fill delivery info
-      - Verify total
-      - Click Confirm order
-      - Display QR Code payload
-      - Click Save Slip
-      - Click Confirm Transfer
+      - Click Add to Cart button
+      - Open Cart Sidebar
+      - Click Checkout button
+      - Fill payment and shipping details
+      - Click Save Slip to save QR
+      - Confirm Transfer
     api_calls:
       - method: POST
-        endpoint: /api/v1/payment/promptpay
-      - method: POST
         endpoint: /api/v1/orders
-    auth_required: true
+      - method: POST
+        endpoint: /api/v1/payment/promptpay
+    auth_required: false
 known_limitations: []

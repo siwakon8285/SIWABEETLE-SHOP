@@ -15,6 +15,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,17 +28,47 @@ export default function RegisterPage() {
     const result = await signUp(email, password, username);
     if (result.error) {
       showToast(result.error, 'error');
-    } else {
+      setLoading(false);
+      return;
+    }
+
+    const loginRes = await signIn(email, password);
+    if (loginRes.error === 'Email not confirmed') {
+      setIsSuccess(true);
+      setLoading(false);
+      return;
+    } else if (!loginRes.error) {
       showToast('สมัครสมาชิกสำเร็จ! กำลังเข้าสู่ระบบ...', 'success');
-      const loginRes = await signIn(email, password);
-      if (!loginRes.error) {
-        router.push('/');
-      } else {
-        router.push('/auth/login');
-      }
+      router.push('/');
+    } else {
+      router.push('/auth/login');
     }
     setLoading(false);
   };
+
+  if (isSuccess) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center p-5">
+        <div className="glass max-w-[440px] w-full px-[35px] py-10 text-center">
+          <div className="w-[60px] h-[60px] bg-light-moss/20 rounded-full flex items-center justify-center mx-auto mb-5">
+            <i className="fa-solid fa-envelope-open-text text-light-moss text-[1.8rem]"></i>
+          </div>
+          <h2 className="text-[1.6rem] font-bold mb-[15px]">สมัครสมาชิกสำเร็จ!</h2>
+          <p className="text-white/80 mb-[30px] leading-[1.6]">
+            ระบบได้ส่งอีเมลยืนยันไปยัง<br/>
+            <strong className="text-white text-[1.1rem] block my-2">{email}</strong>
+            กรุณาตรวจสอบกล่องจดหมายเข้า (รวมถึงโฟลเดอร์ Junk/Spam) และคลิกลิงก์เพื่อยืนยันตัวตน ก่อนเข้าสู่ระบบ
+          </p>
+          <button 
+            onClick={() => router.push('/auth/login')}
+            className="btn-primary w-full"
+          >
+            ไปที่หน้าเข้าสู่ระบบ
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center p-5">

@@ -5,286 +5,138 @@
 
 ## 1️⃣ Document Metadata
 - **Project Name:** frontend
-- **Date:** 2026-04-10
+- **Date:** 2026-04-18
 - **Prepared by:** TestSprite AI Team
 
 ---
 
 ## 2️⃣ Requirement Validation Summary
 
-#### Test TC001 Complete checkout with auth redirect and PromptPay QR flow
-- **Test Code:** [TC001_Complete_checkout_with_auth_redirect_and_PromptPay_QR_flow.py](./TC001_Complete_checkout_with_auth_redirect_and_PromptPay_QR_flow.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/457f7be9-4f0b-4673-a735-42d6af01a0e5
+#### Test TC001 Guest checkout redirects to login and preserves next destination
+- **Test Code:** [TC001_Guest_checkout_redirects_to_login_and_preserves_next_destination.py](./TC001_Guest_checkout_redirects_to_login_and_preserves_next_destination.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/ccc69d05-d175-4263-931d-24879017a84c
 - **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC002 Add a product to cart and view it in the cart sidebar
-- **Test Code:** [TC002_Add_a_product_to_cart_and_view_it_in_the_cart_sidebar.py](./TC002_Add_a_product_to_cart_and_view_it_in_the_cart_sidebar.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/7f205c14-a037-4526-a1ff-30cf65018408
+#### Test TC002 Payment page renders order summary and PromptPay QR after checkout as logged-in user
+- **Test Code:** [TC002_Payment_page_renders_order_summary_and_PromptPay_QR_after_checkout_as_logged_in_user.py](./TC002_Payment_page_renders_order_summary_and_PromptPay_QR_after_checkout_as_logged_in_user.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/b12b3822-c747-45ee-a115-7b53b88373ae
 - **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC003 Cart sidebar updates badge and totals after adding multiple items
-- **Test Code:** [TC003_Cart_sidebar_updates_badge_and_totals_after_adding_multiple_items.py](./TC003_Cart_sidebar_updates_badge_and_totals_after_adding_multiple_items.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/a845c6da-69f6-4962-9e47-06fc7b9af1fd
+#### Test TC003 Use live search to locate and open a product from the catalog
+- **Test Code:** [TC003_Use_live_search_to_locate_and_open_a_product_from_the_catalog.py](./TC003_Use_live_search_to_locate_and_open_a_product_from_the_catalog.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/71549c53-73af-4e99-aaea-2904a29a6101
 - **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC004 Cart sidebar open and close behavior while continuing to browse
-- **Test Code:** [TC004_Cart_sidebar_open_and_close_behavior_while_continuing_to_browse.py](./TC004_Cart_sidebar_open_and_close_behavior_while_continuing_to_browse.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/d4f1ddd9-420a-47c7-b264-100cd49c1667
+#### Test TC004 Guest cart persists across page refresh
+- **Test Code:** [TC004_Guest_cart_persists_across_page_refresh.py](./TC004_Guest_cart_persists_across_page_refresh.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/d48bf6d5-618e-446a-a279-654d4858771e
 - **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC005 Protected payment route requires authentication
-- **Test Code:** [TC005_Protected_payment_route_requires_authentication.py](./TC005_Protected_payment_route_requires_authentication.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/fe70323b-2146-4260-afd1-2a12deee9ecb
+#### Test TC005 Confirm transfer updates order status on payment page
+- **Test Code:** [TC005_Confirm_transfer_updates_order_status_on_payment_page.py](./TC005_Confirm_transfer_updates_order_status_on_payment_page.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/3ce3ced2-80b3-4b95-ac22-534586212ade
 - **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC006 Cart badge reflects multiple added items
-- **Test Code:** [TC006_Cart_badge_reflects_multiple_added_items.py](./TC006_Cart_badge_reflects_multiple_added_items.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/701dc589-b5cc-4f34-885d-29e674c20bfe
+#### Test TC006 Guest cart shows correct line items and total after adding from catalog
+- **Test Code:** [TC006_Guest_cart_shows_correct_line_items_and_total_after_adding_from_catalog.py](./TC006_Guest_cart_shows_correct_line_items_and_total_after_adding_from_catalog.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/739996c8-b82f-4198-8e20-0b51bcc7414b
 - **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC007 Logout returns to guest state and re-blocks payment page
-- **Test Code:** [TC007_Logout_returns_to_guest_state_and_re_blocks_payment_page.py](./TC007_Logout_returns_to_guest_state_and_re_blocks_payment_page.py)
-- **Test Error:** TEST BLOCKED
-
-The test cannot proceed because logging in with the provided standard test credentials failed.
-
-Observations:
-- The login page displays the error message 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' (email or password incorrect).
-- The page remains on the login form and the user is not authenticated.
-- Because the user is not logged in, the profile/logout and /payment redirect checks cannot be performed.
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/b3560508-1c19-4dd7-b4b1-949a14680857
-- **Status:** BLOCKED
+#### Test TC007 Add product to cart from product detail
+- **Test Code:** [TC007_Add_product_to_cart_from_product_detail.py](./TC007_Add_product_to_cart_from_product_detail.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/07b62f6a-c61b-4428-94d6-2566cf257b3e
+- **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC008 Log in and reach authenticated homepage state
-- **Test Code:** [TC008_Log_in_and_reach_authenticated_homepage_state.py](./TC008_Log_in_and_reach_authenticated_homepage_state.py)
-- **Test Error:** TEST BLOCKED
-
-The login test could not be completed because the provided non-admin test credentials appear invalid or the test account does not exist.
-
-Observations:
-- After submitting the login form the page showed the error message 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' (email or password incorrect).
-- The page remained on the login screen and the navbar still shows 'เข้าสู่ระบบ' (not signed in).
-- No valid non-admin credentials were provided to continue the test.
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/e4c794e8-045d-4834-bb15-b35a526a4e74
-- **Status:** BLOCKED
+#### Test TC008 Sign in successfully and reach authenticated UI
+- **Test Code:** [TC008_Sign_in_successfully_and_reach_authenticated_UI.py](./TC008_Sign_in_successfully_and_reach_authenticated_UI.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/fbe8b10c-7dd9-43ad-939d-ba62831b82ba
+- **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC009 Search existing product and scroll/highlight matching product card
-- **Test Code:** [TC009_Search_existing_product_and_scrollhighlight_matching_product_card.py](./TC009_Search_existing_product_and_scrollhighlight_matching_product_card.py)
+#### Test TC009 Add product to cart directly from a catalog card
+- **Test Code:** [TC009_Add_product_to_cart_directly_from_a_catalog_card.py](./TC009_Add_product_to_cart_directly_from_a_catalog_card.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/c7ed5b4f-49d8-41eb-ab64-14460fc5fff7
+- **Status:** ✅ Passed
+- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
+---
+
+#### Test TC010 Register a new account and enter the app
+- **Test Code:** [TC010_Register_a_new_account_and_enter_the_app.py](./TC010_Register_a_new_account_and_enter_the_app.py)
 - **Test Error:** TEST FAILURE
 
-The homepage did not scroll to or highlight the product card after selecting the search suggestion.
+Registration did not complete — submitting the signup form did not log the user in or show an authenticated navbar.
 
 Observations:
-- After selecting the suggestion, the page remained at the top (hero image) instead of scrolling to the product.
-- No visual highlight or focus was applied to the product card for 'เฮอร์คิวลิส'.
-- The product exists in the DOM (id=product-19) but was not brought into view.
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/7dc876ab-35ab-4113-8003-8118f41b240e
+- After submitting the signup form multiple times the app remained on the signup/login page (no redirect to a home/profile page).
+- No authenticated user indicator (profile name or avatar) appeared in the navbar after submission.
+- A browser validation hint for the Email field was observed in earlier attempts which prevented successful submission.
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/4734ac79-dbca-4e22-96f8-ed83e4659bc9
 - **Status:** ❌ Failed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC010 Login and view wishlist with a saved item
-- **Test Code:** [TC010_Login_and_view_wishlist_with_a_saved_item.py](./TC010_Login_and_view_wishlist_with_a_saved_item.py)
+#### Test TC011 Authenticated user can access profile and see identity info and a logout action
+- **Test Code:** [TC011_Authenticated_user_can_access_profile_and_see_identity_info_and_a_logout_action.py](./TC011_Authenticated_user_can_access_profile_and_see_identity_info_and_a_logout_action.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/f512c23d-8a1b-478a-a403-d24aff12dfef
+- **Status:** ✅ Passed
+- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
+---
+
+#### Test TC012 Authenticated user can add a product to wishlist and see it on the wishlist page
+- **Test Code:** [TC012_Authenticated_user_can_add_a_product_to_wishlist_and_see_it_on_the_wishlist_page.py](./TC012_Authenticated_user_can_add_a_product_to_wishlist_and_see_it_on_the_wishlist_page.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/004ea3d2-efef-4685-9e69-b423d2af102e
+- **Status:** ✅ Passed
+- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
+---
+
+#### Test TC013 Authenticated user can update delivery info and see it persist after reload
+- **Test Code:** [TC013_Authenticated_user_can_update_delivery_info_and_see_it_persist_after_reload.py](./TC013_Authenticated_user_can_update_delivery_info_and_see_it_persist_after_reload.py)
 - **Test Error:** TEST BLOCKED
 
-The login form cannot be used because the email and password input fields and the login/submit control are not available as interactive elements on the login page. I cannot authenticate, so I cannot add a product to the wishlist or verify the wishlist page.
+The test cannot continue because the provided credentials did not produce a logged-in session.
 
 Observations:
-- The login page is visible but the email and password input fields and the submit button do not appear in the interactive element list.
-- Without interactive form controls I cannot log in, so I cannot proceed to add items to or verify the wishlist.
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/03336982-e55a-4d83-ad6b-5ff393964d78
+- After submitting the login form the page remained on the login screen.
+- No profile/user menu or redirect to an authenticated page appeared.
+- Three login attempts were made with the provided credentials.
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/5237958c-81d5-416c-88c0-0204611b7689
 - **Status:** BLOCKED
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC011 Create a new account and become signed in
-- **Test Code:** [TC011_Create_a_new_account_and_become_signed_in.py](./TC011_Create_a_new_account_and_become_signed_in.py)
-- **Test Error:** TEST BLOCKED
-
-The registration could not be completed because the application is preventing email delivery due to rate limiting.
-
-Observations:
-- The registration page displays the message 'email rate limit exceeded'.
-- The registration form is still shown and the navbar remains in an unauthenticated state.
-
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/5b9be72b-4f1c-4a9c-b3d2-89a30017d47c
-- **Status:** BLOCKED
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC012 Save payment slip after QR is displayed
-- **Test Code:** [TC012_Save_payment_slip_after_QR_is_displayed.py](./TC012_Save_payment_slip_after_QR_is_displayed.py)
-- **Test Error:** TEST BLOCKED
-
-The test cannot proceed because a standard user account could not be created and the provided non-admin credentials did not log in.
-
-Observations:
-- Registration submissions failed (an 'email rate limit exceeded' toast appeared and subsequent submits left the registration form visible with no confirmation).
-- Login with the non-admin credential (example@gmail.com / password123) was rejected.
-
-Provide a valid non-admin test account or resolve the registration/email rate-limit so I can continue the flow (add product → checkout → generate payment QR → trigger save-slip).
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/2168a17b-0661-45b5-abe8-01f350c52c4c
-- **Status:** BLOCKED
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC013 Reject login with invalid credentials
-- **Test Code:** [TC013_Reject_login_with_invalid_credentials.py](./TC013_Reject_login_with_invalid_credentials.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/bf9d616b-5b4a-467f-ba1e-eacbc00f5fea
+#### Test TC014 Filter catalog by category and show active state
+- **Test Code:** [TC014_Filter_catalog_by_category_and_show_active_state.py](./TC014_Filter_catalog_by_category_and_show_active_state.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/d172f213-7aac-4b42-85ac-cc9e1096ae13
 - **Status:** ✅ Passed
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
-#### Test TC014 View profile information after login
-- **Test Code:** [TC014_View_profile_information_after_login.py](./TC014_View_profile_information_after_login.py)
-- **Test Error:** TEST FAILURE
-
-Logging in did not work — the email and password were not accepted.
-
-Observations:
-- The login page displayed an authentication error 'อีเมลหรือรหัสผ่านไม่ถูกต้อง'.
-- The page remained on the login screen with the email and password fields still populated.
-- Two login submit attempts were made and neither redirected to a profile or authenticated view.
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/4d650559-6cd6-4039-b26d-1f440b101c4d
-- **Status:** ❌ Failed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC015 Remove product from wishlist and reach empty state
-- **Test Code:** [TC015_Remove_product_from_wishlist_and_reach_empty_state.py](./TC015_Remove_product_from_wishlist_and_reach_empty_state.py)
-- **Test Error:** TEST BLOCKED
-
-The test cannot continue because account registration and authentication for a normal user cannot be completed due to an email rate limiting error from the application.
-
-Observations:
-- After submitting the registration form the page displayed a visible message: 'email rate limit exceeded'.
-- A prior login attempt with example@gmail.com / password123 failed with authentication error.
-- Without creating or signing in as a normal user, the wishlist removal functionality cannot be exercised or verified.
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/48858dee-3b1a-4237-8e99-881c4670d3a9
-- **Status:** BLOCKED
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC016 Search-to-cart flow from highlighted result
-- **Test Code:** [TC016_Search_to_cart_flow_from_highlighted_result.py](./TC016_Search_to_cart_flow_from_highlighted_result.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/1d4fb78f-d1ae-436e-b225-54868588f9d0
+#### Test TC015 Guest can wishlist-toggle a product only by signing in
+- **Test Code:** [TC015_Guest_can_wishlist_toggle_a_product_only_by_signing_in.py](./TC015_Guest_can_wishlist_toggle_a_product_only_by_signing_in.py)
+- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/7660b746-8b77-4fce-818e-b01501c79e87/113054c6-b8fe-40de-a7b6-61b223060548
 - **Status:** ✅ Passed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC017 Cart sidebar open and close without losing items
-- **Test Code:** [TC017_Cart_sidebar_open_and_close_without_losing_items.py](./TC017_Cart_sidebar_open_and_close_without_losing_items.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/2a55da49-903c-4c74-bbfc-225fcac0e8ce
-- **Status:** ✅ Passed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC018 Wishlist page is protected for logged-out users
-- **Test Code:** [TC018_Wishlist_page_is_protected_for_logged_out_users.py](./TC018_Wishlist_page_is_protected_for_logged_out_users.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/cd037c52-6a47-4ced-be1c-1593841021c8
-- **Status:** ✅ Passed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC019 Protected profile route redirects to login when logged out
-- **Test Code:** [TC019_Protected_profile_route_redirects_to_login_when_logged_out.py](./TC019_Protected_profile_route_redirects_to_login_when_logged_out.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/30ecb7ee-f777-4363-95d6-0fe8cc4cee7a
-- **Status:** ✅ Passed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC020 Order creation requires delivery info validation
-- **Test Code:** [TC020_Order_creation_requires_delivery_info_validation.py](./TC020_Order_creation_requires_delivery_info_validation.py)
-- **Test Error:** TEST BLOCKED
-
-The feature could not be reached because I could not authenticate with a standard test account.
-
-Observations:
-- After submitting example@gmail.com / password123 the login page displayed 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' indicating invalid credentials.
-- I could not access authenticated pages (cart/checkout) because the login did not succeed.
-- No alternate non-admin test credentials were provided (an admin account exists but must not be used).
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/e62203cf-7821-426e-a31e-06cec47b7e63
-- **Status:** BLOCKED
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC021 Cart persists after page refresh within the same session
-- **Test Code:** [TC021_Cart_persists_after_page_refresh_within_the_same_session.py](./TC021_Cart_persists_after_page_refresh_within_the_same_session.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/f83326bd-0790-437e-b189-df34b2c5e641
-- **Status:** ✅ Passed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC022 Logout is idempotent from profile
-- **Test Code:** [TC022_Logout_is_idempotent_from_profile.py](./TC022_Logout_is_idempotent_from_profile.py)
-- **Test Error:** TEST BLOCKED
-
-The test cannot proceed because the standard test credentials do not authenticate, preventing access to the profile page and logout flow.
-
-Observations:
-- The login form shows the error message "อีเมลหรือรหัสผ่านไม่ถูกต้อง" (email or password incorrect).
-- The Email and Password fields are populated with example@gmail.com / password123 after submit attempts.
-- Login was attempted 2 times but authentication did not succeed, so the profile/logout verification cannot be performed.
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/b8393026-108a-4b23-82b7-d45fdd8c96af
-- **Status:** BLOCKED
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC023 Validate required fields on login
-- **Test Code:** [TC023_Validate_required_fields_on_login.py](./TC023_Validate_required_fields_on_login.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/9882143a-a5ed-4821-acc9-c89310d9c5fb
-- **Status:** ✅ Passed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC024 Validate required fields on registration
-- **Test Code:** [TC024_Validate_required_fields_on_registration.py](./TC024_Validate_required_fields_on_registration.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/d6b9b06c-1abe-4b4f-b22b-c9f44e735e26
-- **Status:** ✅ Passed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC025 Search with no matches shows no-results state
-- **Test Code:** [TC025_Search_with_no_matches_shows_no_results_state.py](./TC025_Search_with_no_matches_shows_no_results_state.py)
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/e47ff5a5-9bf2-448e-a72d-dafde6abace6
-- **Status:** ✅ Passed
-- **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
----
-
-#### Test TC026 Profile page does not expose admin/dashboard content to non-admin users
-- **Test Code:** [TC026_Profile_page_does_not_expose_admindashboard_content_to_non_admin_users.py](./TC026_Profile_page_does_not_expose_admindashboard_content_to_non_admin_users.py)
-- **Test Error:** TEST BLOCKED
-
-Unable to authenticate with the provided standard user credentials, so the profile cannot be verified.
-
-Observations:
-- The login page remained on /auth/login and displayed 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' (email or password incorrect).
-- No navigation to a user profile or dashboard occurred, so admin-only sections could not be checked.
-- **Test Visualization and Result:** https://www.testsprite.com/dashboard/mcp/tests/4ad5c6fd-d940-4079-9605-0e59a4cdbcdd/76358f7b-6ee5-4d4a-9bb7-0d50f86126d5
-- **Status:** BLOCKED
 - **Analysis / Findings:** {{TODO:AI_ANALYSIS}}.
 ---
 
 
 ## 3️⃣ Coverage & Matching Metrics
 
-- **57.69** of tests passed
+- **86.67** of tests passed
 
 | Requirement        | Total Tests | ✅ Passed | ❌ Failed  |
 |--------------------|-------------|-----------|------------|

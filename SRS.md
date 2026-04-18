@@ -53,8 +53,11 @@
 
 ### 2.1 User Authentication & Profile (ระบบโปรไฟล์และความปลอดภัย)
 
-- **Registration/Login:** เข้าสู่ระบบและสมัครสมาชิกด้วยอีเมลรหัสผ่าน และระบบ Google Single Sign-On (OAuth) ผ่าน Supabase Auth
-- **Login Flow UX (Redirect Persistence):** รองรับระบบส่งกลับไปยังหน้าล่าสุดก่อนถูกบล็อกสิทธิ์ (เช่น ส่งไปชำระเงิน) ผ่านพารามิเตอร์ `?next=/payment` ผสมผสานกับการประทับค่าลง `sessionStorage` ป้องกันปัญหาตกหล่นหากผู้ใช้ออกจากหน้าแอปไปหรือพิมพ์รหัสผ่านผิดหลายครั้ง
+- **Registration/Login/Recovery:** 
+  - เข้าสู่ระบบและสมัครสมาชิกด้วยอีเมลรหัสผ่าน และระบบ Google Single Sign-On (OAuth) ผ่าน Supabase Auth
+  - สมัครสมาชิกใหม่พร้อมระบบรอตรวจสอบ (Email Confirmation View) ป้องกันการนำกลับไปหน้าแรกทันทีเพื่อเสริม UX ให้ผู้ใช้งานไปยืนยันตัวตนในอีเมล
+  - ระบบกู้คืนรหัสผ่าน (Forgot Password / Reset Password) แบบ Secure Flow เต็มรูปแบบ (อีเมลลิงก์ใช้งานได้ครั้งเดียว)
+- **Login Flow UX (Redirect Persistence):** รองรับระบบส่งกลับไปยังหน้าล่าสุดก่อนถูกบล็อกสิทธิ์ (เช่น ส่งไปชำระเงิน) ผ่านพารามิเตอร์ `?next=/payment` ผสมผสานกับการประทับค่าลง `sessionStorage` ภายใต้โหมด `useEffect` (Safe render) เพื่อป้องกันปัญหา Render phase infinite looping
 - **User Profiles:** เปลี่ยนแปลงชื่อ (Username) และรูปโปรไฟล์ (Avatar) ได้
 - **Two-Factor Authentication (2FA):**
   - ระบบยืนยันตัวตนแบบ 2 ขั้นตอน (TOTP 6 หลัก) พิเศษสำหรับบัญชี `role: admin`
@@ -340,6 +343,8 @@ backend/src/
 - **Aggressive Garbage Collection:** ลบไฟล์ขยะที่ไม่ได้ใช้จากช่วงแปรเปลี่ยน (Dead Code) อาทิ Package `promptpay-qr` ฝั่ง Frontend, ไฟล์ทดสอบ `.sql` ดัมมี่, สคริปต์ Python โบราณสำหรับจัดการฐานข้อมูล, และไฟล์ log ค้างจ่าย ออกทั้งหมดเพื่อให้พื้นที่เก็บรักษาสะอาดหมดจดและพร้อมต่อยอดฟีเจอร์ใหม่
 - **Differentiated 2FA Enforcement Strategy**: ปรับแก้ลอจิกการร้องขอ 2FA สำหรับฝั่งแอดมิน โดยผ่อนปรนให้การอ่านข้อมูล (GET / Read Operations) เช่น ดูยอดขาย (Analytics) หรือรายการสั่งซื้อ ไม่ต้องยืนยัน 2FA ทำให้การโหลดหน้า Dashboard เข้าใช้งานได้อย่างลื่นไหล ในขณะที่จำกัดการใส่ 2FA เฉพาะการกระทำเปลี่ยนแปลงข้อมูล (Mutation) อย่างการแก้ไขสินค้าหรือล็อกออเดอร์
 - **Search Navigation Pattern (UX Refinement)**: ปรับปรุงระบบช่องค้นหาสินค้าด้านบน (Global Search) ให้เน้นแสดงผลแบบ Jump & Scroll — เมื่อค้นเจอและคลิกที่สินค้า ระบบจะไม่พากระโดดไปหน้า Detail แต่อัตโนมัติพากลับไปหน้า Home (`/`) และเลื่อนลงไปหาสินค้านั้นพร้อมระบบ Animation Highlight จุดสนใจให้โดดเด่นขึ้น
+- **React Render-Phase Safe Execution**: แก้ไขการเข้าสู่ Infinite rendering loop (`Maximum update depth exceeded`) บนหน้า Auth Login / Register ด้วยการย้ายตัวแปร `sessionStorage` และ State updates ทั้งหมดเข้าไปอยู่ภายในบล็อก `useEffect` ตามมาตรฐาน Strict Mode ของ React 19 อย่างเคร่งครัด
+- **Auth Recovery Clean Implicit Flow**: ใช้มาตรการส่ง URL `#access_token` ในการตั้งรหัสผ่านใหม่ เพื่อให้ `@supabase/ssr` ดัก Token ก่อนถึง `/auth/callback` และรับรองสิทธิ์ Session อัตโนมัติที่หน้า `/auth/reset-password` ปฏิเสธปัญหาการ Redirect ตกหล่นของผู้ใช้ที่เพิ่งคลิกอีเมล
 
 ---
 

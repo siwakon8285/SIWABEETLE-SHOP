@@ -24,25 +24,31 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [isInAppBrowser, setIsInAppBrowser] = useState(false);
+  const [nextUrl, setNextUrl] = useState('/');
 
   useEffect(() => {
-    const ua = navigator.userAgent || navigator.vendor || (window as any).opera;
+    const ua = navigator.userAgent || navigator.vendor || (window as Window & typeof globalThis & { opera?: string }).opera;
     if (ua && (ua.includes('FBAN') || ua.includes('FBAV') || ua.includes('Line') || ua.includes('Instagram'))) {
       setIsInAppBrowser(true);
     }
   }, []);
 
-  // Persist redirect destination across navigations within the login page.
-  // If ?next= is present, store it. Otherwise, use the stored value as fallback.
-  const nextParam = searchParams.get('next');
-  const nextUrl = (() => {
-    const safeNext = sanitizeNextPath(nextParam);
-    if (nextParam) {
-      sessionStorage.setItem('loginRedirectTo', safeNext);
-      return safeNext;
+  // Persist redirect destination safely using useEffect to avoid render phase side-effects
+  useEffect(() => {
+    try {
+      const nextParam = searchParams.get('next');
+      const safeNext = sanitizeNextPath(nextParam);
+      if (nextParam) {
+        sessionStorage.setItem('loginRedirectTo', safeNext);
+        setNextUrl(safeNext);
+      } else {
+        const storedNext = sessionStorage.getItem('loginRedirectTo');
+        setNextUrl(sanitizeNextPath(storedNext));
+      }
+    } catch {
+      setNextUrl('/'); // Fallback if browser blocks sessionStorage
     }
-    return sanitizeNextPath(sessionStorage.getItem('loginRedirectTo'));
-  })();
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +76,12 @@ function LoginForm() {
       retries++;
     }
 
-    sessionStorage.removeItem('loginRedirectTo');
+    try {
+      sessionStorage.removeItem('loginRedirectTo');
+    } catch {
+      // Ignore storage errors
+    }
+    
     showToast('เข้าสู่ระบบสำเร็จ!');
     router.push(nextUrl);
     setLoading(false);
@@ -116,6 +127,11 @@ function LoginForm() {
               >
                 <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
               </button>
+            </div>
+            <div className="text-right mt-[8px]">
+              <Link href="/auth/forgot-password" className="text-[#a4c98f] text-[0.85rem] hover:text-white transition-colors duration-300">
+                ลืมรหัสผ่าน?
+              </Link>
             </div>
           </div>
 
