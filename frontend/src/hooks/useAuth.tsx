@@ -76,11 +76,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // Intercept and suppress Supabase's internal AuthApiError logs for expired refresh tokens
+    // which occur during background refresh attempts to keep the sign-out fully silent.
+    if (typeof window !== 'undefined') {
+      const originalConsoleError = console.error;
+      console.error = (...args: any[]) => {
+        const err = args[0];
+        if (err && err.name === 'AuthApiError' && typeof err.message === 'string' && err.message.includes('Refresh Token')) {
+          return; // Suppress silently
+        }
+        originalConsoleError.apply(console, args);
+      };
+    }
+
     // Get initial session — handle stale refresh tokens gracefully
     supabase.auth.getSession().then(({ data: { session }, error }) => {
       if (error) {
         // Invalid or expired refresh token — clear session silently
-        console.warn('Session expired or invalid, clearing auth state:', error.message);
         supabase.auth.signOut().catch(() => {});
         setSession(null);
         setUser(null);
