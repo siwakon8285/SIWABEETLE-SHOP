@@ -128,6 +128,11 @@ export default function Header() {
     setSearchOpen(false);
     setQuery('');
     
+    // Dispatch reset event so that homepage category filter is reset to 'all'
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('resetFilter'));
+    }
+
     // Instead of navigating to product detail, scroll to it on the home page
     if (pathname === '/') {
       setTimeout(() => {
@@ -196,8 +201,14 @@ export default function Header() {
                         if (e.key === 'Escape') setSearchOpen(false);
                         if (e.key === 'Enter' && query.trim()) {
                           setSearchOpen(false);
+                          
+                          if (typeof window !== 'undefined') {
+                            window.dispatchEvent(new Event('resetFilter'));
+                          }
+                          
+                          const text = query.trim();
                           setQuery('');
-                          router.push(`/?search=${encodeURIComponent(query.trim())}`);
+                          router.push(`/?search=${encodeURIComponent(text)}`);
                         }
                       }} />
                     {query && (
