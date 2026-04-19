@@ -33,7 +33,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         try { setWishlist(JSON.parse(saved)); } catch { /* ignore */ }
       }
     }
-  }, [user]);
+  }, [user?.id]); // Use explicit primitive ID to avoid infinite re-render looping
 
   const isInWishlist = useCallback((productId: number) => wishlist.includes(productId), [wishlist]);
 

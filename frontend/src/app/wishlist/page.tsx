@@ -21,7 +21,7 @@ export default function WishlistPage() {
 
   useEffect(() => {
     if (!loading && !user) router.push('/auth/login');
-  }, [user, loading, router]);
+  }, [user?.id, loading, router]);
 
   useEffect(() => {
     fetchProducts().then(all => {

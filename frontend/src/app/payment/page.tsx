@@ -73,7 +73,7 @@ export default function PaymentPage() {
       };
       checkDelivery();
     }
-  }, [user, loading, router, showToast]);
+  }, [user?.id, loading, router, showToast]);
 
   if (loading || !user || cartLoading || checkingDelivery) {
     return <div className="min-h-[60vh] flex items-center justify-center"><div className="spinner"></div></div>;

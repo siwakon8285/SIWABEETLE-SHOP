@@ -40,7 +40,7 @@ export default function Header() {
     if (!user) return;
     const data = await fetchAppNotifications();
     setNotifications(data);
-  }, [user]);
+  }, [user?.id]); // Use primitive ID to prevent infinite fetch loop
 
   useEffect(() => {
     loadNotifications();
@@ -71,7 +71,7 @@ export default function Header() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, profile?.role]);
+  }, [user?.id, profile?.role]);
 
   // Close notification dropdown on outside click
   useEffect(() => {
