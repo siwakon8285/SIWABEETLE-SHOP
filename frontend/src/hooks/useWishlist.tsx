@@ -61,7 +61,8 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         });
       }
     }
-  }, [isInWishlist, user, wishlist]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   return (
     <WishlistContext.Provider value={{ wishlist, isInWishlist, toggleWishlist }}>

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useRef, useCallback, useMemo, ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types';
 import type { User, Session } from '@supabase/supabase-js';
@@ -27,7 +27,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const refreshProfile = async () => {
+  // Track previous user ID to prevent unnecessary setUser calls
+  const prevUserIdRef = useRef<string | null>(null);
+  // Guard against concurrent refreshProfile calls
+  const isRefreshingRef = useRef(false);
+
+  const refreshProfile = useCallback(async () => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
     try {
       const { data: { user: currentUser } } = await supabase.auth.getUser();
       if (!currentUser) { setProfile(null); return; }
@@ -45,8 +52,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('Profile refresh error:', err);
       setProfile(null);
+    } finally {
+      isRefreshingRef.current = false;
     }
-  };
+  }, []);
 
   const updateAvatar = async (base64: string): Promise<boolean> => {
     if (!user) return false;
@@ -105,7 +114,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       setSession(session);
-      setUser(session?.user ?? null);
+      const newUserId = session?.user?.id ?? null;
+      if (newUserId !== prevUserIdRef.current) {
+        prevUserIdRef.current = newUserId;
+        setUser(session?.user ?? null);
+      }
       if (session?.user) {
         refreshProfile();
       }
@@ -139,11 +152,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        refreshProfile();
-      } else {
-        setProfile(null);
+      const newUserId = session?.user?.id ?? null;
+      // Only update user state when the actual user identity changes
+      if (newUserId !== prevUserIdRef.current) {
+        prevUserIdRef.current = newUserId;
+        setUser(session?.user ?? null);
+        if (session?.user) {
+          refreshProfile();
+        } else {
+          setProfile(null);
+        }
       }
     });
 
@@ -184,8 +202,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   };
 
+  // Memoize context value to prevent unnecessary consumer re-renders
+  const contextValue = useMemo(() => ({
+    user, profile, session, loading,
+    signIn, signUp, signOut, refreshProfile,
+    updateAvatar, updateUsername, signInWithGoogle,
+  }), [user, profile, session, loading, refreshProfile]);
+
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, signIn, signUp, signOut, refreshProfile, updateAvatar, updateUsername, signInWithGoogle }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

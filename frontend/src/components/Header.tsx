@@ -43,9 +43,10 @@ export default function Header() {
   }, [user?.id]); // Use primitive ID to prevent infinite fetch loop
 
   useEffect(() => {
+    if (!user?.id) return;
     loadNotifications();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]); // trigger ตาม user เท่านั้น
+  }, [user?.id]);
 
   // Supabase Realtime subscription
   useEffect(() => {
