@@ -44,7 +44,8 @@ export default function Header() {
 
   useEffect(() => {
     loadNotifications();
-  }, [loadNotifications]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]); // trigger ตาม user เท่านั้น
 
   // Supabase Realtime subscription
   useEffect(() => {
