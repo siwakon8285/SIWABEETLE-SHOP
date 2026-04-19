@@ -31,14 +31,15 @@
 - **Framework:** Rust + Axum 0.7
 - **Runtime:** Tokio
 - **Database ORM:** SQLx 0.8 (PostgreSQL driver)
+- **Caching Layer:** Upstash Redis (ผ่าน Crate `redis` รองรับ TLS `rediss://`) แบบ Optional Failsafe
 - **Authentication:** JWT Verification (รองรับ ES256 + HS256), 2FA (TOTP via `totp-rs`)
 - **HTTP Client:** `reqwest` 0.13 (สำหรับเชื่อมต่อ Supabase JWKS + Storage Upload)
 - **Security:** 
   - CORS อนุญาตเฉพาะ `ALLOWED_ORIGINS`
   - Rate Limiting 2 ชั้น (Global 100/min, Sensitive 20/min per IP) ผ่าน `governor` + `dashmap`
-  - API Security Headers (`X-Content-Type-Options`, `X-Frame-Options`)
+  - API Security Headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`)
   - Strict RLS Lockdown
-- **Deployment:** Render(หรือรันแบบ Localhost)
+- **Deployment:** Render (หรือรันแบบ Localhost)
 
 ### 1.3 Database & BaaS (ฐานข้อมูลและคลาวด์)
 
@@ -153,6 +154,12 @@
 - **Remote Image Config:** เพิ่ม `images.remotePatterns` ใน `next.config.ts` สำหรับ Supabase Storage
 - **Payment Skeleton (`loading.tsx`):** Shimmer animation แสดงทันทีก่อน page JS โหลดเสร็จ ลด perceived load time
 - **Cart Hydration Guard (`cartLoading`):** ป้องกัน "ไม่มีสินค้า" flash ระหว่างโหลด cart จาก localStorage
+
+### 3.3 Redis Caching Strategy
+
+- **Two-Tier JWKS Caching:** แคช Public Key ของ Supabase ไว้สองระดับคือ 1) Memory (ไม่มี I/O delay) 2) Redis (ใช้ร่วมกันทั่วทั้งคลัสเตอร์) ลดการยิง HTTP ไป Supabase `jwks.json` ตอน Verify Token 
+- **Product Catalog Cache:** เก็บข้อมูลสินค้าหน้าแรก แยกแยะตามโหมด `all`, `category:{name}`, และ `id:{uuid}` มี TTL สูงสุด 5 นาที เพื่อลดภาระของ PostgreSQL ในหน้าเว็บไซต์ที่มีผู้เยี่ยมชมมากที่สุด
+- **Optional Failsafe Architecture:** โค้ดถูกออกแบบให้ Redis เป็นเพียง `Option<ConnectionManager>` หาก Server ไม่สารมารถเชื่อมต่อ Redis ได้ ไม่ว่ากรณีใด ระบบจะแค่แสดง Warning แล้วข้ามการดึง/เขียนข้อมูล Redis โดยอัตโนมัติ ทำให้เว็บสามารถทำงานต่อได้ 100% โดยไม่ล่ม (Panic)
 
 ---
 
@@ -345,6 +352,7 @@ backend/src/
 - **Search Navigation Pattern (UX Refinement)**: ปรับปรุงระบบช่องค้นหาสินค้าด้านบน (Global Search) ให้เน้นแสดงผลแบบ Jump & Scroll — เมื่อค้นเจอและคลิกที่สินค้า ระบบจะไม่พากระโดดไปหน้า Detail แต่อัตโนมัติพากลับไปหน้า Home (`/`) และเลื่อนลงไปหาสินค้านั้นพร้อมระบบ Animation Highlight จุดสนใจให้โดดเด่นขึ้น
 - **React Render-Phase Safe Execution**: แก้ไขการเข้าสู่ Infinite rendering loop (`Maximum update depth exceeded`) บนหน้า Auth Login / Register ด้วยการย้ายตัวแปร `sessionStorage` และ State updates ทั้งหมดเข้าไปอยู่ภายในบล็อก `useEffect` ตามมาตรฐาน Strict Mode ของ React 19 อย่างเคร่งครัด
 - **Auth Recovery Clean Implicit Flow**: ใช้มาตรการส่ง URL `#access_token` ในการตั้งรหัสผ่านใหม่ เพื่อให้ `@supabase/ssr` ดัก Token ก่อนถึง `/auth/callback` และรับรองสิทธิ์ Session อัตโนมัติที่หน้า `/auth/reset-password` ปฏิเสธปัญหาการ Redirect ตกหล่นของผู้ใช้ที่เพิ่งคลิกอีเมล
+- **Seamless Frontend Architecture Compliance**: ป้องกันการทะลุ Backend โดยตรง (Bypass) ของ Frontend ผ่าน Supabase Client (`supabase.from(..)`) ข้อมูลทั้งหมดอย่าง Products และ Profile ถูกเปลี่ยนการเชื่อมโยงให้ยิง HTTP ผ่าน `/api/v1/..` (Rust) คืนสมดุลการอัปเดตแคช (Redis Cache Invalidation) เข้ากระแสข้อมูลหลักของ Clean Architecture ทุกประการ
 
 ---
 
@@ -372,6 +380,7 @@ backend/src/
 | `PORT` | Server port (default: 8080) |
 | `PROMPTPAY_PHONE` | เบอร์โทรศัพท์ PromptPay สำหรับรับชำระเงิน |
 | `TOTP_ENCRYPTION_KEY` | AES-256-GCM 32-byte hex key สำหรับเข้ารหัส `totp_secret` |
+| `REDIS_URL` | (Optional) URL สำหรับเชื่อม Upstash Redis (เช่น `rediss://...`) |
 
 ### Frontend (.env.local)
 | Variable | Description |
@@ -412,6 +421,7 @@ backend/src/
 | `uuid` | 1 |
 | `rust_decimal` | 1 |
 | `base64` | 0.22.1 |
+| `redis` | 0.25.4 |
 
 
 ---

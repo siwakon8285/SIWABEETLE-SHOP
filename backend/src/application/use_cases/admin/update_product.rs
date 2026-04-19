@@ -3,14 +3,17 @@ use rust_decimal::Decimal;
 use crate::domain::entities::product::Product;
 use crate::domain::repositories::admin_repository::AdminRepository;
 use crate::errors::AppError;
+use redis::aio::ConnectionManager;
+use crate::application::cache;
 
 pub struct UpdateProductUseCase<R: AdminRepository> {
     repo: R,
+    redis: Option<ConnectionManager>,
 }
 
 impl<R: AdminRepository> UpdateProductUseCase<R> {
-    pub fn new(repo: R) -> Self {
-        Self { repo }
+    pub fn new(repo: R, redis: Option<ConnectionManager>) -> Self {
+        Self { repo, redis }
     }
 
     pub async fn execute(
@@ -45,6 +48,16 @@ impl<R: AdminRepository> UpdateProductUseCase<R> {
             .ok_or_else(|| AppError::NotFound("Product not found".to_string()))?;
 
         self.repo.log_action(admin_id, "update_product", "product", &product_id.to_string(), serde_json::json!({"updates": "partial_update"})).await?;
+
+        let product_key = format!("products:id:{}", product_id);
+        cache::invalidate(&self.redis, &[
+            "products:all",
+            "products:category:ตัวเต็มวัย",
+            "products:category:ตัวอ่อน",
+            "products:category:อุปกรณ์",
+            "products:category:ชุดเพาะพันธุ์",
+            &product_key,
+        ]).await;
 
         Ok(product)
     }

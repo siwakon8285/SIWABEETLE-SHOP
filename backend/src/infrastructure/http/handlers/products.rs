@@ -21,7 +21,7 @@ pub async fn list_products(
     Query(params): Query<ProductQuery>,
 ) -> Result<Json<ApiResponse<Vec<Product>>>, AppError> {
     let repo = ProductDb::new(Arc::new(state.pool.clone()));
-    let use_case = ListProductsUseCase::new(repo);
+    let use_case = ListProductsUseCase::new(repo, state.redis.clone());
 
     let products = use_case.execute(params.category).await?;
 
@@ -34,9 +34,10 @@ pub async fn get_product(
     Path(id): Path<i32>,
 ) -> Result<Json<ApiResponse<Product>>, AppError> {
     let repo = ProductDb::new(Arc::new(state.pool.clone()));
-    let use_case = GetProductUseCase::new(repo);
+    let use_case = GetProductUseCase::new(repo, state.redis.clone());
 
     let product = use_case.execute(id).await?;
     
     Ok(Json(ApiResponse::success(product)))
 }
+

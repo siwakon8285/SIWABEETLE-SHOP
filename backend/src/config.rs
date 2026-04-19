@@ -12,6 +12,7 @@ pub struct AppConfig {
     pub allowed_origins: String,
     pub host: String,
     pub port: u16,
+    pub redis_url: Option<String>,
 }
 
 impl AppConfig {
@@ -40,6 +41,7 @@ impl AppConfig {
                 .unwrap_or_else(|_| "8080".to_string())
                 .parse()
                 .expect("PORT must be a valid number"),
+            redis_url: std::env::var("REDIS_URL").ok(),
         }
     }
 }

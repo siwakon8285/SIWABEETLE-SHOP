@@ -140,7 +140,7 @@ pub async fn update_stock(
 ) -> Result<Json<ApiResponse<Product>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
-    let use_case = UpdateStockUseCase::new(repo);
+    let use_case = UpdateStockUseCase::new(repo, state.redis.clone());
     let product = use_case.execute(auth.user_id, id, req.stock).await?;
     Ok(Json(ApiResponse::success(product)))
 }
@@ -172,7 +172,7 @@ pub async fn admin_create_product(
     let additional_info = req.get("additional_info").and_then(|v| v.as_str()).unwrap_or("");
 
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
-    let use_case = CreateProductUseCase::new(repo);
+    let use_case = CreateProductUseCase::new(repo, state.redis.clone());
     
     let cmd = crate::application::use_cases::admin::create_product::CreateProductCommand {
         admin_id: auth.user_id,
@@ -211,7 +211,7 @@ pub async fn admin_update_product(
     }
 
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
-    let use_case = UpdateProductUseCase::new(repo);
+    let use_case = UpdateProductUseCase::new(repo, state.redis.clone());
     let product = use_case.execute(auth.user_id, id, &req).await?;
 
     Ok(Json(ApiResponse::success(product)))
@@ -226,7 +226,7 @@ pub async fn admin_delete_product(
 ) -> Result<Json<ApiResponse<bool>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
-    let use_case = DeleteProductUseCase::new(repo);
+    let use_case = DeleteProductUseCase::new(repo, state.redis.clone());
     let result = use_case.execute(auth.user_id, id).await?;
     Ok(Json(ApiResponse::success(result)))
 }

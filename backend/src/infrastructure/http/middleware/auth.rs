@@ -4,20 +4,56 @@ use axum::{
 };
 use jsonwebtoken::{decode, decode_header, DecodingKey, Validation, Algorithm};
 use uuid::Uuid;
-use tokio::sync::OnceCell;
+use redis::AsyncCommands;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use crate::domain::entities::profile::Claims;
 
 use crate::AppState;
 
-/// Cached JWKS decoding key for ES256 verification
-static JWKS_DECODING_KEY: OnceCell<DecodingKey> = OnceCell::const_new();
+/// In-memory JWKS cache entry with expiry
+struct JwksCacheEntry {
+    key: DecodingKey,
+    fetched_at: Instant,
+}
 
-/// Fetch the JWKS from Supabase and extract the ES256 public key
-async fn get_jwks_key(supabase_url: &str) -> Result<&'static DecodingKey, StatusCode> {
-    JWKS_DECODING_KEY.get_or_try_init(|| async {
+/// Two-tier JWKS cache: in-memory (fast) + Redis (shared across instances)
+static JWKS_CACHE: Mutex<Option<JwksCacheEntry>> = Mutex::new(None);
+const JWKS_TTL: Duration = Duration::from_secs(3600); // 1 hour
+const JWKS_REDIS_KEY: &str = "jwks:supabase";
+
+/// Fetch the JWKS key with two-tier caching: Memory → Redis → Supabase HTTP
+async fn get_jwks_key(supabase_url: &str, redis: &Option<redis::aio::ConnectionManager>) -> Result<DecodingKey, StatusCode> {
+    // Tier 1: Check in-memory cache (no I/O, sub-microsecond)
+    {
+        let cache = JWKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(entry) = cache.as_ref() {
+            if entry.fetched_at.elapsed() < JWKS_TTL {
+                return Ok(entry.key.clone());
+            }
+            tracing::debug!("JWKS in-memory cache expired");
+        }
+    }
+
+    // Tier 2: Check Redis cache (shared between instances, skipped if Redis unavailable)
+    let cached_jwk: Option<String> = if let Some(redis) = redis.as_ref() {
+        let mut conn = redis.clone();
+        conn.get(JWKS_REDIS_KEY).await.ok()
+    } else {
+        None
+    };
+
+    let jwk_value: serde_json::Value = if let Some(ref json_str) = cached_jwk {
+        tracing::debug!("JWKS Cache HIT (Redis)");
+        serde_json::from_str(json_str).map_err(|e| {
+            tracing::error!("Failed to parse cached JWK from Redis: {:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?
+    } else {
+        // Tier 3: Fetch from Supabase (HTTP call)
+        tracing::info!("JWKS Cache MISS — fetching from Supabase");
         let jwks_url = format!("{}/auth/v1/.well-known/jwks.json", supabase_url);
-        tracing::info!("Fetching JWKS from: {}", jwks_url);
 
         let client = reqwest::Client::new();
         let resp = client.get(&jwks_url).send().await.map_err(|e| {
@@ -30,29 +66,48 @@ async fn get_jwks_key(supabase_url: &str) -> Result<&'static DecodingKey, Status
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
-        tracing::debug!("JWKS response: {:?}", jwks);
-
-        // Get the first key from JWKS
-        let key = jwks["keys"].as_array()
+        let key_value = jwks["keys"].as_array()
             .and_then(|keys| keys.first())
             .ok_or_else(|| {
                 tracing::error!("No keys found in JWKS");
                 StatusCode::INTERNAL_SERVER_ERROR
-            })?;
+            })?
+            .clone();
 
-        let jwk: jsonwebtoken::jwk::Jwk = serde_json::from_value(key.clone()).map_err(|e| {
-            tracing::error!("Failed to parse JWK: {:?}", e);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+        // Store in Redis with 1-hour TTL (if available)
+        if let Some(redis) = redis.as_ref() {
+            if let Ok(json_str) = serde_json::to_string(&key_value) {
+                let mut conn = redis.clone();
+                let _: Result<(), _> = conn.set_ex(JWKS_REDIS_KEY, &json_str, 3600u64).await;
+                tracing::debug!("JWKS stored in Redis cache (TTL=1h)");
+            }
+        }
 
-        let decoding_key = DecodingKey::from_jwk(&jwk).map_err(|e| {
-            tracing::error!("Failed to create DecodingKey from JWK: {:?}", e);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+        key_value
+    };
 
-        tracing::info!("Successfully loaded ES256 public key from JWKS");
-        Ok(decoding_key)
-    }).await
+    // Parse JWK → DecodingKey
+    let jwk: jsonwebtoken::jwk::Jwk = serde_json::from_value(jwk_value).map_err(|e| {
+        tracing::error!("Failed to parse JWK: {:?}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
+    let decoding_key = DecodingKey::from_jwk(&jwk).map_err(|e| {
+        tracing::error!("Failed to create DecodingKey from JWK: {:?}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
+    // Update in-memory cache
+    {
+        let mut cache = JWKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        *cache = Some(JwksCacheEntry {
+            key: decoding_key.clone(),
+            fetched_at: Instant::now(),
+        });
+    }
+
+    tracing::info!("JWKS key refreshed and cached");
+    Ok(decoding_key)
 }
 
 /// Extracted authenticated user from JWT token
@@ -103,10 +158,10 @@ impl FromRequestParts<AppState> for AuthUser
 
             // Decode and validate based on algorithm
             let token_data = match algorithm {
-                // Asymmetric algorithms - use JWKS public key
+                // Asymmetric algorithms - use JWKS public key (cached in Memory + Redis)
                 Algorithm::ES256 | Algorithm::ES384 => {
-                    let key = get_jwks_key(&state.config.supabase_url).await?;
-                    decode::<Claims>(token, key, &validation)
+                    let key = get_jwks_key(&state.config.supabase_url, &state.redis).await?;
+                    decode::<Claims>(token, &key, &validation)
                 }
                 // Symmetric algorithms - use JWT secret
                 Algorithm::HS256 | Algorithm::HS384 | Algorithm::HS512 => {

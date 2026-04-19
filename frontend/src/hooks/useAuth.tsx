@@ -32,18 +32,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data: { user: currentUser } } = await supabase.auth.getUser();
       if (!currentUser) { setProfile(null); return; }
 
-      // Fetch profile directly from Supabase (bypass backend)
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', currentUser.id)
-        .single();
+      // Fetch profile using the backend API
+      const { fetchProfile } = await import('@/lib/api');
+      const profileData = await fetchProfile();
 
-      if (error) {
-        console.error('Profile fetch error:', error);
+      if (!profileData) {
+        console.error('Profile fetch error from API');
         setProfile(null);
       } else {
-        setProfile(data as Profile);
+        setProfile(profileData);
       }
     } catch (err) {
       console.error('Profile refresh error:', err);
@@ -80,9 +77,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // which occur during background refresh attempts to keep the sign-out fully silent.
     if (typeof window !== 'undefined') {
       const originalConsoleError = console.error;
-      console.error = (...args: any[]) => {
-        const err = args[0];
-        if (err && err.name === 'AuthApiError' && typeof err.message === 'string' && err.message.includes('Refresh Token')) {
+      console.error = (...args: unknown[]) => {
+        const err = args[0] as Record<string, unknown> | string | undefined | null;
+        // Handle both Error objects and plain strings
+        const isAuthApiError = err && (
+          (typeof err === 'object' && err.name === 'AuthApiError' && typeof err.message === 'string' && err.message.includes('Refresh Token')) ||
+          (typeof err === 'string' && err.includes('AuthApiError') && err.includes('Refresh Token')) ||
+          (typeof err === 'object' && typeof err.message === 'string' && err.message.includes('Refresh Token Not Found'))
+        );
+        
+        if (isAuthApiError) {
           return; // Suppress silently
         }
         originalConsoleError.apply(console, args);

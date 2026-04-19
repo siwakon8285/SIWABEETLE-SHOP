@@ -30,7 +30,7 @@ dotenvy = "0.15"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 rand = "0.8"
-rust_decimal = { version = "1", features = ["serde-with-str"] }
+rust_decimal = { version = "1", features = ["serde-with-float"] }
 reqwest = { version = "0.13.2", default-features = false, features = ["json", "rustls"] }
 governor = { version = "0.8", features = ["std"] }
 dashmap = "6"
@@ -41,3 +41,4 @@ base64 = "0.22.1"
 totp-rs = { version = "5.7.0", features = ["gen_secret", "qr"] }
 aes-gcm = "0.10.3"
 async-trait = "0.1.89"
+redis = { version = "0.25.4", features = ["tokio-rustls-comp", "connection-manager"] }

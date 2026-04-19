@@ -39,10 +39,28 @@ async fn main() {
 
     tracing::info!("Connected to database");
 
+    // Redis connection (optional — graceful degradation if unavailable)
+    let redis = if let Some(ref redis_url) = config.redis_url {
+        match crate::infrastructure::services::redis_client::create_redis_client(redis_url).await {
+            Ok(conn) => {
+                tracing::info!("Connected to Upstash Redis");
+                Some(conn)
+            }
+            Err(e) => {
+                tracing::warn!("Redis unavailable ({:?}), running without cache", e);
+                None
+            }
+        }
+    } else {
+        tracing::info!("REDIS_URL not set, running without cache");
+        None
+    };
+
     // Build shared application state
     let app_state = AppState {
         pool,
         config: Arc::new(config.clone()),
+        redis,
     };
 
     // Build router
