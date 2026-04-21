@@ -74,21 +74,21 @@ impl AppNotificationRepository for AppNotificationDb {
     }
 
     async fn create_for_admin(&self, title: String, message: String, order_id: Option<Uuid>) -> Result<Notification, AppError> {
-        let notification = sqlx::query_as::<_, Notification>(
-            "INSERT INTO notifications (user_id, title, message, order_id)
-             VALUES (NULL, $1, $2, $3)
-             RETURNING id, user_id, title, message, order_id, is_read, created_at"
-        )
-        .bind(&title)
-        .bind(&message)
-        .bind(order_id)
-        .fetch_one(&*self.pool)
-        .await
-        .map_err(AppError::Database)?;
+    let notification = sqlx::query_as::<_, Notification>(
+        "INSERT INTO notifications (user_id, title, message, order_id)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, user_id, title, message, order_id, is_read, created_at"
+    )
+    .bind(Option::<Uuid>::None)  // user_id = NULL
+    .bind(&title)
+    .bind(&message)
+    .bind(order_id)
+    .fetch_one(&*self.pool)
+    .await
+    .map_err(AppError::Database)?;
 
-        Ok(notification)
-    }
-
+    Ok(notification)
+}
     async fn create_for_user(&self, user_id: Uuid, title: String, message: String, order_id: Option<Uuid>) -> Result<Notification, AppError> {
         let notification = sqlx::query_as::<_, Notification>(
             "INSERT INTO notifications (user_id, title, message, order_id)

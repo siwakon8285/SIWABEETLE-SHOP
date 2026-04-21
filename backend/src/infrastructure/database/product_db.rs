@@ -17,27 +17,27 @@ impl ProductDb {
 
 #[async_trait]
 impl ProductRepository for ProductDb {
-    async fn list(&self, category: Option<String>) -> Result<Vec<Product>, AppError> {
-        let products = if let Some(cat) = category {
-            if cat == "all" {
-                sqlx::query_as::<_, Product>("SELECT * FROM products ORDER BY id")
-                    .fetch_all(&*self.pool)
-                    .await?
-            } else {
-                sqlx::query_as::<_, Product>("SELECT * FROM products WHERE category = $1 ORDER BY id")
-                    .bind(cat)
-                    .fetch_all(&*self.pool)
-                    .await?
-            }
-        } else {
-            sqlx::query_as::<_, Product>("SELECT * FROM products ORDER BY id")
-                .fetch_all(&*self.pool)
-                .await?
-        };
+   async fn list(&self, category: Option<String>) -> Result<Vec<Product>, AppError> {
+    let products = match category.as_deref() {
+        Some(cat) if cat != "all" => {
+            sqlx::query_as::<_, Product>(
+                "SELECT * FROM products WHERE category = $1 ORDER BY id"
+            )
+            .bind(cat)
+            .fetch_all(&*self.pool)
+            .await?
+        }
+        _ => {
+            sqlx::query_as::<_, Product>(
+                "SELECT * FROM products ORDER BY id"
+            )
+            .fetch_all(&*self.pool)
+            .await?
+        }
+    };
 
-        Ok(products)
-    }
-
+    Ok(products)
+}
     async fn get_by_id(&self, id: i32) -> Result<Option<Product>, AppError> {
         let product = sqlx::query_as::<_, Product>("SELECT * FROM products WHERE id = $1")
             .bind(id)
