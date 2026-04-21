@@ -18,6 +18,9 @@ use crate::config::AppConfig;
 #[tokio::main]
 async fn main() {
     // Load env vars
+     rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("Failed to install rustls crypto provider");
     dotenvy::dotenv().ok();
 
     // Initialize tracing

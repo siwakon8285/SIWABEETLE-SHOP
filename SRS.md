@@ -361,6 +361,7 @@ backend/src/
 - **SQLx Prepared Statement Conflict Fix (2026-04-21):** แก้ปัญหา `prepared statement "sqlx_s_1" already exists` ใน `notifications.rs` โดย Extract Query ซ้ำออกเป็น Helper Function `get_user_role()` และเพิ่ม `statement_cache_capacity(0)` ใน `PgConnectOptions` ของ `main.rs`
 - **ESLint Config Added (2026-04-21):** เพิ่ม `.eslintrc.json` และ `"lint": "next lint"` script ใน `package.json` ตาม AGENTS.md standards
 - **console.error Monkey-Patch Removed (2026-04-21):** ลบ Global `console.error` override ออกจาก `useAuth.tsx` เพราะเป็น pattern เปราะบาง — `onAuthStateChange` จัดการ Token Refresh failures ได้อย่างถูกต้องแล้ว
+- **Redis 0.27 + rustls CryptoProvider Fix (2026-04-21):** Upgrade `redis` crate จาก 0.25.4 เป็น 0.27.6 เพื่อแก้ future-incompatibility warning ของ Rust compiler — redis 0.27 ใช้ `rustls` 0.23 ซึ่งต้องการ `CryptoProvider` ที่ชัดเจน จึงเพิ่ม `rustls = { version = "0.23", features = ["ring"] }` เป็น direct dependency และเรียก `rustls::crypto::ring::default_provider().install_default()` เป็นบรรทัดแรกใน `main()`
 
 ---
 
@@ -430,6 +431,7 @@ backend/src/
 | `rust_decimal` | 1 |
 | `base64` | 0.22.1 |
 | `redis` | 0.27.6 |
+| `rustls` | 0.23 (ring CryptoProvider) |
 
 
 ---
