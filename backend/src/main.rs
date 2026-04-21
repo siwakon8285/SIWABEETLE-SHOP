@@ -8,6 +8,8 @@ mod state;
 pub use state::AppState;
 
 use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::PgConnectOptions;
+use std::str::FromStr;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -26,24 +28,24 @@ async fn main() {
         )
         .init();
 
-    // Load typed config (panics early with clear messages if required vars are missing)
+    // Load typed config
     let config = AppConfig::from_env();
     tracing::info!("Configuration loaded successfully");
 
     // Database connection
+    let connect_options = PgConnectOptions::from_str(&config.database_url)
+        .expect("Invalid DATABASE_URL")
+        .statement_cache_capacity(0);
+
     let pool = PgPoolOptions::new()
-    .max_connections(10)
-    .connect_with(
-        config.database_url.parse::<sqlx::postgres::PgConnectOptions>()
-            .expect("Invalid DATABASE_URL")
-            .statement_cache_capacity(0),
-    )
-    .await
-    .expect("Failed to connect to database");
+        .max_connections(10)
+        .connect_with(connect_options)
+        .await
+        .expect("Failed to connect to database");
 
     tracing::info!("Connected to database");
 
-    // Redis connection (optional — graceful degradation if unavailable)
+    // Redis connection
     let redis = if let Some(ref redis_url) = config.redis_url {
         match crate::infrastructure::services::redis_client::create_redis_client(redis_url).await {
             Ok(conn) => {
