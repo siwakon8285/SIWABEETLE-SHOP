@@ -15,7 +15,7 @@ impl<O: OrderRepository, N: AppNotificationRepository> ConfirmTransferUseCase<O,
 
     /// Customer confirms they have transferred money.
     /// Validates ownership and transitions status: pending_payment → pending_confirmation
-    pub async fn execute(&self, user_id: Uuid, order_id_str: &str) -> Result<(), AppError> {
+    pub async fn execute(&self, user_id: Uuid, order_id_str: &str, redis: &Option<redis::aio::ConnectionManager>) -> Result<(), AppError> {
         let (order, _) = self.order_repo.get_order_with_items(order_id_str, user_id).await?
             .ok_or_else(|| AppError::NotFound("Order not found".to_string()))?;
 
@@ -40,6 +40,9 @@ impl<O: OrderRepository, N: AppNotificationRepository> ConfirmTransferUseCase<O,
         ).await {
             tracing::error!("Failed to create admin notification: {:?}", e);
         }
+        
+        let cache_key = format!("orders:{}", user_id);
+        crate::application::cache::invalidate(redis, &[&cache_key]).await;
 
         Ok(())
     }

@@ -17,7 +17,7 @@ impl<O: OrderRepository, P: ProductRepository> CreateOrderUseCase<O, P> {
         Self { order_repo, product_repo }
     }
 
-    pub async fn execute(&self, user_id: Uuid, items: Vec<CreateOrderItemDto>, note: Option<String>) -> Result<Order, AppError> {
+    pub async fn execute(&self, user_id: Uuid, items: Vec<CreateOrderItemDto>, note: Option<String>, redis: &Option<redis::aio::ConnectionManager>) -> Result<Order, AppError> {
         if items.is_empty() {
             return Err(AppError::BadRequest("Order must contain at least one item".to_string()));
         }
@@ -53,6 +53,9 @@ impl<O: OrderRepository, P: ProductRepository> CreateOrderUseCase<O, P> {
         };
 
         let order = self.order_repo.create_order_with_items(input).await?;
+        
+        let cache_key = format!("orders:{}", user_id);
+        crate::application::cache::invalidate(redis, &[&cache_key]).await;
 
         Ok(order)
     }

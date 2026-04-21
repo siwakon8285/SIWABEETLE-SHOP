@@ -11,7 +11,12 @@ impl<R: WishlistRepository> RemoveFromWishlistUseCase<R> {
         Self { repository }
     }
 
-    pub async fn execute(&self, user_id: Uuid, product_id: i32) -> Result<(), AppError> {
-        self.repository.remove(user_id, product_id).await
+    pub async fn execute(&self, user_id: Uuid, product_id: i32, redis: &Option<redis::aio::ConnectionManager>) -> Result<(), AppError> {
+        self.repository.remove(user_id, product_id).await?;
+        
+        let cache_key = format!("wishlist:{}", user_id);
+        crate::application::cache::invalidate(redis, &[&cache_key]).await;
+        
+        Ok(())
     }
 }

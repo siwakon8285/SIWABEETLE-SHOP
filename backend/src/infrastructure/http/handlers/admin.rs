@@ -284,7 +284,7 @@ pub async fn admin_update_order(
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let notif_repo = AppNotificationDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminUpdateOrderUseCase::new(repo, notif_repo);
-    let order = use_case.execute(auth.user_id, &order_id, req.status.as_deref(), req.tracking_number.as_deref(), req.carrier.as_deref()).await?;
+    let order = use_case.execute(auth.user_id, &order_id, req.status.as_deref(), req.tracking_number.as_deref(), req.carrier.as_deref(), &state.redis).await?;
     Ok(Json(ApiResponse::success(order)))
 }
 

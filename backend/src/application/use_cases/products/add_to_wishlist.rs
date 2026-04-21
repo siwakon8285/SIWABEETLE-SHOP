@@ -12,10 +12,15 @@ impl<R: WishlistRepository> AddToWishlistUseCase<R> {
         Self { repository }
     }
 
-    pub async fn execute(&self, user_id: Uuid, product_id: i32) -> Result<WishlistItem, AppError> {
-        self.repository
+    pub async fn execute(&self, user_id: Uuid, product_id: i32, redis: &Option<redis::aio::ConnectionManager>) -> Result<WishlistItem, AppError> {
+        let result = self.repository
             .add(user_id, product_id)
             .await?
-            .ok_or_else(|| AppError::Conflict("Item already in wishlist".to_string()))
+            .ok_or_else(|| AppError::Conflict("Item already in wishlist".to_string()));
+            
+        let cache_key = format!("wishlist:{}", user_id);
+        crate::application::cache::invalidate(redis, &[&cache_key]).await;
+        
+        result
     }
 }

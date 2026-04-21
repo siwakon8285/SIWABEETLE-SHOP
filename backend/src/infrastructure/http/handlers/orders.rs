@@ -28,7 +28,7 @@ pub async fn create_order(
     let product_repo = ProductDb::new(Arc::new(state.pool.clone()));
     let use_case = CreateOrderUseCase::new(order_repo, product_repo);
 
-    let order = use_case.execute(auth.user_id, req.items, req.note).await?;
+    let order = use_case.execute(auth.user_id, req.items, req.note, &state.redis).await?;
 
     Ok(Json(ApiResponse::success(order)))
 }
@@ -41,7 +41,7 @@ pub async fn list_user_orders(
     let repo = OrderDb::new(Arc::new(state.pool.clone()));
     let use_case = ListOrdersUseCase::new(repo);
 
-    let orders = use_case.execute(auth.user_id).await?;
+    let orders = use_case.execute(auth.user_id, &state.redis).await?;
 
     Ok(Json(ApiResponse::success(orders)))
 }

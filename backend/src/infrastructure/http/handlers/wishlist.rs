@@ -25,7 +25,7 @@ pub async fn get_wishlist(
     let repo = WishlistDb::new(Arc::new(state.pool.clone()));
     let use_case = GetWishlistUseCase::new(repo);
 
-    let items = use_case.execute(auth.user_id).await?;
+    let items = use_case.execute(auth.user_id, &state.redis).await?;
 
     Ok(Json(ApiResponse::success(items)))
 }
@@ -39,7 +39,7 @@ pub async fn add_to_wishlist(
     let repo = WishlistDb::new(Arc::new(state.pool.clone()));
     let use_case = AddToWishlistUseCase::new(repo);
 
-    let item = use_case.execute(auth.user_id, req.product_id).await?;
+    let item = use_case.execute(auth.user_id, req.product_id, &state.redis).await?;
 
     Ok(Json(ApiResponse::success(item)))
 }
@@ -53,7 +53,7 @@ pub async fn remove_from_wishlist(
     let repo = WishlistDb::new(Arc::new(state.pool.clone()));
     let use_case = RemoveFromWishlistUseCase::new(repo);
 
-    use_case.execute(auth.user_id, product_id).await?;
+    use_case.execute(auth.user_id, product_id, &state.redis).await?;
 
     Ok(Json(ApiResponse::success(true)))
 }

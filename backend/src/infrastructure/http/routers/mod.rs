@@ -50,7 +50,7 @@ pub fn build_router(app_state: AppState) -> Router {
         .route("/api/v1/admin/audit-logs", get(handlers::admin_list_audit_logs))
         .route("/api/v1/admin/2fa/setup", post(handlers::admin_2fa_setup))
         .route("/api/v1/admin/2fa/verify", post(handlers::admin_2fa_verify))
-        .layer(axum::middleware::from_fn(crate::infrastructure::http::middleware::rate_limit::strict_rate_limit));
+        .layer(axum::middleware::from_fn_with_state(app_state.clone(), crate::infrastructure::http::middleware::rate_limit::strict_rate_limit));
 
     // Security Headers layer
     let security_headers = ServiceBuilder::new()
@@ -92,7 +92,7 @@ pub fn build_router(app_state: AppState) -> Router {
         // Merge sensitive routes (with strict rate limit)
         .merge(sensitive_routes)
         // Global rate limiting middleware (100 req/min/IP)
-        .layer(axum::middleware::from_fn(crate::infrastructure::http::middleware::rate_limit::global_rate_limit))
+        .layer(axum::middleware::from_fn_with_state(app_state.clone(), crate::infrastructure::http::middleware::rate_limit::global_rate_limit))
         // CORS & Tracing & Security Headers
         .layer(cors)
         .layer(security_headers)

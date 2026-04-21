@@ -21,6 +21,7 @@ impl<R: AdminRepository, N: AppNotificationRepository> AdminUpdateOrderUseCase<R
         status: Option<&str>,
         tracking_number: Option<&str>,
         carrier: Option<&str>,
+        redis: &Option<redis::aio::ConnectionManager>,
     ) -> Result<Order, AppError> {
         if let Some(s) = status {
             self.repo.update_order_status(order_id, s).await?;
@@ -56,6 +57,9 @@ impl<R: AdminRepository, N: AppNotificationRepository> AdminUpdateOrderUseCase<R
                     }
                 }
             }
+            
+            let cache_key = format!("orders:{}", user_id);
+            crate::application::cache::invalidate(redis, &[&cache_key]).await;
         }
 
         Ok(order)

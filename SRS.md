@@ -219,7 +219,7 @@
 | GET/POST | `/api/v1/wishlist` | ดู/เพิ่มรายการโปรด |
 | DELETE | `/api/v1/wishlist/:product_id` | ลบรายการโปรด |
 | POST | `/api/v1/payment/promptpay` | สร้าง QR Code PromptPay (generate payload จาก Rust) |
-| POST | `/api/v1/payment/confirm-transfer` | ยืนยันการโอนเงิน (อัปเดตสถานะ Order + แจ้งเตือน Admin) |
+| POST | `/api/v1/orders/:order_id/confirm-transfer` | ยืนยันการโอนเงิน (อัปเดตสถานะ Order + แจ้งเตือน Admin) |
 | GET | `/api/v1/notifications` | ดึงรายการแจ้งเตือนของผู้ใช้ (Admin ดูทั้งหมด) |
 | PUT | `/api/v1/notifications/:id/read` | อ่านแจ้งเตือนแล้ว (mark as read) |
 
@@ -306,8 +306,7 @@ backend/src/
 | `profile.rs` | ดู/แก้ไขโปรไฟล์ผู้ใช้ |
 | `delivery.rs` | CRUD ที่อยู่จัดส่ง |
 | `wishlist.rs` | CRUD รายการโปรด |
-| `notifications.rs` | ลงทะเบียนแจ้งเตือนสินค้ากลับมามีสต็อก |
-| `app_notifications.rs` | ระบบแจ้งเตือน In-App (ดึงรายการ, mark as read) สำหรับ Admin |
+| `notifications.rs` | จัดการเรื่องแจ้งเตือน (รอสินค้ามีสต็อก, In-App Notifications ดึงรายการ/mark as read) |
 
 ---
 

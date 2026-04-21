@@ -42,7 +42,7 @@ pub async fn confirm_transfer(
     let notif_repo = AppNotificationDb::new(Arc::new(state.pool.clone()));
     let use_case = ConfirmTransferUseCase::new(order_repo, notif_repo);
 
-    use_case.execute(auth.user_id, &order_id).await?;
+    use_case.execute(auth.user_id, &order_id, &state.redis).await?;
 
     Ok(Json(ApiResponse::success(())))
 }

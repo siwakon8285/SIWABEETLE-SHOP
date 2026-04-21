@@ -43,6 +43,7 @@
 ```
 
 ### กฎ Dependency
+- **Comment** ทุกบรรทัดอธิบายการทำงานเป็นภาษาไทย 
 - **Domain** ไม่ import ชั้นอื่นเลย — เป็น pure business logic
 - **Application** import ได้เฉพาะ Domain
 - **Infrastructure** import ได้ทั้ง Domain และ Application

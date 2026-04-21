@@ -29,6 +29,15 @@ pub async fn subscribe_stock_notification(
     Ok(Json(ApiResponse::success(true)))
 }
 
+async fn get_user_role(pool: &sqlx::PgPool, user_id: Uuid) -> Result<String, AppError> {
+    let row: Option<(Option<String>,)> = sqlx::query_as("SELECT role FROM profiles WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(AppError::Database)?;
+    Ok(row.and_then(|r| r.0).unwrap_or_else(|| "user".to_string()))
+}
+
 /// GET /api/v1/notifications
 pub async fn get_app_notifications(
     State(state): State<AppState>,
@@ -38,11 +47,7 @@ pub async fn get_app_notifications(
     let uc = crate::application::use_cases::notifications::GetNotificationsUseCase::new(Arc::new(repo));
     
     // Fetch actual role from profiles
-    let profile = sqlx::query!("SELECT role FROM profiles WHERE id = $1", auth.user_id)
-        .fetch_optional(&state.pool)
-        .await
-        .map_err(AppError::Database)?;
-    let role = profile.and_then(|p| p.role).unwrap_or_else(|| "user".to_string());
+    let role = get_user_role(&state.pool, auth.user_id).await?;
 
     let target_user_id = if role == "admin" {
         None
@@ -68,11 +73,7 @@ pub async fn mark_app_notification_read(
     let uc = crate::application::use_cases::notifications::MarkNotificationReadUseCase::new(Arc::new(repo));
     
     // Fetch actual role from profiles
-    let profile = sqlx::query!("SELECT role FROM profiles WHERE id = $1", auth.user_id)
-        .fetch_optional(&state.pool)
-        .await
-        .map_err(AppError::Database)?;
-    let role = profile.and_then(|p| p.role).unwrap_or_else(|| "user".to_string());
+    let role = get_user_role(&state.pool, auth.user_id).await?;
 
     let target_user_id = if role == "admin" {
         None
