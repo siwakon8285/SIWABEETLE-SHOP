@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-04-17
+**Last Updated:** 2026-04-21
 
 ---
 
@@ -36,7 +36,7 @@
 - **HTTP Client:** `reqwest` 0.13 (สำหรับเชื่อมต่อ Supabase JWKS + Storage Upload)
 - **Security:** 
   - CORS อนุญาตเฉพาะ `ALLOWED_ORIGINS`
-  - Rate Limiting 2 ชั้น (Global 100/min, Sensitive 20/min per IP) ผ่าน `governor` + `dashmap`
+  - Rate Limiting 2 ชั้น (Global 100/min, Sensitive 20/min per IP) ผ่าน Redis Fixed Window (Distributed) + `governor`/`dashmap` Fallback
   - API Security Headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`)
   - Strict RLS Lockdown
 - **Deployment:** Render (หรือรันแบบ Localhost)
@@ -157,9 +157,12 @@
 
 ### 3.3 Redis Caching Strategy
 
-- **Two-Tier JWKS Caching:** แคช Public Key ของ Supabase ไว้สองระดับคือ 1) Memory (ไม่มี I/O delay) 2) Redis (ใช้ร่วมกันทั่วทั้งคลัสเตอร์) ลดการยิง HTTP ไป Supabase `jwks.json` ตอน Verify Token 
+- **Two-Tier JWKS Caching:** แคช Public Key ของ Supabase ไว้สองระดับคือ 1) Memory (ไม่มี I/O delay) 2) Redis (ใช้ร่วมกันทั่วทั้งคลัสเตอร์) ลดการยิง HTTP ไป Supabase `jwks.json` ตอน Verify Token
 - **Product Catalog Cache:** เก็บข้อมูลสินค้าหน้าแรก แยกแยะตามโหมด `all`, `category:{name}`, และ `id:{uuid}` มี TTL สูงสุด 5 นาที เพื่อลดภาระของ PostgreSQL ในหน้าเว็บไซต์ที่มีผู้เยี่ยมชมมากที่สุด
-- **Optional Failsafe Architecture:** โค้ดถูกออกแบบให้ Redis เป็นเพียง `Option<ConnectionManager>` หาก Server ไม่สารมารถเชื่อมต่อ Redis ได้ ไม่ว่ากรณีใด ระบบจะแค่แสดง Warning แล้วข้ามการดึง/เขียนข้อมูล Redis โดยอัตโนมัติ ทำให้เว็บสามารถทำงานต่อได้ 100% โดยไม่ล่ม (Panic)
+- **Wishlist Cache:** แคชรายการโปรดต่อ User (`wishlist:{user_id}`) TTL 300 วินาที พร้อม Cache Invalidation อัตโนมัติเมื่อมีการ Add หรือ Remove — ลดภาระ PostgreSQL ในส่วน GET /wishlist
+- **Orders Cache:** แคชประวัติออเดอร์ต่อ User (`orders:{user_id}`) TTL 300 วินาที พร้อม Invalidation อัตโนมัติเมื่อสร้างออเดอร์ใหม่, ยืนยันการโอน, หรือ Admin อัปเดตสถานะ
+- **Distributed Rate Limiting:** ย้าย Rate Limiting state จาก In-Memory `DashMap` ไปเป็น Redis Fixed Window Counter (`ratelimit:{kind}:{ip}:{minute}`) ทำให้ทุก Instance นับโควต้ารวมกันได้ถูกต้องเมื่อ Render Scale หลาย Instance — ยังคง DashMap เป็น Fallback หาก Redis ล่ม
+- **Optional Failsafe Architecture:** โค้ดถูกออกแบบให้ Redis เป็นเพียง `Option<ConnectionManager>` หาก Server ไม่สามารถเชื่อมต่อ Redis ได้ ไม่ว่ากรณีใด ระบบจะแค่แสดง Warning แล้วข้ามการดึง/เขียนข้อมูล Redis โดยอัตโนมัติ ทำให้เว็บสามารถทำงานต่อได้ 100% โดยไม่ล่ม (Panic)
 
 ---
 
@@ -352,6 +355,12 @@ backend/src/
 - **React Render-Phase Safe Execution**: แก้ไขการเข้าสู่ Infinite rendering loop (`Maximum update depth exceeded`) บนหน้า Auth Login / Register ด้วยการย้ายตัวแปร `sessionStorage` และ State updates ทั้งหมดเข้าไปอยู่ภายในบล็อก `useEffect` ตามมาตรฐาน Strict Mode ของ React 19 อย่างเคร่งครัด
 - **Auth Recovery Clean Implicit Flow**: ใช้มาตรการส่ง URL `#access_token` ในการตั้งรหัสผ่านใหม่ เพื่อให้ `@supabase/ssr` ดัก Token ก่อนถึง `/auth/callback` และรับรองสิทธิ์ Session อัตโนมัติที่หน้า `/auth/reset-password` ปฏิเสธปัญหาการ Redirect ตกหล่นของผู้ใช้ที่เพิ่งคลิกอีเมล
 - **Seamless Frontend Architecture Compliance**: ป้องกันการทะลุ Backend โดยตรง (Bypass) ของ Frontend ผ่าน Supabase Client (`supabase.from(..)`) ข้อมูลทั้งหมดอย่าง Products และ Profile ถูกเปลี่ยนการเชื่อมโยงให้ยิง HTTP ผ่าน `/api/v1/..` (Rust) คืนสมดุลการอัปเดตแคช (Redis Cache Invalidation) เข้ากระแสข้อมูลหลักของ Clean Architecture ทุกประการ
+- **Wishlist & Orders Redis Caching with Invalidation (2026-04-21):** เพิ่ม Redis Cache Layer สำหรับ GET /wishlist และ GET /orders ด้วย TTL 300 วินาที พร้อมระบบ Cache Invalidation ที่ทำงานอัตโนมัติเมื่อมีการเพิ่ม/ลบรายการโปรด, สร้างออเดอร์, ยืนยันการโอน, หรือ Admin อัปเดตสถานะออเดอร์ — ทำให้ข้อมูลสด 100% โดยไม่ต้องรอ TTL หมด
+- **Distributed Rate Limiting via Redis (2026-04-21):** ย้าย Rate Limiting State จาก In-Memory DashMap ไปใช้ Redis Fixed Window Counter เพื่อให้โควต้านับรวมกันได้ถูกต้องเมื่อ Render Scale เป็นหลาย Instance — ยังคง DashMap เป็น Failsafe Fallback
+- **Wishlist Stale Closure Fix (2026-04-21):** แก้บั๊ก `toggleWishlist` ใน `useWishlist.tsx` ที่ใช้ Stale Closure ทำให้กดลบรายการโปรดแล้ว UI ไม่อัปเดต (Backend เรียก Add แทน Remove) — แก้โดยเพิ่ม `wishlist` เข้า Dependency Array ของ `useCallback`
+- **SQLx Prepared Statement Conflict Fix (2026-04-21):** แก้ปัญหา `prepared statement "sqlx_s_1" already exists` ใน `notifications.rs` โดย Extract Query ซ้ำออกเป็น Helper Function `get_user_role()` และเพิ่ม `statement_cache_capacity(0)` ใน `PgConnectOptions` ของ `main.rs`
+- **ESLint Config Added (2026-04-21):** เพิ่ม `.eslintrc.json` และ `"lint": "next lint"` script ใน `package.json` ตาม AGENTS.md standards
+- **console.error Monkey-Patch Removed (2026-04-21):** ลบ Global `console.error` override ออกจาก `useAuth.tsx` เพราะเป็น pattern เปราะบาง — `onAuthStateChange` จัดการ Token Refresh failures ได้อย่างถูกต้องแล้ว
 
 ---
 
@@ -420,7 +429,7 @@ backend/src/
 | `uuid` | 1 |
 | `rust_decimal` | 1 |
 | `base64` | 0.22.1 |
-| `redis` | 0.25.4 |
+| `redis` | 0.27.6 |
 
 
 ---

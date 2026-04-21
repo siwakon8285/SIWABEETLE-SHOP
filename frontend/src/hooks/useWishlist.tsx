@@ -38,7 +38,10 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   const isInWishlist = useCallback((productId: number) => wishlist.includes(productId), [wishlist]);
 
   const toggleWishlist = useCallback(async (productId: number) => {
-    if (isInWishlist(productId)) {
+    // Determine condition using the latest wishlist from the dependency array
+    const currentlyInWishlist = wishlist.includes(productId);
+    
+    if (currentlyInWishlist) {
       setWishlist(prev => prev.filter(id => id !== productId));
       if (user) await apiRemove(productId);
       else {
@@ -61,8 +64,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         });
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, wishlist]);
 
   return (
     <WishlistContext.Provider value={{ wishlist, isInWishlist, toggleWishlist }}>
