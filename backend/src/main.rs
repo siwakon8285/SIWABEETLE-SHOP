@@ -32,10 +32,14 @@ async fn main() {
 
     // Database connection
     let pool = PgPoolOptions::new()
-        .max_connections(10)
-        .connect(&config.database_url)
-        .await
-        .expect("Failed to connect to database");
+    .max_connections(10)
+    .connect_with(
+        config.database_url.parse::<sqlx::postgres::PgConnectOptions>()
+            .expect("Invalid DATABASE_URL")
+            .statement_cache_capacity(0),
+    )
+    .await
+    .expect("Failed to connect to database");
 
     tracing::info!("Connected to database");
 
