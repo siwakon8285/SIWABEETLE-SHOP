@@ -2,19 +2,21 @@ use uuid::Uuid;
 use rust_decimal::Decimal;
 use crate::domain::entities::order::Order;
 use crate::domain::entities::product::Product;
+use crate::domain::repositories::delivery_repository::DeliveryRepository;
 use crate::domain::repositories::order_repository::{OrderRepository, CreateOrderInput};
 use crate::domain::repositories::product_repository::ProductRepository;
 use crate::errors::AppError;
 use crate::application::dtos::order_dtos::CreateOrderItemDto;
 
-pub struct CreateOrderUseCase<O: OrderRepository, P: ProductRepository> {
+pub struct CreateOrderUseCase<O: OrderRepository, P: ProductRepository, D: DeliveryRepository> {
     order_repo: O,
     product_repo: P,
+    delivery_repo: D,
 }
 
-impl<O: OrderRepository, P: ProductRepository> CreateOrderUseCase<O, P> {
-    pub fn new(order_repo: O, product_repo: P) -> Self {
-        Self { order_repo, product_repo }
+impl<O: OrderRepository, P: ProductRepository, D: DeliveryRepository> CreateOrderUseCase<O, P, D> {
+    pub fn new(order_repo: O, product_repo: P, delivery_repo: D) -> Self {
+        Self { order_repo, product_repo, delivery_repo }
     }
 
     pub async fn execute(&self, user_id: Uuid, items: Vec<CreateOrderItemDto>, note: Option<String>, redis: &Option<redis::aio::ConnectionManager>) -> Result<Order, AppError> {
@@ -41,6 +43,8 @@ impl<O: OrderRepository, P: ProductRepository> CreateOrderUseCase<O, P> {
         let shipping = Decimal::from(100);
         let total = subtotal + shipping;
         let note_ref = note.as_deref();
+        let delivery = self.delivery_repo.get_by_user(user_id).await?
+            .ok_or_else(|| AppError::BadRequest("Delivery information is required before placing an order".to_string()))?;
 
         let input = CreateOrderInput {
             order_id_str: &order_id_str,
@@ -50,6 +54,10 @@ impl<O: OrderRepository, P: ProductRepository> CreateOrderUseCase<O, P> {
             shipping,
             total,
             note: note_ref,
+            snapshot_name: &delivery.full_name,
+            snapshot_phone: &delivery.phone,
+            snapshot_address: &delivery.address,
+            snapshot_note: delivery.note.as_deref(),
         };
 
         let order = self.order_repo.create_order_with_items(input).await?;

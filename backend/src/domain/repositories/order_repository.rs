@@ -13,6 +13,10 @@ pub struct CreateOrderInput<'a> {
     pub shipping: Decimal,
     pub total: Decimal,
     pub note: Option<&'a str>,
+    pub snapshot_name: &'a str,
+    pub snapshot_phone: &'a str,
+    pub snapshot_address: &'a str,
+    pub snapshot_note: Option<&'a str>,
 }
 
 #[async_trait]

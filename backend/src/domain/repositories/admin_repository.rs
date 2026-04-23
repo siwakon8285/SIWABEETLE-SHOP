@@ -5,9 +5,9 @@ use crate::domain::entities::audit_log::AuditLog;
 use crate::domain::entities::product::Product;
 use crate::domain::entities::order::{Order, OrderItem};
 use crate::domain::entities::profile::Profile;
-use crate::domain::entities::delivery::DeliveryInfo;
 use crate::errors::AppError;
 use crate::application::dtos::admin_dtos::TopProduct;
+use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
 
 pub struct CreateProductInput<'a> {
     pub name: &'a str,
@@ -39,7 +39,7 @@ pub trait AdminRepository: Send + Sync {
     async fn update_order_carrier(&self, order_id: &str, carrier: &str) -> Result<(), AppError>;
     async fn get_order_by_order_id(&self, order_id: &str) -> Result<Option<Order>, AppError>;
     async fn get_order_items(&self, order_uuid: Uuid) -> Result<Vec<OrderItem>, AppError>;
-    async fn get_delivery_info(&self, user_id: Uuid) -> Result<Option<DeliveryInfo>, AppError>;
+    async fn get_delivery_info(&self, user_id: Uuid) -> Result<Option<OrderDeliverySnapshot>, AppError>;
     async fn delete_order(&self, order_id: &str) -> Result<(), AppError>;
     
     // Analytics

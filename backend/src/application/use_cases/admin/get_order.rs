@@ -1,6 +1,7 @@
 use crate::domain::repositories::admin_repository::AdminRepository;
 use crate::errors::AppError;
 use crate::application::dtos::admin_dtos::AdminOrderDetails;
+use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
 
 pub struct AdminGetOrderUseCase<R: AdminRepository> {
     repo: R,
@@ -18,11 +19,28 @@ impl<R: AdminRepository> AdminGetOrderUseCase<R> {
         let items = self.repo.get_order_items(order.id).await?;
         
         let mut user = None;
-        let mut delivery = None;
-        
+        let delivery = match (
+            order.snapshot_name.clone(),
+            order.snapshot_phone.clone(),
+            order.snapshot_address.clone(),
+        ) {
+            (Some(full_name), Some(phone), Some(address)) => Some(OrderDeliverySnapshot {
+                full_name,
+                phone,
+                address,
+                note: order.snapshot_note.clone(),
+            }),
+            _ => {
+                if let Some(user_id) = order.user_id {
+                    self.repo.get_delivery_info(user_id).await?
+                } else {
+                    None
+                }
+            }
+        };
+
         if let Some(user_id) = order.user_id {
             user = self.repo.get_profile(user_id).await?;
-            delivery = self.repo.get_delivery_info(user_id).await?;
         }
 
         Ok(AdminOrderDetails {

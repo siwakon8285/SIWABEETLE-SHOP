@@ -10,7 +10,7 @@ use crate::{
     domain::entities::order::Order,
     infrastructure::http::schemas::{ApiResponse, CreateOrderRequest},
     application::dtos::order_dtos::OrderWithItems,
-    infrastructure::database::{order_db::OrderDb, product_db::ProductDb},
+    infrastructure::database::{delivery_db::DeliveryDb, order_db::OrderDb, product_db::ProductDb},
     application::use_cases::orders::{
         create_order::CreateOrderUseCase,
         list_orders::ListOrdersUseCase,
@@ -26,7 +26,8 @@ pub async fn create_order(
 ) -> Result<Json<ApiResponse<Order>>, AppError> {
     let order_repo = OrderDb::new(Arc::new(state.pool.clone()));
     let product_repo = ProductDb::new(Arc::new(state.pool.clone()));
-    let use_case = CreateOrderUseCase::new(order_repo, product_repo);
+    let delivery_repo = DeliveryDb::new(Arc::new(state.pool.clone()));
+    let use_case = CreateOrderUseCase::new(order_repo, product_repo, delivery_repo);
 
     let order = use_case.execute(auth.user_id, req.items, req.note, &state.redis).await?;
 

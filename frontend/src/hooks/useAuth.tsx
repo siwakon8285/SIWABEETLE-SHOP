@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useRef, useCallback, useMemo, ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
+import { admin2FALogout } from '@/lib/api';
 import type { Profile } from '@/types';
 import type { User, Session } from '@supabase/supabase-js';
 
@@ -175,6 +176,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    if (profile?.role === 'admin') {
+      try {
+        await admin2FALogout();
+      } catch (e) {
+        console.error('Failed to logout 2FA session', e);
+      }
+    }
     await supabase.auth.signOut();
     setUser(null);
     setProfile(null);

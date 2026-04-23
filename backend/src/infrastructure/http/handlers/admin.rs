@@ -30,6 +30,7 @@ use crate::{
         Verify2faUseCase,
         AdminGetOrderUseCase,
         AdminDeleteOrderUseCase,
+        Check2faUseCase,
     },
     domain::repositories::admin_repository::AdminRepository,
 };
@@ -108,22 +109,44 @@ async fn verify_admin(state: &AppState, auth: &AuthUser, headers: &axum::http::H
             tracing::warn!("Admin {} attempted sensitive action without 2FA enrolled", auth.user_id);
             return Err(AppError::Forbidden("2FA enrollment is mandatory for this action".to_string()));
         }
-        let code = headers.get("x-totp-code")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("");
+
+        // 1. Check Redis for active 2FA session
+        let session_key = format!("admin_2fa_session:{}", auth.user_id);
+        let mut session_valid = false;
         
-        let secret = profile.totp_secret.as_deref().unwrap_or("");
-        let decrypted_secret = if !secret.is_empty() {
-            let key = state.config.totp_encryption_key.clone();
-            crate::application::utils::crypto::decrypt(secret, &key)
-                .map_err(|_| AppError::Internal("TOTP setup error".to_string()))?
-        } else {
-            "".to_string()
-        };
-        
-        if !verify_totp_code(&decrypted_secret, code) {
-            tracing::warn!("2FA verification failed for user {}", auth.user_id);
-            return Err(AppError::Unauthorized("Invalid 2FA code".to_string())); 
+        if let Some(redis_manager) = &state.redis {
+            let mut conn = redis_manager.clone();
+            
+            let is_verified: Option<bool> = redis::cmd("GET").arg(&session_key).query_async(&mut conn).await.unwrap_or(None);
+            if is_verified == Some(true) {
+                session_valid = true;
+            }
+        }
+
+        if !session_valid {
+            // 2. Fallback to header check if no active session
+            let code = headers.get("x-totp-code")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            
+            if code.is_empty() {
+                tracing::warn!("2FA required but no session or x-totp-code found for user {}", auth.user_id);
+                return Err(AppError::Unauthorized("2FA session expired or missing. Please verify 2FA again.".to_string()));
+            }
+
+            let secret = profile.totp_secret.as_deref().unwrap_or("");
+            let decrypted_secret = if !secret.is_empty() {
+                let key = state.config.totp_encryption_key.clone();
+                crate::application::utils::crypto::decrypt(secret, &key)
+                    .map_err(|_| AppError::Internal("TOTP setup error".to_string()))?
+            } else {
+                "".to_string()
+            };
+            
+            if !verify_totp_code(&decrypted_secret, code) {
+                tracing::warn!("2FA verification failed for user {}", auth.user_id);
+                return Err(AppError::Unauthorized("Invalid 2FA code".to_string())); 
+            }
         }
     }
 
@@ -365,4 +388,54 @@ pub async fn admin_2fa_verify(
     let result = use_case.execute(auth.user_id, &req.code, secret, &state.config.totp_encryption_key).await?;
 
     Ok(Json(ApiResponse::success(result)))
+}
+
+/// POST /api/v1/admin/2fa/check
+/// ตรวจสอบรหัส TOTP 6 หลักว่าถูกต้อง — ไม่เปลี่ยนแปลงสถานะ (ไม่ enable/disable)
+/// ใช้เป็น Gate ก่อนเข้าเมนูแอดมิน (จัดการสินค้า, ประวัติสั่งซื้อ, ติดตามสินค้า)
+pub async fn admin_2fa_check(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    _headers: axum::http::HeaderMap,
+    Json(req): Json<Verify2FaRequest>,
+) -> Result<Json<ApiResponse<bool>>, AppError> {
+    // ตรวจสอบว่าเป็น admin จริง (ไม่ต้อง verify 2FA ที่ header)
+    let profile = verify_admin(&state, &auth, &_headers, false).await?;
+
+    // ดึง encrypted TOTP secret
+    let secret = profile.totp_secret.as_deref().unwrap_or("");
+
+    // ตรวจสอบรหัส 6 หลัก
+    let result = Check2faUseCase::execute(&req.code, secret, &state.config.totp_encryption_key)?;
+
+    // ถ้าผ่านให้สร้าง Redis Session 30 นาที
+    if result {
+        if let Some(redis_manager) = &state.redis {
+            let mut conn = redis_manager.clone();
+            
+            let session_key = format!("admin_2fa_session:{}", auth.user_id);
+            // SETEX 1800 (30 นาที)
+            let _: () = redis::cmd("SETEX").arg(&session_key).arg(1800).arg(true).query_async(&mut conn).await.map_err(|e| {
+                tracing::error!("Failed to save 2FA session: {}", e);
+                AppError::Internal("Failed to establish 2FA session".to_string())
+            })?;
+        }
+    }
+
+    Ok(Json(ApiResponse::success(result)))
+}
+
+/// POST /api/v1/admin/2fa/logout
+/// ลบ 2FA Session จาก Redis
+pub async fn admin_2fa_logout(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    _headers: axum::http::HeaderMap,
+) -> Result<Json<ApiResponse<bool>>, AppError> {
+    if let Some(redis_manager) = &state.redis {
+        let mut conn = redis_manager.clone();
+        let session_key = format!("admin_2fa_session:{}", auth.user_id);
+        let _: () = redis::cmd("DEL").arg(&session_key).query_async(&mut conn).await.unwrap_or(());
+    }
+    Ok(Json(ApiResponse::success(true)))
 }

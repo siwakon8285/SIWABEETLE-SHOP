@@ -7,10 +7,10 @@ use crate::domain::entities::audit_log::AuditLog;
 use crate::domain::entities::product::Product;
 use crate::domain::entities::order::{Order, OrderItem};
 use crate::domain::entities::profile::Profile;
-use crate::domain::entities::delivery::DeliveryInfo;
 use crate::domain::repositories::admin_repository::{AdminRepository, CreateProductInput};
 use crate::errors::AppError;
 use crate::application::dtos::admin_dtos::TopProduct;
+use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
 
 pub struct AdminDb {
     pool: Arc<PgPool>,
@@ -113,7 +113,8 @@ impl AdminRepository for AdminDb {
 
     async fn list_all_orders(&self) -> Result<Vec<Order>, AppError> {
         let orders = sqlx::query_as::<_, Order>(
-            "SELECT * FROM orders ORDER BY created_at DESC"
+            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at
+             FROM orders ORDER BY created_at DESC"
         )
         .fetch_all(&*self.pool)
         .await?;
@@ -165,14 +166,19 @@ impl AdminRepository for AdminDb {
         Ok(items)
     }
 
-    async fn get_delivery_info(&self, user_id: Uuid) -> Result<Option<DeliveryInfo>, AppError> {
-        let info = sqlx::query_as::<_, DeliveryInfo>(
-            "SELECT * FROM delivery_info WHERE user_id = $1"
+    async fn get_delivery_info(&self, user_id: Uuid) -> Result<Option<OrderDeliverySnapshot>, AppError> {
+        let info = sqlx::query_as::<_, (String, String, String, Option<String>)>(
+            "SELECT full_name, phone, address, note FROM delivery_info WHERE user_id = $1"
         )
         .bind(user_id)
         .fetch_optional(&*self.pool)
         .await?;
-        Ok(info)
+        Ok(info.map(|(full_name, phone, address, note)| OrderDeliverySnapshot {
+            full_name,
+            phone,
+            address,
+            note,
+        }))
     }
 
     async fn delete_order(&self, order_id: &str) -> Result<(), AppError> {
@@ -184,7 +190,22 @@ impl AdminRepository for AdminDb {
             
         if let Some(o) = order {
             let mut tx = self.pool.begin().await?;
-            
+
+            sqlx::query(
+                "UPDATE products p
+                 SET stock = p.stock + restock.total_qty
+                 FROM (
+                     SELECT product_id, SUM(quantity)::int AS total_qty
+                     FROM order_items
+                     WHERE order_id = $1 AND product_id IS NOT NULL
+                     GROUP BY product_id
+                 ) restock
+                 WHERE p.id = restock.product_id"
+            )
+            .bind(o.id)
+            .execute(&mut *tx)
+            .await?;
+             
             // Delete items first to avoid FK constraint issues
             sqlx::query("DELETE FROM order_items WHERE order_id = $1")
                 .bind(o.id)

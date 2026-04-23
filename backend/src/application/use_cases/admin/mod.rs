@@ -10,6 +10,7 @@ pub mod get_analytics;
 pub mod list_audit_logs;
 pub mod setup_2fa;
 pub mod verify_2fa;
+pub mod check_2fa;
 
 pub use create_product::CreateProductUseCase;
 pub use update_product::UpdateProductUseCase;
@@ -23,3 +24,5 @@ pub use get_analytics::GetAnalyticsUseCase;
 pub use list_audit_logs::ListAuditLogsUseCase;
 pub use setup_2fa::Setup2faUseCase;
 pub use verify_2fa::Verify2faUseCase;
+pub use check_2fa::Check2faUseCase;
+

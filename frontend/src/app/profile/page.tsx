@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
-import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchOrder, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify, adminGetOrder, adminDeleteOrder, adminFetchOrders, adminUpdateOrder } from '@/lib/api';
+import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchOrder, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify, admin2FACheck, adminGetOrder, adminDeleteOrder, adminFetchOrders, adminUpdateOrder } from '@/lib/api';
 import type { DeliveryInfo, Order, Product, AdminOrderDetails } from '@/types';
 import { STATUS_LABELS, STATUS_COLORS, CATEGORY_LABELS, type OrderStatus } from '@/types';
 
@@ -86,6 +86,14 @@ export default function ProfilePage() {
   const [isLoadingOrder, setIsLoadingOrder] = useState(false);
 
   const [nextRoute, setNextRoute] = useState<string | null>(null);
+
+  // 2FA Gate — ใส่รหัสครั้งเดียวก่อนเข้าเมนูแอดมิน รีเซ็ตเมื่อออกจากหน้า
+  const [admin2FAVerified, setAdmin2FAVerified] = useState(false);
+  const [show2FAGateModal, setShow2FAGateModal] = useState(false);
+  const [gateCode, setGateCode] = useState('');
+  const [gateError, setGateError] = useState('');
+  const [gateLoading, setGateLoading] = useState(false);
+  const [pendingAdminAction, setPendingAdminAction] = useState<(() => void) | null>(null);
   
   const [qrBase64, setQrBase64] = useState<string>('');
   const [totpSecret, setTotpSecret] = useState<string>('');
@@ -315,8 +323,8 @@ export default function ProfilePage() {
           <select value={productForm.category} onChange={e => setProductForm({ ...productForm, category: e.target.value })}
             className="w-full px-3 py-[10px] bg-black/30 border border-[var(--glass-border)] rounded-lg text-[var(--white)]">
             {categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
-        <div className="form-group"><label>ราคา (บาท) *</label><input type="number" value={productForm.price} onChange={e => setProductForm({ ...productForm, price: Number(e.target.value) })} required min={0} /></div>
-        <div className="form-group"><label>สต็อก *</label><input type="number" value={productForm.stock} onChange={e => setProductForm({ ...productForm, stock: Number(e.target.value) })} required min={0} /></div>
+        <div className="form-group"><label>ราคา (บาท) *</label><input type="number" value={productForm.price || ''} onChange={e => setProductForm({ ...productForm, price: Number(e.target.value) })} required min={0} /></div>
+        <div className="form-group"><label>สต็อก *</label><input type="number" value={productForm.stock || ''} onChange={e => setProductForm({ ...productForm, stock: Number(e.target.value) })} required min={0} /></div>
       </div>
 
       {/* Image Upload */}
@@ -352,12 +360,54 @@ export default function ProfilePage() {
     </form>
   );
 
+  // ฟังก์ชัน Gate 2FA — ถ้ายืนยันแล้วให้ทำ action เลย ถ้ายังไม่ยืนยันให้เปิด modal
+  const requireAdmin2FA = (action: () => void) => {
+    if (!profile?.totp_enabled) {
+      // ยังไม่ได้ตั้งค่า 2FA → เข้าได้เลย
+      action();
+      return;
+    }
+    if (admin2FAVerified) {
+      // ยืนยันแล้วในเซสชันนี้ → เข้าได้เลย
+      action();
+      return;
+    }
+    // ยังไม่ได้ยืนยัน → เปิด modal ให้ใส่รหัส
+    setPendingAdminAction(() => action);
+    setGateCode('');
+    setGateError('');
+    setShow2FAGateModal(true);
+  };
+
+  // ฟังก์ชันยืนยัน 2FA Gate
+  const handleGateVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (gateCode.length !== 6) return;
+    setGateLoading(true);
+    setGateError('');
+    const ok = await admin2FACheck(gateCode);
+    setGateLoading(false);
+    if (ok) {
+      setAdmin2FAVerified(true);
+      setShow2FAGateModal(false);
+      setGateCode('');
+      showToast('ยืนยัน 2FA สำเร็จ', 'success');
+      // ทำ action ที่ค้างไว้
+      if (pendingAdminAction) {
+        pendingAdminAction();
+        setPendingAdminAction(null);
+      }
+    } else {
+      setGateError('รหัส 2FA ไม่ถูกต้อง กรุณาลองใหม่');
+    }
+  };
+
   const actionButtons = [
     ...(isAdmin ? [
       {
         icon: 'fa-solid fa-boxes-stacked', label: 'จัดการสินค้า', sub: `${products.length} รายการ`,
         color: '#d4a017', bg: 'rgba(212,160,23,0.08)', border: 'rgba(212,160,23,0.25)',
-        onClick: () => { setShowProductModal(true); loadProducts(); }
+        onClick: () => requireAdmin2FA(() => { setShowProductModal(true); loadProducts(); })
       },
       {
         icon: 'fa-solid fa-shield-halved', label: 'ตั้งค่า 2FA', sub: profile?.totp_enabled ? '✓ เปิดใช้งานแล้ว' : 'ยังไม่ได้ตั้งค่า',
@@ -376,12 +426,12 @@ export default function ProfilePage() {
     {
       icon: 'fa-solid fa-receipt', label: 'ประวัติสั่งซื้อ', sub: `${orders.length} รายการ`,
       color: '#60a5fa', bg: 'rgba(96,165,250,0.08)', border: 'rgba(96,165,250,0.25)',
-      onClick: () => setShowOrdersModal(true)
+      onClick: () => requireAdmin2FA(() => setShowOrdersModal(true))
     },
     {
       icon: 'fa-solid fa-truck-fast', label: 'ติดตามสินค้า', sub: 'เช็คเลขพัสดุ',
       color: '#06b6d4', bg: 'rgba(6,182,212,0.08)', border: 'rgba(6,182,212,0.25)',
-      onClick: () => setShowTrackingModal(true)
+      onClick: () => requireAdmin2FA(() => setShowTrackingModal(true))
     },
   ];
 
@@ -891,6 +941,40 @@ export default function ProfilePage() {
           </div>
           <button type="submit" className="btn-primary w-full py-3 text-base bg-[#ff9800]" disabled={verifyCode.length !== 6}>
             <i className="fa-solid fa-check-circle"></i> เปิดใช้งาน 2FA
+          </button>
+        </form>
+      </Modal>
+
+      {/* 2FA Gate Modal — ใส่รหัสครั้งเดียวก่อนเข้าเมนูแอดมิน */}
+      <Modal open={show2FAGateModal} onClose={() => { setShow2FAGateModal(false); setPendingAdminAction(null); setGateCode(''); setGateError(''); }}
+        title="ยืนยันตัวตน 2FA" icon="fa-solid fa-lock">
+        <div className="text-center mb-5">
+          <div className="w-16 h-16 rounded-full bg-[rgba(255,152,0,0.15)] border border-[rgba(255,152,0,0.3)] flex items-center justify-center mx-auto mb-4">
+            <i className="fa-solid fa-shield-halved text-[1.8rem] text-[#ff9800]"></i>
+          </div>
+          <p className="text-[var(--white)] opacity-80 text-[0.9rem]">
+            กรุณากรอกรหัส Authenticator 6 หลัก<br/>
+            <span className="text-[0.8rem] opacity-50">เพื่อเข้าถึงเมนูแอดมิน (ใส่ครั้งเดียวจนกว่าจะออกจากหน้านี้)</span>
+          </p>
+        </div>
+        <form onSubmit={handleGateVerify} className="bg-black/20 p-5 rounded-[14px] border border-[rgba(255,152,0,0.3)]">
+          <div className="form-group mb-[15px]">
+            <input type="text" value={gateCode} onChange={e => { setGateCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setGateError(''); }}
+              required placeholder="000000" maxLength={6} autoFocus
+              className="px-[15px] py-3 bg-black/40 border border-[rgba(255,152,0,0.4)] rounded-[10px] text-[var(--white)] text-[1.2rem] tracking-[8px] text-center w-full" />
+          </div>
+          {gateError && (
+            <div className="text-red-400 text-[0.8rem] text-center mb-3">
+              <i className="fa-solid fa-triangle-exclamation mr-1"></i>{gateError}
+            </div>
+          )}
+          <button type="submit" className="btn-primary w-full py-3 text-base bg-[#ff9800] disabled:opacity-50"
+            disabled={gateCode.length !== 6 || gateLoading}>
+            {gateLoading ? (
+              <><i className="fa-solid fa-circle-notch fa-spin mr-2"></i>กำลังตรวจสอบ...</>
+            ) : (
+              <><i className="fa-solid fa-unlock mr-2"></i>ยืนยันเข้าใช้งาน</>
+            )}
           </button>
         </form>
       </Modal>

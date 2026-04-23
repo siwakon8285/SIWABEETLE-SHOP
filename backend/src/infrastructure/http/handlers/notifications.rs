@@ -6,14 +6,15 @@ use axum::{
 };
 use std::sync::Arc;
 use uuid::Uuid;
+
 use crate::{
-    state::AppState,
-    errors::AppError,
-    infrastructure::http::schemas::{ApiResponse, StockNotificationRequest},
-    infrastructure::http::middleware::auth::AuthUser,
-    infrastructure::database::notification_db::NotificationDb,
-    infrastructure::database::app_notification_db::AppNotificationDb,
     application::use_cases::products::subscribe_notification::SubscribeNotificationUseCase,
+    errors::AppError,
+    infrastructure::database::app_notification_db::AppNotificationDb,
+    infrastructure::database::notification_db::NotificationDb,
+    infrastructure::http::middleware::auth::AuthUser,
+    infrastructure::http::schemas::{ApiResponse, StockNotificationRequest},
+    state::AppState,
 };
 
 /// POST /api/v1/notifications/stock
@@ -29,14 +30,7 @@ pub async fn subscribe_stock_notification(
     Ok(Json(ApiResponse::success(true)))
 }
 
-async fn get_user_role(pool: &sqlx::PgPool, user_id: Uuid) -> Result<String, AppError> {
-    let row: Option<(Option<String>,)> = sqlx::query_as("SELECT role FROM profiles WHERE id = $1")
-        .bind(user_id)
-        .fetch_optional(pool)
-        .await
-        .map_err(AppError::Database)?;
-    Ok(row.and_then(|r| r.0).unwrap_or_else(|| "user".to_string()))
-}
+
 
 /// GET /api/v1/notifications
 pub async fn get_app_notifications(
@@ -44,11 +38,13 @@ pub async fn get_app_notifications(
     auth: AuthUser,
 ) -> Result<impl IntoResponse, AppError> {
     let repo = AppNotificationDb::new(Arc::new(state.pool.clone()));
-    let uc = crate::application::use_cases::notifications::GetNotificationsUseCase::new(Arc::new(repo));
-    
-    // Fetch actual role from profiles
-    let role = get_user_role(&state.pool, auth.user_id).await?;
+    let uc =
+        crate::application::use_cases::notifications::GetNotificationsUseCase::new(Arc::new(repo));
 
+    let profile_repo = crate::infrastructure::database::profile_db::ProfileDb::new(Arc::new(state.pool.clone()));
+    let profile_uc = crate::application::use_cases::profile::get_profile::GetProfileUseCase::new(profile_repo);
+    let profile = profile_uc.execute(auth.user_id).await?;
+    let role = profile.role.unwrap_or_else(|| "user".to_string());
     let target_user_id = if role == "admin" {
         None
     } else {
@@ -57,10 +53,7 @@ pub async fn get_app_notifications(
 
     let notifications = uc.execute(target_user_id, 50).await?;
 
-    Ok((StatusCode::OK, Json(serde_json::json!({
-        "status": "success",
-        "data": notifications
-    }))))
+    Ok((StatusCode::OK, Json(ApiResponse::success(notifications))))
 }
 
 /// PUT /api/v1/notifications/:id/read
@@ -70,11 +63,14 @@ pub async fn mark_app_notification_read(
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
     let repo = AppNotificationDb::new(Arc::new(state.pool.clone()));
-    let uc = crate::application::use_cases::notifications::MarkNotificationReadUseCase::new(Arc::new(repo));
-    
-    // Fetch actual role from profiles
-    let role = get_user_role(&state.pool, auth.user_id).await?;
+    let uc = crate::application::use_cases::notifications::MarkNotificationReadUseCase::new(
+        Arc::new(repo),
+    );
 
+    let profile_repo = crate::infrastructure::database::profile_db::ProfileDb::new(Arc::new(state.pool.clone()));
+    let profile_uc = crate::application::use_cases::profile::get_profile::GetProfileUseCase::new(profile_repo);
+    let profile = profile_uc.execute(auth.user_id).await?;
+    let role = profile.role.unwrap_or_else(|| "user".to_string());
     let target_user_id = if role == "admin" {
         None
     } else {
@@ -83,7 +79,5 @@ pub async fn mark_app_notification_read(
 
     uc.execute(id, target_user_id).await?;
 
-    Ok((StatusCode::OK, Json(serde_json::json!({
-        "status": "success"
-    }))))
+    Ok((StatusCode::OK, Json(ApiResponse::success(true))))
 }

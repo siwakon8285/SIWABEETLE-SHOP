@@ -24,9 +24,12 @@ impl OrderRepository for OrderDb {
 
         // Insert order
         let order = sqlx::query_as::<_, Order>(
-            "INSERT INTO orders (order_id, user_id, subtotal, shipping, total, status, note, payment_amount)
-             VALUES ($1, $2, $3, $4, $5, 'pending_payment', $6, $7)
-             RETURNING id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, created_at, updated_at"
+            "INSERT INTO orders (
+                order_id, user_id, subtotal, shipping, total, status, note, payment_amount,
+                snapshot_name, snapshot_phone, snapshot_address, snapshot_note
+             )
+             VALUES ($1, $2, $3, $4, $5, 'pending_payment', $6, $7, $8, $9, $10, $11)
+             RETURNING id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at"
         )
         .bind(input.order_id_str)
         .bind(input.user_id)
@@ -35,6 +38,10 @@ impl OrderRepository for OrderDb {
         .bind(input.total)
         .bind(input.note)
         .bind(input.total)
+        .bind(input.snapshot_name)
+        .bind(input.snapshot_phone)
+        .bind(input.snapshot_address)
+        .bind(input.snapshot_note)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -76,7 +83,7 @@ impl OrderRepository for OrderDb {
 
     async fn list_by_user(&self, user_id: Uuid) -> Result<Vec<Order>, AppError> {
         let orders = sqlx::query_as::<_, Order>(
-            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, created_at, updated_at
+            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at
              FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20"
         )
         .bind(user_id)
@@ -88,7 +95,7 @@ impl OrderRepository for OrderDb {
 
     async fn get_order_with_items(&self, order_id: &str, user_id: Uuid) -> Result<Option<(Order, Vec<OrderItem>)>, AppError> {
         let order = sqlx::query_as::<_, Order>(
-            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, created_at, updated_at
+            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at
              FROM orders WHERE order_id = $1 AND user_id = $2"
         )
         .bind(order_id)

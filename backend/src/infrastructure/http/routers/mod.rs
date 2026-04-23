@@ -50,6 +50,8 @@ pub fn build_router(app_state: AppState) -> Router {
         .route("/api/v1/admin/audit-logs", get(handlers::admin_list_audit_logs))
         .route("/api/v1/admin/2fa/setup", post(handlers::admin_2fa_setup))
         .route("/api/v1/admin/2fa/verify", post(handlers::admin_2fa_verify))
+        .route("/api/v1/admin/2fa/check", post(handlers::admin_2fa_check))
+        .route("/api/v1/admin/2fa/logout", post(handlers::admin_2fa_logout))
         .layer(axum::middleware::from_fn_with_state(app_state.clone(), crate::infrastructure::http::middleware::rate_limit::strict_rate_limit));
 
     // Security Headers layer

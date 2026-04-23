@@ -17,6 +17,10 @@ pub struct Order {
     pub note: Option<String>,
     pub payment_amount: Option<rust_decimal::Decimal>,
     pub paid_at: Option<DateTime<Utc>>,
+    pub snapshot_name: Option<String>,
+    pub snapshot_phone: Option<String>,
+    pub snapshot_address: Option<String>,
+    pub snapshot_note: Option<String>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
 }

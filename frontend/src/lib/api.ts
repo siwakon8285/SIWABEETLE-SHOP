@@ -321,6 +321,23 @@ export async function admin2FAVerify(code: string): Promise<boolean> {
   return res.success;
 }
 
+// ตรวจสอบรหัส 2FA โดยไม่เปลี่ยนสถานะ — ใช้เป็น Gate ก่อนเข้าเมนูแอดมิน
+export async function admin2FACheck(code: string): Promise<boolean> {
+  const res = await apiFetch<boolean>('/api/v1/admin/2fa/check', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  });
+  return res.success;
+}
+
+// ล้าง 2FA Session ใน Redis (ใช้ตอน logout)
+export async function admin2FALogout(): Promise<boolean> {
+  const res = await apiFetch<boolean>('/api/v1/admin/2fa/logout', {
+    method: 'POST',
+  });
+  return res.success;
+}
+
 // ==========================================
 // App Notification API
 // ==========================================

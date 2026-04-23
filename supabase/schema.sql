@@ -58,6 +58,10 @@ CREATE TABLE IF NOT EXISTS orders (
     omise_qr_image_url TEXT,
     payment_amount DECIMAL(10, 2),
     paid_at TIMESTAMPTZ,
+    snapshot_name TEXT,
+    snapshot_phone TEXT,
+    snapshot_address TEXT,
+    snapshot_note TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );

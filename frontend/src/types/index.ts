@@ -53,6 +53,10 @@ export interface Order {
   note?: string;
   payment_amount?: number;
   paid_at?: string;
+  snapshot_name?: string;
+  snapshot_phone?: string;
+  snapshot_address?: string;
+  snapshot_note?: string;
   created_at?: string;
   updated_at?: string;
   items?: OrderItem[];
@@ -76,6 +80,13 @@ export interface DeliveryInfo {
   address: string;
   note?: string;
   updated_at?: string;
+}
+
+export interface OrderDeliverySnapshot {
+  full_name: string;
+  phone: string;
+  address: string;
+  note?: string;
 }
 
 export interface WishlistItem {
@@ -161,7 +172,7 @@ export interface DeliveryAddress {
 export interface AdminOrderDetails extends Order {
   items: OrderItem[];
   user?: Profile;
-  delivery?: DeliveryInfo;
+  delivery?: OrderDeliverySnapshot;
 }
 
 export interface AppNotification {
