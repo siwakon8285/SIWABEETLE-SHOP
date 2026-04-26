@@ -181,16 +181,28 @@ impl AdminRepository for AdminDb {
         }))
     }
 
-    async fn delete_order(&self, order_id: &str) -> Result<(), AppError> {
-        // Find order first to get its UUID
+    async fn delete_order(&self, admin_id: Uuid, order_id: &str) -> Result<(), AppError> {
         let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1")
             .bind(order_id)
             .fetch_optional(&*self.pool)
-            .await?;
-            
-        if let Some(o) = order {
-            let mut tx = self.pool.begin().await?;
+            .await?
+            .ok_or_else(|| AppError::NotFound("Order not found".to_string()))?;
 
+        if matches!(order.status.as_str(), "shipped" | "delivered") {
+            return Err(AppError::Conflict(format!(
+                "Cannot delete order with status '{}'",
+                order.status
+            )));
+        }
+
+        let should_restock = matches!(
+            order.status.as_str(),
+            "pending_payment" | "pending_confirmation" | "confirmed" | "preparing"
+        );
+
+        let mut tx = self.pool.begin().await?;
+
+        if should_restock {
             sqlx::query(
                 "UPDATE products p
                  SET stock = p.stock + restock.total_qty
@@ -202,25 +214,36 @@ impl AdminRepository for AdminDb {
                  ) restock
                  WHERE p.id = restock.product_id"
             )
-            .bind(o.id)
+            .bind(order.id)
             .execute(&mut *tx)
             .await?;
-             
-            // Delete items first to avoid FK constraint issues
-            sqlx::query("DELETE FROM order_items WHERE order_id = $1")
-                .bind(o.id)
-                .execute(&mut *tx)
-                .await?;
-                
-            // Delete order
-            sqlx::query("DELETE FROM orders WHERE id = $1")
-                .bind(o.id)
-                .execute(&mut *tx)
-                .await?;
-                
-            tx.commit().await?;
         }
-        
+
+        sqlx::query("DELETE FROM order_items WHERE order_id = $1")
+            .bind(order.id)
+            .execute(&mut *tx)
+            .await?;
+
+        sqlx::query("DELETE FROM orders WHERE id = $1")
+            .bind(order.id)
+            .execute(&mut *tx)
+            .await?;
+
+        tx.commit().await?;
+
+        self.log_action(
+            admin_id,
+            "delete_order",
+            "order",
+            order_id,
+            serde_json::json!({
+                "status_at_deletion": order.status,
+                "total": order.total,
+                "restocked": should_restock
+            }),
+        )
+        .await?;
+
         Ok(())
     }
 

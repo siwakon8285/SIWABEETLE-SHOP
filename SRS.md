@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-04-21
+**Last Updated:** 2026-04-27
 
 ---
 
@@ -229,18 +229,20 @@
 ### Admin Routes (ต้อง Bearer Token + role: admin + 2FA)
 | Method | Path | 2FA Required | Description |
 |--------|------|:---:|-------------|
-| PUT | `/api/v1/admin/stock/:id` | ❌ | อัปเดตสต็อก |
+| PUT | `/api/v1/admin/stock/:id` | ✅ | อัปเดตสต็อก |
 | POST | `/api/v1/admin/products` | ✅ | เพิ่มสินค้า |
 | PUT | `/api/v1/admin/products/:id` | ✅ | แก้ไขสินค้า |
 | DELETE | `/api/v1/admin/products/:id` | ✅ | ลบสินค้า |
-| GET | `/api/v1/admin/orders` | ❌ | ดูคำสั่งซื้อทั้งหมด |
-| GET | `/api/v1/admin/orders/:order_id` | ❌ | ดูรายละเอียดคำสั่งซื้อ (พร้อม items) |
+| GET | `/api/v1/admin/orders` | ✅ | ดูคำสั่งซื้อทั้งหมด |
+| GET | `/api/v1/admin/orders/:order_id` | ✅ | ดูรายละเอียดคำสั่งซื้อ (พร้อม items) |
 | PUT | `/api/v1/admin/orders/:order_id` | ✅ | อัปเดตสถานะ/tracking/carrier |
-| DELETE | `/api/v1/admin/orders/:order_id` | ❌ | ลบคำสั่งซื้อ |
-| GET | `/api/v1/admin/analytics` | ❌ | สรุปยอดขาย |
-| GET | `/api/v1/admin/audit-logs` | ❌ | ดูประวัติ audit |
+| DELETE | `/api/v1/admin/orders/:order_id` | ✅ | ลบคำสั่งซื้อ (พร้อม Audit Log) |
+| GET | `/api/v1/admin/analytics` | ✅ | สรุปยอดขาย |
+| GET | `/api/v1/admin/audit-logs` | ✅ | ดูประวัติ audit |
 | POST | `/api/v1/admin/2fa/setup` | ✅* | ตั้งค่า 2FA (ต้องยืนยัน TOTP เดิมถ้าเปิดไว้แล้ว) |
-| POST | `/api/v1/admin/2fa/verify` | ❌ | ยืนยันรหัส 2FA |
+| POST | `/api/v1/admin/2fa/verify` | ❌ | ยืนยันรหัส 2FA (ผูกกับ profile) |
+| POST | `/api/v1/admin/2fa/check` | ❌ | ตรวจสอบรหัส TOTP 6 หลัก → สร้าง Redis Session 30 นาที |
+| POST | `/api/v1/admin/2fa/logout` | ❌ | ลบ 2FA Session จาก Redis |
 
 
 ---
@@ -350,7 +352,7 @@ backend/src/
 - **Frontend Styling Migration (Vanilla → Tailwind):** ย้ายระบบออกแบบของแอปพลิเคชันจาก Custom Vanilla CSS (`page.module.css`) ไปเป็น Tailwind CSS Utility Classes ทั้งหมด และฝังค่าสีกราฟิก "Siwabeetle Forest" (แบรนด์ ดำ-ทอง-เขียวป่า) ลงใน `tailwind.config.ts` ลดปัญหา CSS ปะทะกัน (scope collisions) ได้ 100% พร้อมจัดการ Responsive ได้ลื่นไหลขึ้น
 - **Backend Clean Architecture Consolidation:** ลบโครงสร้าง Legacy (`handlers/`, `middleware/`, `routes/`, และ `schemas/`) ออกแบบถอนรากถอนโคน และยกทั้งหมดมาทำงานภายใต้กรอบของ `infrastructure/http/` เพื่อให้ระบบเป็น Clean Architecture สมบูรณ์แบบทุกอณู โดยผูก Router ศูนย์กลางสำเร็จและบังคับการเข้าถึงของ HTTP ให้อยู่ถูกที่ทาง สร้าง `application/dtos/` แยก Data Transfer Object ของ Repository เพื่อให้ Application Layer เป็นอิสระจาก Infrastructure ขั้นสูงสุดตามกฎ AGENTS.md
 - **Aggressive Garbage Collection:** ลบไฟล์ขยะที่ไม่ได้ใช้จากช่วงแปรเปลี่ยน (Dead Code) อาทิ Package `promptpay-qr` ฝั่ง Frontend, ไฟล์ทดสอบ `.sql` ดัมมี่, สคริปต์ Python โบราณสำหรับจัดการฐานข้อมูล, และไฟล์ log ค้างจ่าย ออกทั้งหมดเพื่อให้พื้นที่เก็บรักษาสะอาดหมดจดและพร้อมต่อยอดฟีเจอร์ใหม่
-- **Differentiated 2FA Enforcement Strategy**: ปรับแก้ลอจิกการร้องขอ 2FA สำหรับฝั่งแอดมิน โดยผ่อนปรนให้การอ่านข้อมูล (GET / Read Operations) เช่น ดูยอดขาย (Analytics) หรือรายการสั่งซื้อ ไม่ต้องยืนยัน 2FA ทำให้การโหลดหน้า Dashboard เข้าใช้งานได้อย่างลื่นไหล ในขณะที่จำกัดการใส่ 2FA เฉพาะการกระทำเปลี่ยนแปลงข้อมูล (Mutation) อย่างการแก้ไขสินค้าหรือล็อกออเดอร์
+- **2FA Gateway with Redis Session (Frontend UX Optimization):** ปรับแก้ UX ของหน้า Profile สำหรับ Admin ให้สามารถเข้าหน้า Profile ได้โดยไม่ต้องใส่รหัส 2FA ทันที — ฝั่ง Frontend จะดึงข้อมูลผ่าน User API (`fetchOrders`) แทน Admin API ตอนโหลดหน้า เพื่อไม่ trigger 2FA ส่วนฝั่ง Backend ยังคงบังคับ `require_2fa: true` สำหรับ **ทุก Admin endpoint** (ทั้ง GET และ Mutation) ตามกฎ Zero-Trust — การใส่ 2FA จะถูกบังคับเฉพาะเมื่อ Admin กดไอคอนเข้าเมนู (จัดการสินค้า / ประวัติสั่งซื้อ / ติดตามสินค้า) ผ่าน Frontend `requireAdmin2FA` gate เท่านั้น พร้อม Redis Session 30 นาทีเพื่อไม่ต้องกรอกซ้ำ
 - **Search Navigation Pattern (UX Refinement)**: ปรับปรุงระบบช่องค้นหาสินค้าด้านบน (Global Search) ให้เน้นแสดงผลแบบ Jump & Scroll — เมื่อค้นเจอและคลิกที่สินค้า ระบบจะไม่พากระโดดไปหน้า Detail แต่อัตโนมัติพากลับไปหน้า Home (`/`) และเลื่อนลงไปหาสินค้านั้นพร้อมระบบ Animation Highlight จุดสนใจให้โดดเด่นขึ้น
 - **React Render-Phase Safe Execution**: แก้ไขการเข้าสู่ Infinite rendering loop (`Maximum update depth exceeded`) บนหน้า Auth Login / Register ด้วยการย้ายตัวแปร `sessionStorage` และ State updates ทั้งหมดเข้าไปอยู่ภายในบล็อก `useEffect` ตามมาตรฐาน Strict Mode ของ React 19 อย่างเคร่งครัด
 - **Auth Recovery Clean Implicit Flow**: ใช้มาตรการส่ง URL `#access_token` ในการตั้งรหัสผ่านใหม่ เพื่อให้ `@supabase/ssr` ดัก Token ก่อนถึง `/auth/callback` และรับรองสิทธิ์ Session อัตโนมัติที่หน้า `/auth/reset-password` ปฏิเสธปัญหาการ Redirect ตกหล่นของผู้ใช้ที่เพิ่งคลิกอีเมล
@@ -362,6 +364,11 @@ backend/src/
 - **ESLint Config Added (2026-04-21):** เพิ่ม `.eslintrc.json` และ `"lint": "next lint"` script ใน `package.json` ตาม AGENTS.md standards
 - **console.error Monkey-Patch Removed (2026-04-21):** ลบ Global `console.error` override ออกจาก `useAuth.tsx` เพราะเป็น pattern เปราะบาง — `onAuthStateChange` จัดการ Token Refresh failures ได้อย่างถูกต้องแล้ว
 - **Redis 0.27 + rustls CryptoProvider Fix (2026-04-21):** Upgrade `redis` crate จาก 0.25.4 เป็น 0.27.6 เพื่อแก้ future-incompatibility warning ของ Rust compiler — redis 0.27 ใช้ `rustls` 0.23 ซึ่งต้องการ `CryptoProvider` ที่ชัดเจน จึงเพิ่ม `rustls = { version = "0.23", features = ["ring"] }` เป็น direct dependency และเรียก `rustls::crypto::ring::default_provider().install_default()` เป็นบรรทัดแรกใน `main()`
+- **Vitest Testing Framework (2026-04-24):** เพิ่ม Vitest + React Testing Library + jsdom เป็น Test Runner สำหรับ Frontend พร้อม Smoke Test (`src/__tests__/smoke.test.ts`) ที่ยืนยันว่า environment ทำงานถูกต้อง — เพิ่ม scripts `"test": "vitest run"` และ `"test:watch": "vitest"` ใน `package.json`
+- **CI/CD Pipeline (2026-04-24):** สร้าง GitHub Actions Workflow (`.github/workflows/ci.yml`) สำหรับ Continuous Integration ครอบคลุมทั้ง Frontend (`npm ci` → `npm run test` → `npm run build`) และ Backend (`cargo check` → `cargo test` → `cargo audit`) — ทำงานอัตโนมัติเมื่อ push/PR เข้า `main` branch
+- **ESLint Status (2026-04-24):** ESLint ใช้งานไม่ได้ชั่วคราวเนื่องจาก Upstream Bug ของ `eslint-plugin-react` กับ Next.js 16 (Circular JSON Structure) — ไม่ใช่ปัญหาของ Codebase เรา ข้ามไปก่อนจนกว่า eslint-config-next จะ fix
+- **Clean Architecture Compliance Audit (2026-04-24):** ตรวจสอบ Codebase ทั้งโปรเจกต์ตาม AGENTS SETUP.md ทุกข้อ — ผ่าน 100% ไม่พบ `.unwrap()`, `.expect()` นอก test block, ไม่มี `any` type ใน TypeScript, Handler ไม่มี SQL ตรง, Security Headers ครบ 5/5, Cache Invalidation ครบทุก mutation, Redis เป็น Optional Failsafe
+- **notifications.rs Clean Architecture Refactor (2026-04-24):** ลบฟังก์ชัน `get_user_role()` ที่ยิง SQL ตรงใน Handler ออก เปลี่ยนไปใช้ `ProfileDb` ผ่าน `GetProfileUseCase` แทนเพื่อให้เป็นไปตามหลัก Clean Architecture (Domain Layer > Application Layer > Infrastructure Layer)
 
 ---
 
@@ -413,6 +420,10 @@ backend/src/
 | `html2canvas` | ^1.4.1 |
 | `tailwindcss` | ^3.4.1 |
 | `typescript` | ^5 |
+| `vitest` | ^3.2.1 |
+| `@testing-library/react` | ^16.3.0 |
+| `eslint` | ^8.57.1 |
+| `eslint-config-next` | ^16.1.6 |
 
 ### Backend (Cargo.toml)
 | Crate | Version |

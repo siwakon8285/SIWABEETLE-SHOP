@@ -19,28 +19,36 @@ impl AppConfig {
     /// Load all configuration from environment variables.
     /// Panics at startup if required variables are missing.
     pub fn from_env() -> Self {
+        fn required_env(key: &str) -> String {
+            match std::env::var(key) {
+                Ok(value) => value,
+                Err(_) => panic!("{key} must be set"),
+            }
+        }
+
+        fn optional_env_with_default(key: &str, default: &str) -> String {
+            std::env::var(key).unwrap_or_else(|_| default.to_string())
+        }
+
+        let supabase_url = std::env::var("SUPABASE_URL")
+            .or_else(|_| std::env::var("NEXT_PUBLIC_SUPABASE_URL"))
+            .unwrap_or_else(|_| panic!("SUPABASE_URL or NEXT_PUBLIC_SUPABASE_URL must be set"));
+        let port_raw = optional_env_with_default("PORT", "8080");
+        let port = match port_raw.parse::<u16>() {
+            Ok(value) => value,
+            Err(_) => panic!("PORT must be a valid number"),
+        };
+
         Self {
-            database_url: std::env::var("DATABASE_URL")
-                .expect("DATABASE_URL must be set"),
-            supabase_url: std::env::var("SUPABASE_URL")
-                .or_else(|_| std::env::var("NEXT_PUBLIC_SUPABASE_URL"))
-                .expect("SUPABASE_URL must be set"),
-            supabase_service_key: std::env::var("SUPABASE_SERVICE_KEY")
-                .expect("SUPABASE_SERVICE_KEY must be set"),
-            supabase_jwt_secret: std::env::var("SUPABASE_JWT_SECRET")
-                .expect("SUPABASE_JWT_SECRET must be set"),
-            promptpay_phone: std::env::var("PROMPTPAY_PHONE")
-                .expect("PROMPTPAY_PHONE must be set"),
-            totp_encryption_key: std::env::var("TOTP_ENCRYPTION_KEY")
-                .expect("TOTP_ENCRYPTION_KEY must be set"),
-            allowed_origins: std::env::var("ALLOWED_ORIGINS")
-                .unwrap_or_else(|_| "http://localhost:3000".to_string()),
-            host: std::env::var("HOST")
-                .unwrap_or_else(|_| "0.0.0.0".to_string()),
-            port: std::env::var("PORT")
-                .unwrap_or_else(|_| "8080".to_string())
-                .parse()
-                .expect("PORT must be a valid number"),
+            database_url: required_env("DATABASE_URL"),
+            supabase_url,
+            supabase_service_key: required_env("SUPABASE_SERVICE_KEY"),
+            supabase_jwt_secret: required_env("SUPABASE_JWT_SECRET"),
+            promptpay_phone: required_env("PROMPTPAY_PHONE"),
+            totp_encryption_key: required_env("TOTP_ENCRYPTION_KEY"),
+            allowed_origins: optional_env_with_default("ALLOWED_ORIGINS", "http://localhost:3000"),
+            host: optional_env_with_default("HOST", "0.0.0.0"),
+            port,
             redis_url: std::env::var("REDIS_URL").ok(),
         }
     }

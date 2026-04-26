@@ -9,6 +9,8 @@ pub use state::AppState;
 
 use sqlx::postgres::PgPoolOptions;
 use sqlx::postgres::PgConnectOptions;
+use std::error::Error;
+use std::io;
 use std::str::FromStr;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -17,10 +19,17 @@ use crate::config::AppConfig;
 
 #[tokio::main]
 async fn main() {
+    if let Err(err) = run().await {
+        tracing::error!("Application startup failed: {}", err);
+        std::process::exit(1);
+    }
+}
+
+async fn run() -> Result<(), Box<dyn Error>> {
     // Load env vars
-     rustls::crypto::ring::default_provider()
+    rustls::crypto::ring::default_provider()
         .install_default()
-        .expect("Failed to install rustls crypto provider");
+        .map_err(|_| io::Error::other("Failed to install rustls crypto provider"))?;
     dotenvy::dotenv().ok();
 
     // Initialize tracing
@@ -37,14 +46,13 @@ async fn main() {
 
     // Database connection
     let connect_options = PgConnectOptions::from_str(&config.database_url)
-        .expect("Invalid DATABASE_URL")
+        .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, format!("Invalid DATABASE_URL: {err}")))?
         .statement_cache_capacity(0);
 
     let pool = PgPoolOptions::new()
         .max_connections(10)
         .connect_with(connect_options)
-        .await
-        .expect("Failed to connect to database");
+        .await?;
 
     tracing::info!("Connected to database");
 
@@ -77,19 +85,22 @@ async fn main() {
 
     // Start server
     let addr = SocketAddr::new(
-        config.host.parse().expect("HOST must be a valid IP address"),
+        config
+            .host
+            .parse()
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, format!("HOST must be a valid IP address: {err}")))?,
         config.port,
     );
     tracing::info!("🚀 Siwabeetle API running at http://{}", addr);
     tracing::info!("🛡️ Rate limiting active: Global=100/min, Sensitive=20/min per IP");
 
     let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .expect("Failed to bind TCP listener");
+        .await?;
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .await
-    .expect("Server error");
+    .await?;
+
+    Ok(())
 }

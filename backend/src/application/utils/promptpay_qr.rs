@@ -120,7 +120,9 @@ mod tests {
         // Must contain CRC tag
         assert!(payload.contains("6304"));
         // CRC is 4 hex chars at the end (total 8 chars for "6304" + 4 hex)
-        let crc_pos = payload.rfind("6304").unwrap();
+        let crc_pos = payload
+            .rfind("6304")
+            .expect("CRC tag 6304 must exist in generated payload");
         let crc_hex = &payload[crc_pos + 4..];
         assert_eq!(crc_hex.len(), 4);
         // CRC should be valid hex

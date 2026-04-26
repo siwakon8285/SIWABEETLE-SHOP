@@ -45,17 +45,16 @@ CREATE TABLE IF NOT EXISTS products (
 -- ==========================================
 CREATE TABLE IF NOT EXISTS orders (
     id UUID DEFAULT uuid_generate_v4 () PRIMARY KEY,
-    order_id VARCHAR(50) UNIQUE NOT NULL, -- SWB-YYYYMMDD-XXXX format
+    order_id VARCHAR(50) UNIQUE NOT NULL, -- UUID v4
     user_id UUID REFERENCES profiles (id) ON DELETE SET NULL,
     subtotal DECIMAL(10, 2) NOT NULL,
     shipping DECIMAL(10, 2) DEFAULT 100.00,
     total DECIMAL(10, 2) NOT NULL,
     status VARCHAR(30) DEFAULT 'pending_payment',
-    -- statuses: pending_payment, confirmed, preparing, shipped, delivered, cancelled
+    -- statuses: pending_payment, pending_confirmation, confirmed, preparing, shipped, delivered, cancelled
     tracking_number VARCHAR(100),
+    carrier VARCHAR(50),
     note TEXT,
-    omise_charge_id TEXT UNIQUE,
-    omise_qr_image_url TEXT,
     payment_amount DECIMAL(10, 2),
     paid_at TIMESTAMPTZ,
     snapshot_name TEXT,

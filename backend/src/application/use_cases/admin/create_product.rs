@@ -28,7 +28,11 @@ impl<R: AdminRepository> CreateProductUseCase<R> {
     }
 
     pub async fn execute(&self, cmd: CreateProductCommand<'_>) -> Result<Product, AppError> {
-        let decimal_price = Decimal::try_from(cmd.price).unwrap_or_default();
+        let decimal_price = Decimal::try_from(cmd.price)
+            .map_err(|_| AppError::BadRequest("Invalid price format".to_string()))?;
+        if decimal_price <= Decimal::ZERO {
+            return Err(AppError::BadRequest("Price must be greater than zero".to_string()));
+        }
 
         let input = CreateProductInput {
             name: cmd.name,

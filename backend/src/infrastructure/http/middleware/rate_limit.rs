@@ -8,6 +8,7 @@ use dashmap::DashMap;
 use governor::{Quota, RateLimiter};
 use std::{net::SocketAddr, num::NonZeroU32, sync::Arc, time::Duration};
 use redis::AsyncCommands;
+use crate::errors::AppError;
 use crate::state::AppState;
 
 /// Per-IP rate limiter store (Fallback when Redis is down/unavailable)
@@ -18,9 +19,12 @@ pub struct RateLimitStore {
 
 impl RateLimitStore {
     pub fn new(requests_per_minute: u32) -> Self {
-        let quota = Quota::with_period(Duration::from_secs(60))
-            .expect("60-second quota period must be valid")
-            .allow_burst(NonZeroU32::new(requests_per_minute).expect("requests_per_minute must be > 0"));
+        let safe_requests_per_minute = requests_per_minute.max(1);
+        let burst = NonZeroU32::new(safe_requests_per_minute).unwrap_or(NonZeroU32::MIN);
+        let quota = match Quota::with_period(Duration::from_secs(60)) {
+            Some(period) => period.allow_burst(burst),
+            None => panic!("Failed to initialize 60-second rate limit window"),
+        };
 
         Self {
             limiters: DashMap::new(),
@@ -37,16 +41,36 @@ impl RateLimitStore {
     }
 }
 
-async fn check_redis_rate_limit(redis_opt: &Option<redis::aio::ConnectionManager>, ip: &str, limit: u64, limit_kind: &str) -> Option<bool> {
-    let mut conn = redis_opt.as_ref()?.clone();
-    let minute = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() / 60;
+async fn check_redis_rate_limit(
+    redis_opt: &Option<redis::aio::ConnectionManager>,
+    ip: &str,
+    limit: u64,
+    limit_kind: &str,
+) -> Result<Option<bool>, AppError> {
+    let Some(redis_manager) = redis_opt.as_ref() else {
+        return Ok(None);
+    };
+    let mut conn = redis_manager.clone();
+    let minute = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|err| AppError::Internal(format!("System clock error during rate limiting: {err}")))?
+        .as_secs()
+        / 60;
     let key = format!("ratelimit:{}:{}:{}", limit_kind, ip, minute);
     
-    let count: u64 = conn.incr(&key, 1).await.ok()?;
+    let count: u64 = match conn.incr(&key, 1).await {
+        Ok(value) => value,
+        Err(err) => {
+            tracing::warn!("Redis rate-limit INCR failed for key {}: {}", key, err);
+            return Ok(None);
+        }
+    };
     if count == 1 {
-        let _: () = conn.expire(&key, 60).await.unwrap_or(());
+        conn.expire::<_, ()>(&key, 60)
+            .await
+            .map_err(|err| AppError::Internal(format!("Failed to set Redis rate-limit TTL for {}: {}", key, err)))?;
     }
-    Some(count <= limit)
+    Ok(Some(count <= limit))
 }
 
 /// Global rate limit middleware: 100 requests per minute per IP
@@ -59,12 +83,18 @@ pub async fn global_rate_limit(
     let ip = addr.ip().to_string();
     let limit = if cfg!(debug_assertions) { 1000 } else { 100 };
 
-    if let Some(is_allowed) = check_redis_rate_limit(&state.redis, &ip, limit, "global").await {
-        if !is_allowed {
-            tracing::warn!("Global rate limit exceeded (Redis) for IP: {}", ip);
-            return Err(StatusCode::TOO_MANY_REQUESTS);
+    match check_redis_rate_limit(&state.redis, &ip, limit, "global").await {
+        Ok(Some(is_allowed)) => {
+            if !is_allowed {
+                tracing::warn!("Global rate limit exceeded (Redis) for IP: {}", ip);
+                return Err(StatusCode::TOO_MANY_REQUESTS);
+            }
+            return Ok(next.run(req).await);
         }
-        return Ok(next.run(req).await);
+        Ok(None) => {}
+        Err(err) => {
+            tracing::error!("Redis rate-limit check failed (global): {:?}", err);
+        }
     }
 
     // Lazy-init global store (Fallback)
@@ -92,12 +122,18 @@ pub async fn strict_rate_limit(
     let ip = addr.ip().to_string();
     let limit = if cfg!(debug_assertions) { 200 } else { 20 };
 
-    if let Some(is_allowed) = check_redis_rate_limit(&state.redis, &ip, limit, "strict").await {
-        if !is_allowed {
-            tracing::warn!("Strict rate limit exceeded (Redis) for IP: {}", ip);
-            return Err(StatusCode::TOO_MANY_REQUESTS);
+    match check_redis_rate_limit(&state.redis, &ip, limit, "strict").await {
+        Ok(Some(is_allowed)) => {
+            if !is_allowed {
+                tracing::warn!("Strict rate limit exceeded (Redis) for IP: {}", ip);
+                return Err(StatusCode::TOO_MANY_REQUESTS);
+            }
+            return Ok(next.run(req).await);
         }
-        return Ok(next.run(req).await);
+        Ok(None) => {}
+        Err(err) => {
+            tracing::error!("Redis rate-limit check failed (strict): {:?}", err);
+        }
     }
 
     // Lazy-init strict store (Fallback)

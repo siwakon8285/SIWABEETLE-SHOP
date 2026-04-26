@@ -4,3 +4,25 @@ use serde::Deserialize;
 pub struct Verify2FaRequest {
     pub code: String,
 }
+
+#[derive(Debug, Deserialize)]
+pub struct CreateProductRequest {
+    pub name: String,
+    pub category: String,
+    pub price: f64,
+    pub stock: i32,
+    pub image: Option<String>,
+    pub description: Option<String>,
+    pub additional_info: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateProductRequest {
+    pub name: Option<String>,
+    pub category: Option<String>,
+    pub price: Option<f64>,
+    pub stock: Option<i32>,
+    pub image: Option<String>,
+    pub description: Option<String>,
+    pub additional_info: Option<String>,
+}

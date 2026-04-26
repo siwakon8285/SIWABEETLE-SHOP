@@ -12,7 +12,7 @@ use crate::{
     domain::entities::audit_log::AuditLog,
     infrastructure::http::schemas::{
         ApiResponse, UpdateStockRequest, UpdateOrderRequest,
-        Verify2FaRequest
+        Verify2FaRequest, CreateProductRequest, UpdateProductRequest
     },
     application::utils::totp::verify_totp_code,
     infrastructure::database::admin_db::AdminDb,
@@ -173,14 +173,26 @@ pub async fn admin_create_product(
     State(state): State<AppState>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
-    Json(req): Json<serde_json::Value>,
+    Json(req): Json<CreateProductRequest>,
 ) -> Result<Json<ApiResponse<Product>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
 
-    let name = req.get("name").and_then(|v| v.as_str()).unwrap_or("");
-    let category = req.get("category").and_then(|v| v.as_str()).unwrap_or("accessory");
-    let price: f64 = req.get("price").and_then(|v| v.as_f64()).unwrap_or(0.0);
-    let image = req.get("image").and_then(|v| v.as_str()).unwrap_or("");
+    let name = req.name.trim();
+    if name.is_empty() {
+        return Err(AppError::BadRequest("Product name is required".to_string()));
+    }
+    let category = req.category.trim();
+    if category.is_empty() {
+        return Err(AppError::BadRequest("Product category is required".to_string()));
+    }
+    if req.price <= 0.0 {
+        return Err(AppError::BadRequest("Price must be greater than zero".to_string()));
+    }
+    if req.stock < 0 {
+        return Err(AppError::BadRequest("Stock cannot be negative".to_string()));
+    }
+
+    let image = req.image.as_deref().unwrap_or("");
     
     let final_image_url = if !image.is_empty() {
         upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key)
@@ -190,10 +202,6 @@ pub async fn admin_create_product(
         "".to_string()
     };
 
-    let stock: i32 = req.get("stock").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
-    let description = req.get("description").and_then(|v| v.as_str()).unwrap_or("");
-    let additional_info = req.get("additional_info").and_then(|v| v.as_str()).unwrap_or("");
-
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = CreateProductUseCase::new(repo, state.redis.clone());
     
@@ -201,11 +209,11 @@ pub async fn admin_create_product(
         admin_id: auth.user_id,
         name,
         category,
-        price,
+        price: req.price,
         image_url: &final_image_url,
-        stock,
-        description,
-        additional_info,
+        stock: req.stock,
+        description: req.description.as_deref().unwrap_or(""),
+        additional_info: req.additional_info.as_deref().unwrap_or(""),
     };
     
     let product = use_case.execute(cmd).await?;
@@ -219,23 +227,68 @@ pub async fn admin_update_product(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
     Path(id): Path<i32>,
-    Json(mut req): Json<serde_json::Value>,
+    Json(req): Json<UpdateProductRequest>,
 ) -> Result<Json<ApiResponse<Product>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
 
+    if let Some(name) = req.name.as_deref() {
+        if name.trim().is_empty() {
+            return Err(AppError::BadRequest("Product name cannot be empty".to_string()));
+        }
+    }
+    if let Some(category) = req.category.as_deref() {
+        if category.trim().is_empty() {
+            return Err(AppError::BadRequest("Product category cannot be empty".to_string()));
+        }
+    }
+    if let Some(price) = req.price {
+        if price <= 0.0 {
+            return Err(AppError::BadRequest("Price must be greater than zero".to_string()));
+        }
+    }
+    if let Some(stock) = req.stock {
+        if stock < 0 {
+            return Err(AppError::BadRequest("Stock cannot be negative".to_string()));
+        }
+    }
+
+    let mut updates = serde_json::Map::new();
+    if let Some(name) = req.name {
+        updates.insert("name".to_string(), serde_json::Value::String(name.trim().to_string()));
+    }
+    if let Some(category) = req.category {
+        updates.insert("category".to_string(), serde_json::Value::String(category.trim().to_string()));
+    }
+    if let Some(price) = req.price {
+        updates.insert("price".to_string(), serde_json::json!(price));
+    }
+    if let Some(stock) = req.stock {
+        updates.insert("stock".to_string(), serde_json::json!(stock));
+    }
+    if let Some(description) = req.description {
+        updates.insert("description".to_string(), serde_json::Value::String(description));
+    }
+    if let Some(additional_info) = req.additional_info {
+        updates.insert("additional_info".to_string(), serde_json::Value::String(additional_info));
+    }
+
     // Handle image upload if present
-    if let Some(image) = req.get("image").and_then(|v| v.as_str()) {
+    if let Some(image) = req.image.as_deref() {
         if !image.is_empty() {
             let final_image_url = upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key)
                 .await
                 .unwrap_or_else(|| image.to_string());
-            req["image"] = serde_json::Value::String(final_image_url);
+            updates.insert("image".to_string(), serde_json::Value::String(final_image_url));
+        } else {
+            updates.insert("image".to_string(), serde_json::Value::String(String::new()));
         }
     }
 
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = UpdateProductUseCase::new(repo, state.redis.clone());
-    let product = use_case.execute(auth.user_id, id, &req).await?;
+    let product = use_case
+        .execute(auth.user_id, id, &serde_json::Value::Object(updates))
+        .await?;
 
     Ok(Json(ApiResponse::success(product)))
 }
@@ -260,7 +313,7 @@ pub async fn admin_list_orders(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<Order>>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminListOrdersUseCase::new(repo);
     let orders = use_case.execute().await?;
@@ -274,7 +327,7 @@ pub async fn admin_get_order(
     headers: axum::http::HeaderMap,
     Path(order_id): Path<String>,
 ) -> Result<Json<ApiResponse<crate::application::dtos::admin_dtos::AdminOrderDetails>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminGetOrderUseCase::new(repo);
     let order_details = use_case.execute(&order_id).await?;
@@ -291,7 +344,7 @@ pub async fn admin_delete_order(
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = AdminDeleteOrderUseCase::new(repo);
-    use_case.execute(&order_id).await?;
+    use_case.execute(auth.user_id, &order_id).await?;
     Ok(Json(ApiResponse::success(true)))
 }
 
@@ -317,7 +370,7 @@ pub async fn admin_analytics(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<crate::application::dtos::admin_dtos::Analytics>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = GetAnalyticsUseCase::new(repo);
     let analytics = use_case.execute().await?;
@@ -330,7 +383,7 @@ pub async fn admin_list_audit_logs(
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<AuditLog>>>, AppError> {
-    let _profile = verify_admin(&state, &auth, &headers, false).await?;
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = ListAuditLogsUseCase::new(repo);
     let logs = use_case.execute().await?;

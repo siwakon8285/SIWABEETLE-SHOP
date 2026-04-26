@@ -40,7 +40,7 @@ pub trait AdminRepository: Send + Sync {
     async fn get_order_by_order_id(&self, order_id: &str) -> Result<Option<Order>, AppError>;
     async fn get_order_items(&self, order_uuid: Uuid) -> Result<Vec<OrderItem>, AppError>;
     async fn get_delivery_info(&self, user_id: Uuid) -> Result<Option<OrderDeliverySnapshot>, AppError>;
-    async fn delete_order(&self, order_id: &str) -> Result<(), AppError>;
+    async fn delete_order(&self, admin_id: Uuid, order_id: &str) -> Result<(), AppError>;
     
     // Analytics
     async fn get_total_stats(&self) -> Result<(i64, Decimal), AppError>;

@@ -135,7 +135,7 @@ export default function ProfilePage() {
   }, []);
 
   const loadData = async () => {
-    const [info, userOrders] = await Promise.all([fetchDeliveryInfo(), isAdmin ? adminFetchOrders() : fetchOrders()]);
+    const [info, userOrders] = await Promise.all([fetchDeliveryInfo(), fetchOrders()]);
     setDeliveryInfo(info);
     if (info) setFormData({ full_name: info.full_name, phone: info.phone, address: info.address, note: info.note || '' });
     setOrders(userOrders);
@@ -407,7 +407,7 @@ export default function ProfilePage() {
       {
         icon: 'fa-solid fa-boxes-stacked', label: 'จัดการสินค้า', sub: `${products.length} รายการ`,
         color: '#d4a017', bg: 'rgba(212,160,23,0.08)', border: 'rgba(212,160,23,0.25)',
-        onClick: () => requireAdmin2FA(() => { setShowProductModal(true); loadProducts(); })
+        onClick: () => requireAdmin2FA(async () => { setShowProductModal(true); loadProducts(); })
       },
       {
         icon: 'fa-solid fa-shield-halved', label: 'ตั้งค่า 2FA', sub: profile?.totp_enabled ? '✓ เปิดใช้งานแล้ว' : 'ยังไม่ได้ตั้งค่า',
@@ -426,12 +426,24 @@ export default function ProfilePage() {
     {
       icon: 'fa-solid fa-receipt', label: 'ประวัติสั่งซื้อ', sub: `${orders.length} รายการ`,
       color: '#60a5fa', bg: 'rgba(96,165,250,0.08)', border: 'rgba(96,165,250,0.25)',
-      onClick: () => requireAdmin2FA(() => setShowOrdersModal(true))
+      onClick: () => {
+        if (isAdmin) {
+          requireAdmin2FA(async () => { const adminOrders = await adminFetchOrders(); setOrders(adminOrders); setShowOrdersModal(true); });
+        } else {
+          setShowOrdersModal(true);
+        }
+      }
     },
     {
       icon: 'fa-solid fa-truck-fast', label: 'ติดตามสินค้า', sub: 'เช็คเลขพัสดุ',
       color: '#06b6d4', bg: 'rgba(6,182,212,0.08)', border: 'rgba(6,182,212,0.25)',
-      onClick: () => requireAdmin2FA(() => setShowTrackingModal(true))
+      onClick: () => {
+        if (isAdmin) {
+          requireAdmin2FA(async () => { const adminOrders = await adminFetchOrders(); setOrders(adminOrders); setShowTrackingModal(true); });
+        } else {
+          setShowTrackingModal(true);
+        }
+      }
     },
   ];
 
