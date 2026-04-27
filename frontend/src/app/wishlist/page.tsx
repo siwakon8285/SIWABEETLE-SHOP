@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { fetchProducts } from '@/lib/api';
 import type { Product } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
+import { OrderListSkeleton } from '@/components/shared/skeletons';
 
 export default function WishlistPage() {
   const { user, loading } = useAuth();
@@ -42,7 +43,12 @@ export default function WishlistPage() {
     showToast(`เพิ่ม "${p.name}" ลงตะกร้าแล้ว!`);
   };
 
-  if (loading || !user) return <div className="min-h-[80vh] flex items-center justify-center"><div className="spinner"></div></div>;
+  if (loading || !user) return (
+    <div className="container px-5 py-10 max-w-[800px]">
+      <div className="h-[32px] w-[180px] mx-auto mb-[25px] animate-pulse rounded-lg bg-white/[0.07]" />
+      <OrderListSkeleton count={3} />
+    </div>
+  );
 
   return (
     <div className="container px-5 py-10 max-w-[800px]">
@@ -52,7 +58,7 @@ export default function WishlistPage() {
       </h1>
 
       {loadingProducts ? (
-        <div className="text-center py-[60px]"><div className="spinner"></div></div>
+        <div className="py-[30px]"><OrderListSkeleton count={3} /></div>
       ) : wishlistProducts.length === 0 ? (
         <div className="glass text-center px-5 py-[60px] rounded-2xl">
           <i className="fa-regular fa-heart text-[3rem] opacity-20 mb-[15px] block"></i>
