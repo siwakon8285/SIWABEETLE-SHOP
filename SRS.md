@@ -12,7 +12,7 @@
 
 ### 1.1 Frontend (ฝั่งผู้ใช้งาน)
 
-- **Framework:** Next.js 16.1.6 (App Router)
+- **Framework:** Next.js 16.2.4 (App Router)
 - **Library:** React 19.2.3
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS (ตั้งค่าระบบสี/Glassmorphism ธีม "Siwabeetle Forest" ผ่าน `tailwind.config.ts`)
@@ -128,7 +128,8 @@
 - **Responsive Web:** รองรับการใช้งานมือถือ, แท็บเล็ต, PC อย่างสมบูรณ์แบบ
 - **Explicit Error Handling (Inline Form Errors):** เพิ่ม UX โดยการแสดงข้อความตีกลับสีแดงแจ้งเตือนใกล้กับจุดพิมพ์ input/ปุ่มกดทันทีที่ใส่รหัสผิด ลดการพึ่งพา Toast เล็กๆ ที่ปลิวหายไปเองได้
 - **Toast Notifications:** ระบบแจ้งเตือนแบบ slide-in พร้อม auto-dismiss
-- **Loading States:** Shimmer skeleton สำหรับหน้า Payment, Spinner สำหรับ Cart hydration เพื่อป้องกัน content flash
+- **Loading States:** Shimmer Skeleton Components (`ProductGridSkeleton`, `ProfileSkeleton`, `OrderListSkeleton`) สำหรับหน้า Home, Profile, Wishlist และ Payment — แทนที่ Spinner ทั้งหมด ให้ loading state มีโครงร่างสอดคล้องกับเนื้อหาจริง (`animate-pulse` + `bg-white/[0.07]`)
+- **Custom 404 Page:** หน้า Not Found พรีเมียมธีมป่า Siwabeetle — ครอบเต็มจอ (`fixed inset-0 z-[9999]`) ปิดทับ Navbar ตกแต่งด้วย Firefly Canvas Animation (หิ่งห้อย 35 ตัว), Floating Leaves (🍃 ร่วงจากบน), Animated Beetle (🪲 ลอยขึ้นลง), Gradient-shifting 404 text ขนาดใหญ่ และปุ่ม "กลับหน้าแรก" + "ย้อนกลับ"
 - **Order Tracking Timeline:** แสดงสถานะคำสั่งซื้อแบบ Visual Timeline (Pending → Confirmed → Shipped → Delivered) พร้อม connector lines และ pulse animation บน active step รองรับ Mobile Responsive ด้วย `align-items: flex-start` + centered labels เพื่อป้องกันปัญหา connector เลื่อนเมื่อ text มีความยาวต่างกัน
 - **QR Slip Save:** ปุ่ม "💾 บันทึกสลิป" บนหน้า Payment แปลง Thai QR Payment slip ทั้ง DOM element เป็นรูปภาพ PNG คุณภาพสูง (scale 2x) ผ่าน `html2canvas` ดาวน์โหลดอัตโนมัติตั้งชื่อไฟล์: `siwabeetle-payment-{orderId}.png`
 
@@ -254,7 +255,8 @@ frontend/src/
 ├── app/
 │   ├── layout.tsx              # Root layout (SEO metadata, fonts, CSP, SpeedInsights)
 │   ├── globals.css             # Global CSS (ย้ายมาใช้ Tailwind directives และ base layers)
-│   ├── page.tsx                # หน้าหลัก (Product catalog + category filter ผสาน Tailwind)
+│   ├── page.tsx                # หน้าหลัก (Product catalog + ProductGridSkeleton loading)
+│   ├── not-found.tsx           # Custom 404 page (Firefly canvas + animated beetle + gradient text)
 │   ├── auth/
 │   │   ├── login/page.tsx      # หน้าเข้าสู่ระบบ
 │   │   └── register/page.tsx   # หน้าสมัครสมาชิก
@@ -263,21 +265,38 @@ frontend/src/
 │   │   └── loading.tsx         # Shimmer skeleton ระหว่างโหลดหน้า
 │   ├── products/
 │   │   └── [id]/page.tsx       # หน้ารายละเอียดสินค้า
-│   ├── profile/page.tsx        # หน้าโปรไฟล์ + Admin Dashboard (product/order CRUD, 2FA, delivery)
-│   └── wishlist/page.tsx       # หน้ารายการโปรด
+│   ├── profile/page.tsx        # หน้าโปรไฟล์ + Admin Dashboard (ProfileSkeleton loading)
+│   └── wishlist/page.tsx       # หน้ารายการโปรด (OrderListSkeleton loading)
 ├── components/
 │   ├── Header.tsx              # Navbar + ค้นหา + user menu
 │   ├── Footer.tsx              # Footer (Facebook link, copyright)
 │   ├── ProductCard.tsx         # การ์ดสินค้า (next/image, priority prop, stock indicator)
 │   ├── CartSidebar.tsx         # ตะกร้าสินค้า slide-in
 │   ├── Toast.tsx               # ระบบแจ้งเตือน
-│   └── ClientProviders.tsx     # Provider wrapper (Auth, Cart, Wishlist, Toast)
+│   ├── ClientProviders.tsx     # Provider wrapper (Auth, Cart, Wishlist, Toast)
+│   └── shared/
+│       └── skeletons/
+│           └── index.tsx       # Skeleton components (ProductCardSkeleton, ProductGridSkeleton, OrderItemSkeleton, OrderListSkeleton, ProfileSkeleton)
 ├── hooks/
 │   ├── useAuth.tsx             # Auth context (Supabase Auth + Profile management)
 │   ├── useCart.tsx              # Cart context (localStorage + stock sync + cartLoading)
 │   └── useWishlist.tsx         # Wishlist context (Backend sync / localStorage fallback)
 ├── lib/
-│   ├── api.ts                  # API helper functions (auto 2FA retry, TOTP header)
+│   ├── api/                    # Domain-based API modules (Clean Architecture)
+│   │   ├── client.ts           # Shared infrastructure (apiFetch, getAuthHeaders, TOTP session)
+│   │   ├── products.ts         # fetchProducts, fetchProduct
+│   │   ├── orders.ts           # createOrder, fetchOrders, fetchOrder
+│   │   ├── payment.ts          # generatePromptPayQR, confirmTransfer
+│   │   ├── delivery.ts         # fetchDeliveryInfo, upsertDeliveryInfo
+│   │   ├── wishlist.ts         # fetchWishlist, addToWishlist, removeFromWishlist
+│   │   ├── profile.ts          # fetchProfile, updateProfile
+│   │   ├── notifications.ts    # fetchAppNotifications, markNotificationAsRead, subscribeStockNotification
+│   │   ├── admin/
+│   │   │   ├── products.ts     # adminCreateProduct, adminUpdateProduct, adminDeleteProduct, adminUpdateStock
+│   │   │   ├── orders.ts       # adminFetchOrders, adminGetOrder, adminUpdateOrder, adminDeleteOrder
+│   │   │   ├── analytics.ts    # adminFetchAnalytics
+│   │   │   └── two-factor.ts   # admin2FASetup, admin2FAVerify, admin2FACheck, admin2FALogout
+│   │   └── index.ts            # Barrel re-export (backward compatible — import from '@/lib/api' ยังใช้ได้)
 │   └── supabase.ts             # Supabase client initialization
 └── types/
     └── index.ts                # TypeScript type definitions
@@ -369,6 +388,10 @@ backend/src/
 - **ESLint Status (2026-04-24):** ESLint ใช้งานไม่ได้ชั่วคราวเนื่องจาก Upstream Bug ของ `eslint-plugin-react` กับ Next.js 16 (Circular JSON Structure) — ไม่ใช่ปัญหาของ Codebase เรา ข้ามไปก่อนจนกว่า eslint-config-next จะ fix
 - **Clean Architecture Compliance Audit (2026-04-24):** ตรวจสอบ Codebase ทั้งโปรเจกต์ตาม AGENTS SETUP.md ทุกข้อ — ผ่าน 100% ไม่พบ `.unwrap()`, `.expect()` นอก test block, ไม่มี `any` type ใน TypeScript, Handler ไม่มี SQL ตรง, Security Headers ครบ 5/5, Cache Invalidation ครบทุก mutation, Redis เป็น Optional Failsafe
 - **notifications.rs Clean Architecture Refactor (2026-04-24):** ลบฟังก์ชัน `get_user_role()` ที่ยิง SQL ตรงใน Handler ออก เปลี่ยนไปใช้ `ProfileDb` ผ่าน `GetProfileUseCase` แทนเพื่อให้เป็นไปตามหลัก Clean Architecture (Domain Layer > Application Layer > Infrastructure Layer)
+- **CSP Dev-Mode Fix (2026-04-27):** เพิ่ม `'unsafe-eval'` ใน `script-src` ของ CSP header เฉพาะ `NODE_ENV === 'development'` — React 19 + Next.js 16 dev mode ต้องการ `eval()` สำหรับ callstack debugging ส่วน Production ยังปลอดภัย 100% ไม่มี eval
+- **Skeleton Loading Components (2026-04-27):** สร้าง Shared Skeleton Library ที่ `components/shared/skeletons/index.tsx` — ประกอบด้วย `ProductCardSkeleton`, `ProductGridSkeleton` (8 cards), `OrderItemSkeleton`, `OrderListSkeleton`, `ProfileSkeleton` — แทนที่ Spinner เดิมในหน้า Home (ProductGrid), Profile (Layout), Wishlist (Auth + Products) ทุกจุด ใช้ `animate-pulse` + `bg-white/[0.07]` ให้สอดคล้องกับธีม Glassmorphism
+- **Custom 404 Page (2026-04-27):** สร้าง `not-found.tsx` แบบ Premium — ครอบเต็มจอ `fixed inset-0 z-[9999]` ทับ Navbar ออกแบบธีมป่ามืด ประกอบด้วย: Canvas-based Firefly Animation (หิ่งห้อย 35 ตัวเรืองแสง), CSS Floating Leaves (🍃🌿☘️🍂), Animated Beetle (🪲 ลอยขึ้นลง), Gradient-shifting 404 text ขนาดใหญ่ (8-14rem responsive), Ambient Glow Orbs พร้อมปุ่ม "กลับหน้าแรก" (Link) และ "ย้อนกลับ" (history.back)
+- **Frontend API Domain Refactor (2026-04-27):** แยก `lib/api.ts` (356 บรรทัด) ออกเป็น 13 ไฟล์ตาม Domain ภายใต้ `lib/api/` — `client.ts` (shared apiFetch + auth + TOTP), 7 user domains (products, orders, payment, delivery, wishlist, profile, notifications), 4 admin domains (admin/products, admin/orders, admin/analytics, admin/two-factor) — พร้อม `index.ts` barrel re-export สำหรับ backward compatibility ทำให้ import เดิม `from '@/lib/api'` ยังใช้งานได้ทั้งหมด สอดคล้องกับกฎ AGENTS SETUP.md "1 Use Case = 1 ไฟล์ ทำทั้ง Frontend และ Backend"
 
 ---
 
@@ -412,7 +435,7 @@ backend/src/
 ### Frontend (package.json)
 | Package | Version |
 |---------|---------|
-| `next` | 16.1.6 |
+| `next` | 16.2.4 |
 | `react` / `react-dom` | 19.2.3 |
 | `@supabase/supabase-js` | ^2.98.0 |
 | `@vercel/speed-insights` | ^2.0.0 |
@@ -422,8 +445,6 @@ backend/src/
 | `typescript` | ^5 |
 | `vitest` | ^3.2.1 |
 | `@testing-library/react` | ^16.3.0 |
-| `eslint` | ^8.57.1 |
-| `eslint-config-next` | ^16.1.6 |
 
 ### Backend (Cargo.toml)
 | Crate | Version |

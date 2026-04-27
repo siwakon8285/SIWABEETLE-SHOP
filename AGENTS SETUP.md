@@ -78,7 +78,7 @@ src/
 ```
 
 ### Use Case Pattern (ทุกภาษา)
-- **1 Use Case = 1 ไฟล์** — ห้ามรวม use cases ที่ไม่เกี่ยวกัน
+- **1 Use Case = 1 ไฟล์** ทำทั้ง Frontend และ Backend— ห้ามรวม use cases ที่ไม่เกี่ยวกัน
 - Use Case รับ input struct → validate → เรียก repository → return output struct
 - Use Case ไม่รู้จัก HTTP status code, request/response format
 - Handler แปลง HTTP request → เรียก Use Case → แปลงผลลัพธ์เป็น HTTP response
