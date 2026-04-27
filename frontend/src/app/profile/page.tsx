@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchOrder, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify, admin2FACheck, adminGetOrder, adminDeleteOrder, adminFetchOrders, adminUpdateOrder } from '@/lib/api';
 import type { DeliveryInfo, Order, Product, AdminOrderDetails } from '@/types';
+import { ProfileSkeleton, OrderListSkeleton } from '@/components/shared/skeletons';
 import { STATUS_LABELS, STATUS_COLORS, CATEGORY_LABELS, type OrderStatus } from '@/types';
 
 function sanitizeNextPath(value: string | null): string | null {
@@ -283,7 +284,7 @@ export default function ProfilePage() {
     }
   };
 
-  if (loading || !user) return <div className="min-h-[80vh] flex items-center justify-center"><div className="spinner"></div></div>;
+  if (loading || !user) return <ProfileSkeleton />;
 
   const categories = [
     { value: 'adult', label: 'ตัวเต็มวัย' }, { value: 'larva', label: 'ตัวอ่อน' },

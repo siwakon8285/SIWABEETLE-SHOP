@@ -6,6 +6,7 @@ import { fetchProducts } from '@/lib/api';
 import type { Product } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
 import ProductCard from '@/components/ProductCard';
+import { ProductGridSkeleton } from '@/components/shared/skeletons';
 
 const CATEGORIES = ['all', 'adult', 'larva', 'set', 'accessory'];
 
@@ -87,9 +88,7 @@ function HomeContent() {
 
         {/* Products Grid */}
         {loading ? (
-          <div className="loading-center">
-            <div className="spinner"></div>
-          </div>
+          <ProductGridSkeleton />
         ) : (
           <div className="product-grid">
             {filteredProducts.map((product, index) => (
