@@ -35,18 +35,18 @@ use crate::{
     domain::repositories::admin_repository::AdminRepository,
 };
 
-pub async fn upload_to_supabase_storage(base64_data: &str, supabase_url: &str, service_key: &str) -> Option<String> {
+pub async fn upload_to_supabase_storage(base64_data: &str, supabase_url: &str, service_key: &str) -> Result<String, String> {
     if base64_data.starts_with("http") {
-        return Some(base64_data.to_string());
+        return Ok(base64_data.to_string());
     }
 
     if base64_data.is_empty() {
-        return Some(String::new());
+        return Ok(String::new());
     }
 
     let parts: Vec<&str> = base64_data.splitn(2, ',').collect();
     if parts.len() != 2 {
-        return None;
+        return Err("Invalid image data format".to_string());
     }
 
     let header = parts[0];
@@ -59,7 +59,7 @@ pub async fn upload_to_supabase_storage(base64_data: &str, supabase_url: &str, s
     } else if header.contains("image/webp") {
         "image/webp"
     } else {
-        return None;
+        return Err("Unsupported image content type".to_string());
     };
 
     let extension = match content_type {
@@ -70,7 +70,9 @@ pub async fn upload_to_supabase_storage(base64_data: &str, supabase_url: &str, s
     };
 
     use base64::Engine;
-    let decoded = base64::engine::general_purpose::STANDARD.decode(b64_content).ok()?;
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(b64_content)
+        .map_err(|e| format!("Invalid base64 image data: {}", e))?;
     
     let bucket = "product-images";
     let filename = format!("{}.{}", uuid::Uuid::new_v4(), extension);
@@ -84,13 +86,12 @@ pub async fn upload_to_supabase_storage(base64_data: &str, supabase_url: &str, s
         .body(decoded)
         .send()
         .await
-        .ok()?;
+        .map_err(|e| format!("Supabase Storage request failed: {}", e))?;
 
     if res.status().is_success() {
-        Some(format!("{}/storage/v1/object/public/{}/{}", supabase_url, bucket, filename))
+        Ok(format!("{}/storage/v1/object/public/{}/{}", supabase_url, bucket, filename))
     } else {
-        tracing::error!("Failed to upload image");
-        None
+        Err(format!("Supabase Storage returned {}", res.status()))
     }
 }
 
@@ -197,7 +198,10 @@ pub async fn admin_create_product(
     let final_image_url = if !image.is_empty() {
         upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key)
             .await
-            .unwrap_or_else(|| image.to_string())
+            .map_err(|e| {
+                tracing::error!("Storage upload failed: {}", e);
+                AppError::Internal("Image upload failed".into())
+            })?
     } else {
         "".to_string()
     };
@@ -277,7 +281,10 @@ pub async fn admin_update_product(
         if !image.is_empty() {
             let final_image_url = upload_to_supabase_storage(image, &state.config.supabase_url, &state.config.supabase_service_key)
                 .await
-                .unwrap_or_else(|| image.to_string());
+                .map_err(|e| {
+                    tracing::error!("Storage upload failed: {}", e);
+                    AppError::Internal("Image upload failed".into())
+                })?;
             updates.insert("image".to_string(), serde_json::Value::String(final_image_url));
         } else {
             updates.insert("image".to_string(), serde_json::Value::String(String::new()));

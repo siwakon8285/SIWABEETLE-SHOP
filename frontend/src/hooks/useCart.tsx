@@ -34,7 +34,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (saved) {
         try {
           const parsedCart: CartItem[] = JSON.parse(saved);
-          if (parsedCart.length === 0) return;
+          if (parsedCart.length === 0) {
+            setCartLoading(false);
+            return;
+          }
           
           // Only run on client
           if (typeof window !== 'undefined') {

@@ -12,6 +12,7 @@ import { fetchProducts, fetchAppNotifications, markNotificationAsRead } from '@/
 import { supabase } from '@/lib/supabase';
 import type { Product, AppNotification } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
+import EmptyState from '@/components/shared/EmptyState';
 
 export default function Header() {
   const { cartCount, isCartOpen, setIsCartOpen } = useCart();
@@ -241,8 +242,12 @@ export default function Header() {
 
                   {/* No results */}
                   {query.trim() && results.length === 0 && (
-                    <div className="mt-[6px] bg-[#0a1a0f]/95 backdrop-blur-[20px] border border-light-moss/20 rounded-xl p-[20px] text-center shadow-[0_10px_30px_rgba(0,0,0,0.4)]">
-                      <p className="opacity-40 text-[0.85rem]">ไม่พบสินค้า "{query}"</p>
+                    <div className="mt-[6px]">
+                      <EmptyState
+                        icon="🔍"
+                        title="ไม่พบสินค้าที่ค้นหา"
+                        description="ลองค้นหาด้วยคำอื่น"
+                      />
                     </div>
                   )}
                 </div>

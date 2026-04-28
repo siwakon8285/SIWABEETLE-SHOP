@@ -10,6 +10,7 @@ import { fetchProducts } from '@/lib/api';
 import type { Product } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
 import { OrderListSkeleton } from '@/components/shared/skeletons';
+import EmptyState from '@/components/shared/EmptyState';
 
 export default function WishlistPage() {
   const { user, loading } = useAuth();
@@ -60,13 +61,13 @@ export default function WishlistPage() {
       {loadingProducts ? (
         <div className="py-[30px]"><OrderListSkeleton count={3} /></div>
       ) : wishlistProducts.length === 0 ? (
-        <div className="glass text-center px-5 py-[60px] rounded-2xl">
-          <i className="fa-regular fa-heart text-[3rem] opacity-20 mb-[15px] block"></i>
-          <p className="opacity-50 mb-[15px]">ยังไม่มีรายการโปรด</p>
-          <button className="btn-primary px-6 py-[10px]" onClick={() => router.push('/')}>
-            <i className="fa-solid fa-store"></i> เลือกดูสินค้า
-          </button>
-        </div>
+        <EmptyState
+          icon="🪲"
+          title="ยังไม่มีรายการโปรด"
+          description="เพิ่มสินค้าที่ชอบไว้ที่นี่"
+          actionLabel="เลือกดูสินค้า"
+          actionHref="/"
+        />
       ) : (
         <div className="flex flex-col gap-3">
           {wishlistProducts.map(p => (

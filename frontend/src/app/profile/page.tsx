@@ -7,6 +7,7 @@ import { useEffect, useState, useRef } from 'react';
 import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchOrder, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify, admin2FACheck, adminGetOrder, adminDeleteOrder, adminFetchOrders, adminUpdateOrder } from '@/lib/api';
 import type { DeliveryInfo, Order, Product, AdminOrderDetails } from '@/types';
 import { ProfileSkeleton, OrderListSkeleton } from '@/components/shared/skeletons';
+import EmptyState from '@/components/shared/EmptyState';
 import { STATUS_LABELS, STATUS_COLORS, CATEGORY_LABELS, type OrderStatus } from '@/types';
 
 function sanitizeNextPath(value: string | null): string | null {
@@ -290,6 +291,7 @@ export default function ProfilePage() {
     { value: 'adult', label: 'ตัวเต็มวัย' }, { value: 'larva', label: 'ตัวอ่อน' },
     { value: 'breeding', label: 'ชุดเลี้ยง' }, { value: 'accessory', label: 'อุปกรณ์' },
   ];
+  const filteredOrders = orders.filter(o => !orderSearch || o.order_id.toLowerCase().includes(orderSearch.toLowerCase()) || (STATUS_LABELS[o.status as OrderStatus] || o.status).includes(orderSearch));
 
   // Product image upload handler
   const handleProductImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -624,14 +626,24 @@ export default function ProfilePage() {
           <input type="text" placeholder="ค้นหา Order ID, สถานะ..." value={orderSearch} onChange={e => setOrderSearch(e.target.value)}
             className="w-full pl-9 pr-3 py-[10px] bg-black/30 border border-white/10 rounded-[10px] text-[var(--white)] text-[0.85rem]" />
         </div>
-        {orders.filter(o => !orderSearch || o.order_id.toLowerCase().includes(orderSearch.toLowerCase()) || (STATUS_LABELS[o.status as OrderStatus] || o.status).includes(orderSearch)).length === 0 ? (
-          <div className="text-center py-10">
-            <i className="fa-solid fa-basket-shopping text-[2.5rem] opacity-20 mb-[15px] block"></i>
-            <p className="opacity-40">{orderSearch ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีประวัติการสั่งซื้อ'}</p>
-          </div>
+        {filteredOrders.length === 0 ? (
+          orderSearch ? (
+            <div className="text-center py-10">
+              <i className="fa-solid fa-basket-shopping text-[2.5rem] opacity-20 mb-[15px] block"></i>
+              <p className="opacity-40">ไม่พบรายการที่ค้นหา</p>
+            </div>
+          ) : (
+            <EmptyState
+              icon="📦"
+              title="ยังไม่มีคำสั่งซื้อ"
+              description="สินค้าที่สั่งซื้อจะแสดงที่นี่"
+              actionLabel="เลือกดูสินค้า"
+              actionHref="/"
+            />
+          )
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {orders.filter(o => !orderSearch || o.order_id.toLowerCase().includes(orderSearch.toLowerCase()) || (STATUS_LABELS[o.status as OrderStatus] || o.status).includes(orderSearch)).map(order => (
+            {filteredOrders.map(order => (
               <div key={order.order_id} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)', overflow: 'hidden' }}>
                 <div 
                   style={{ padding: '15px', cursor: 'pointer', transition: 'background 0.2s' }}

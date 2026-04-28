@@ -6,7 +6,13 @@
 import type { ApiResponse } from '@/types';
 import { supabase } from '../supabase';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+const API_URL = process.env.NEXT_PUBLIC_API_URL
+  || (process.env.NODE_ENV === 'development' ? 'http://localhost:8080' : undefined);
+
+if (!API_URL) {
+  throw new Error('NEXT_PUBLIC_API_URL must be set');
+}
+
 let adminTotpSessionCode: { code: string; expiresAt: number } | null = null;
 
 function getAdminTotpCode(): string | null {

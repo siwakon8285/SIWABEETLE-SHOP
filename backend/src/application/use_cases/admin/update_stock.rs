@@ -24,10 +24,10 @@ impl<R: AdminRepository> UpdateStockUseCase<R> {
         let product_key = format!("products:id:{}", product_id);
         cache::invalidate(&self.redis, &[
             "products:all",
-            "products:category:ตัวเต็มวัย",
-            "products:category:ตัวอ่อน",
-            "products:category:อุปกรณ์",
-            "products:category:ชุดเพาะพันธุ์",
+            "products:category:adult",
+            "products:category:larva",
+            "products:category:set",
+            "products:category:accessory",
             &product_key,
         ]).await;
 

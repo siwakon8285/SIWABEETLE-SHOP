@@ -50,10 +50,10 @@ impl<R: AdminRepository> CreateProductUseCase<R> {
 
         cache::invalidate(&self.redis, &[
             "products:all",
-            "products:category:ตัวเต็มวัย",
-            "products:category:ตัวอ่อน",
-            "products:category:อุปกรณ์",
-            "products:category:ชุดเพาะพันธุ์",
+            "products:category:adult",
+            "products:category:larva",
+            "products:category:set",
+            "products:category:accessory",
         ]).await;
 
         Ok(product)
