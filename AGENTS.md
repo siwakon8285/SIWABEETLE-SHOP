@@ -22,6 +22,7 @@ Quick reference สำหรับ AI Agent ที่ทำงานใน Siwab
 - ห้าม revert งานที่ไม่ได้ทำเอง
 - ถ้าไฟล์มี change อยู่แล้ว ต้องอ่านและทำงานร่วมกับ change เดิม
 - ห้ามเขียน rule หรือ docs ที่ขัดกับ `AGENTS SETUP.md`
+- เขียนCodeให้เขียนให้อ่านง่ายไม่ต้องซับซ้อนไม่ต้อง Over-engineer ถ้าไม่จำเป็นจริงๆ
 
 ## Backend Structure
 

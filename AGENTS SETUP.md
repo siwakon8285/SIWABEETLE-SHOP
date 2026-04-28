@@ -235,6 +235,7 @@ backend/
 - **Error logging**: ใช้ `tracing::error!` ก่อน return Internal error เสมอ — ห้าม silent fail
 - **Security**: RLS ปกป้องข้อมูล — การเขียนทั้งหมดต้องผ่าน Service Role (Zero-Trust)
 - **Comment** ทุกบรรทัดอธิบายการทำงานเป็นภาษาไทย
+- **coding**  เขียนCodeให้เขียนให้อ่านง่ายไม่ต้องซับซ้อนไม่ต้อง Over-engineer ถ้าไม่จำเป็นจริงๆ
 
 ### Error Handling Pattern
 ```rust
