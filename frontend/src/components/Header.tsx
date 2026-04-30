@@ -20,6 +20,8 @@ export default function Header() {
   const { user, profile } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const userId = user?.id;
+  const profileRole = profile?.role;
 
   // Search
   const [searchOpen, setSearchOpen] = useState(false);
@@ -38,20 +40,19 @@ export default function Header() {
 
   // Load notifications on auth
   const loadNotifications = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     const data = await fetchAppNotifications();
     setNotifications(data);
-  }, [user?.id]); // Use primitive ID to prevent infinite fetch loop
+  }, [userId]); // Use primitive ID to prevent infinite fetch loop
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!userId) return;
     loadNotifications();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [userId, loadNotifications]);
 
   // Supabase Realtime subscription
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     const channel = supabase
       .channel('notifications-realtime')
       .on(
@@ -61,10 +62,10 @@ export default function Header() {
           const newNotif = payload.new as AppNotification;
           // For users: only show their own notifications
           // For admins: only show admin notifications (user_id IS NULL)
-          const isAdmin = profile?.role === 'admin';
+          const isAdmin = profileRole === 'admin';
           if (isAdmin && newNotif.user_id === null) {
             setNotifications(prev => [newNotif, ...prev]);
-          } else if (!isAdmin && newNotif.user_id === user.id) {
+          } else if (!isAdmin && newNotif.user_id === userId) {
             setNotifications(prev => [newNotif, ...prev]);
           }
         }
@@ -74,7 +75,7 @@ export default function Header() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user?.id, profile?.role]);
+  }, [userId, profileRole]);
 
   // Close notification dropdown on outside click
   useEffect(() => {

@@ -1,9 +1,9 @@
-use serde::{Deserialize, Serialize};
+use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
 use crate::domain::entities::{
     order::{Order, OrderItem},
     profile::Profile,
 };
-use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Analytics {
@@ -30,4 +30,6 @@ pub struct AdminOrderDetails {
     pub items: Vec<OrderItem>,
     pub user: Option<Profile>,
     pub delivery: Option<OrderDeliverySnapshot>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transfer_slip_view_url: Option<String>,
 }

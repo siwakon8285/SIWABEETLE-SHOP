@@ -2,7 +2,7 @@
 // Admin 2FA API — Use Case: Two-Factor Auth
 // ==========================================
 
-import { apiFetch } from '../client';
+import { apiFetch, rememberAdminTotpCode } from '../client';
 
 export async function admin2FASetup(totpCode?: string): Promise<{ qr_base64: string; secret: string } | null> {
   const extraHeaders: Record<string, string> = {};
@@ -30,7 +30,11 @@ export async function admin2FACheck(code: string): Promise<boolean> {
     method: 'POST',
     body: JSON.stringify({ code }),
   });
-  return res.success;
+  const verified = res.success && res.data === true;
+  if (verified) {
+    rememberAdminTotpCode(code);
+  }
+  return verified;
 }
 
 // ล้าง 2FA Session ใน Redis (ใช้ตอน logout)

@@ -15,6 +15,13 @@ if (!API_URL) {
 
 let adminTotpSessionCode: { code: string; expiresAt: number } | null = null;
 
+export function rememberAdminTotpCode(code: string): void {
+  adminTotpSessionCode = {
+    code,
+    expiresAt: Date.now() + 60_000,
+  };
+}
+
 function getAdminTotpCode(): string | null {
   if (!adminTotpSessionCode) return null;
   if (Date.now() >= adminTotpSessionCode.expiresAt) {
@@ -66,10 +73,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       });
       
       if (code && code.length === 6) {
-        adminTotpSessionCode = {
-          code,
-          expiresAt: Date.now() + 60_000,
-        };
+        rememberAdminTotpCode(code);
         const retryHeaders = await getAuthHeaders();
         let retryRes: Response;
         try {

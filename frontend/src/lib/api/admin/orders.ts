@@ -29,3 +29,11 @@ export async function adminDeleteOrder(orderId: string): Promise<boolean> {
   });
   return res.success;
 }
+
+export async function adminReviewPaymentSlip(orderId: string, approved: boolean, rejectionReason?: string): Promise<Order | null> {
+  const res = await apiFetch<Order>(`/api/v1/admin/orders/${orderId}/payment-review`, {
+    method: 'PUT',
+    body: JSON.stringify({ approved, rejection_reason: rejectionReason }),
+  });
+  return res.data || null;
+}

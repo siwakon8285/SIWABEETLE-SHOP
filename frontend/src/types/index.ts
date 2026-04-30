@@ -53,6 +53,9 @@ export interface Order {
   note?: string;
   payment_amount?: number;
   paid_at?: string;
+  transfer_slip_url?: string;
+  transfer_slip_uploaded_at?: string;
+  payment_rejection_reason?: string;
   snapshot_name?: string;
   snapshot_phone?: string;
   snapshot_address?: string;
@@ -173,6 +176,7 @@ export interface AdminOrderDetails extends Order {
   items: OrderItem[];
   user?: Profile;
   delivery?: OrderDeliverySnapshot;
+  transfer_slip_view_url?: string;
 }
 
 export interface AppNotification {

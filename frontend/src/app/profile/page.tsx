@@ -2,11 +2,12 @@
 
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
+import NextImage from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
-import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchOrder, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify, admin2FACheck, adminGetOrder, adminDeleteOrder, adminFetchOrders, adminUpdateOrder } from '@/lib/api';
+import { fetchDeliveryInfo, upsertDeliveryInfo, fetchOrders, fetchOrder, fetchProducts, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, admin2FASetup, admin2FAVerify, admin2FACheck, adminGetOrder, adminDeleteOrder, adminFetchOrders, adminUpdateOrder, adminReviewPaymentSlip } from '@/lib/api';
 import type { DeliveryInfo, Order, Product, AdminOrderDetails } from '@/types';
-import { ProfileSkeleton, OrderListSkeleton } from '@/components/shared/skeletons';
+import { ProfileSkeleton } from '@/components/shared/skeletons';
 import EmptyState from '@/components/shared/EmptyState';
 import { STATUS_LABELS, STATUS_COLORS, CATEGORY_LABELS, type OrderStatus } from '@/types';
 
@@ -84,7 +85,7 @@ export default function ProfilePage() {
   const [show2FAModal, setShow2FAModal] = useState(false);
   
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
-  const [expandedOrderDetails, setExpandedOrderDetails] = useState<Order | null>(null);
+  const [expandedOrderDetails, setExpandedOrderDetails] = useState<Order | AdminOrderDetails | null>(null);
   const [isLoadingOrder, setIsLoadingOrder] = useState(false);
 
   const [nextRoute, setNextRoute] = useState<string | null>(null);
@@ -113,9 +114,20 @@ export default function ProfilePage() {
 
   const isAdmin = profile?.role === 'admin';
 
-  useEffect(() => { if (!loading && !user) router.push('/auth/login'); }, [user?.id, loading, router]);
-  useEffect(() => { if (user?.id) loadData(); }, [user?.id, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (isAdmin) loadProducts(); }, [isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function loadData() {
+    const [info, userOrders] = await Promise.all([fetchDeliveryInfo(), fetchOrders()]);
+    setDeliveryInfo(info);
+    if (info) setFormData({ full_name: info.full_name, phone: info.phone, address: info.address, note: info.note || '' });
+    setOrders(userOrders);
+  }
+
+  async function loadProducts() {
+    setProducts(await fetchProducts());
+  }
+
+  useEffect(() => { if (!loading && !user?.id) router.push('/auth/login'); }, [user?.id, loading, router]);
+  useEffect(() => { if (user?.id) loadData(); }, [user?.id, isAdmin]);
+  useEffect(() => { if (isAdmin) loadProducts(); }, [isAdmin]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -135,14 +147,6 @@ export default function ProfilePage() {
       }
     }
   }, []);
-
-  const loadData = async () => {
-    const [info, userOrders] = await Promise.all([fetchDeliveryInfo(), fetchOrders()]);
-    setDeliveryInfo(info);
-    if (info) setFormData({ full_name: info.full_name, phone: info.phone, address: info.address, note: info.note || '' });
-    setOrders(userOrders);
-  };
-  const loadProducts = async () => { setProducts(await fetchProducts()); };
 
   // Avatar
   const handleAvatarClick = () => fileInputRef.current?.click();
@@ -285,6 +289,28 @@ export default function ProfilePage() {
     }
   };
 
+  const handleReviewPaymentSlip = async (orderId: string, approved: boolean) => {
+    const rejectionReason = approved ? undefined : window.prompt('ระบุเหตุผลที่ปฏิเสธสลิป:')?.trim();
+    if (!approved && !rejectionReason) {
+      showToast('กรุณาระบุเหตุผลที่ปฏิเสธสลิป', 'warning');
+      return;
+    }
+
+    const updated = await adminReviewPaymentSlip(orderId, approved, rejectionReason);
+    if (!updated) {
+      showToast(approved ? 'ยืนยันสลิปไม่สำเร็จ' : 'ปฏิเสธสลิปไม่สำเร็จ', 'error');
+      return;
+    }
+
+    showToast(approved ? 'ยืนยันสลิปและอัปเดตสถานะแล้ว' : 'ปฏิเสธสลิปแล้ว', 'success');
+    setOrders(prev => prev.map(order => order.order_id === orderId ? updated : order));
+
+    const details = await adminGetOrder(orderId);
+    if (details) {
+      setExpandedOrderDetails(details);
+    }
+  };
+
   if (loading || !user) return <ProfileSkeleton />;
 
   const categories = [
@@ -336,8 +362,15 @@ export default function ProfilePage() {
         <div onClick={() => productImageRef.current?.click()}
           className="cursor-pointer border-2 border-dashed border-light-moss/30 rounded-xl p-[15px] flex items-center gap-[15px] bg-black/15 transition-all duration-200 hover:border-light-moss/60 hover:bg-black/25">
           {productForm.image ? (
-            <img src={productForm.image} alt="preview" className="w-[70px] h-[70px] object-cover rounded-lg shrink-0"
-              onError={e => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }} />
+            <span className="relative block w-[70px] h-[70px] overflow-hidden rounded-lg shrink-0 bg-black/20">
+              <NextImage
+                src={productForm.image}
+                alt="preview"
+                fill
+                unoptimized
+                className="object-cover"
+              />
+            </span>
           ) : (
             <div className="w-[70px] h-[70px] rounded-lg bg-light-moss/10 flex items-center justify-center shrink-0">
               <i className="fa-solid fa-image text-[1.5rem] opacity-30"></i>
@@ -461,9 +494,14 @@ export default function ProfilePage() {
           <div className="profile-avatar-wrap w-[100px] h-[100px] rounded-full overflow-hidden mx-auto mb-3 border-[3px] border-light-moss cursor-pointer relative shadow-[0_4px_20px_rgba(139,195,74,0.2)] bg-light-moss/[0.08]" onClick={handleAvatarClick}
             title="กดเพื่อเปลี่ยนรูป">
             {profile?.avatar && profile.avatar.length > 20 && !avatarBroken ? (
-              <img src={profile.avatar} alt="Avatar"
-                className="w-full h-full object-cover bg-white"
-                onError={() => setAvatarBroken(true)} />
+              <NextImage
+                src={profile.avatar}
+                alt="Avatar"
+                fill
+                unoptimized
+                className="object-cover bg-white"
+                onError={() => setAvatarBroken(true)}
+              />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <i className="fa-solid fa-user text-[3rem] text-light-moss opacity-80"></i>
@@ -553,9 +591,15 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-[6px] max-h-[350px] overflow-y-auto">
           {products.map(p => (
             <div key={p.id} className="flex items-center gap-[10px] bg-black/15 p-[10px] rounded-[10px] transition-colors duration-200 hover:bg-black/25">
-              <img src={p.image || '/images/placeholder.png'} alt={p.name}
-                className="w-[45px] h-[45px] object-cover rounded-lg shrink-0"
-                onError={e => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }} />
+              <span className="relative block w-[45px] h-[45px] overflow-hidden rounded-lg shrink-0 bg-black/20">
+                <NextImage
+                  src={p.image || '/images/placeholder.png'}
+                  alt={p.name}
+                  fill
+                  unoptimized
+                  className="object-cover"
+                />
+              </span>
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-[0.85rem] truncate">{p.name}</div>
                 <div className="text-[0.75rem] opacity-50">{CATEGORY_LABELS[p.category] || p.category} · {p.price.toLocaleString()}฿ · สต็อก: {p.stock}</div>
@@ -657,7 +701,7 @@ export default function ProfilePage() {
                       setExpandedOrder(order.order_id);
                       setIsLoadingOrder(true);
                       const details = isAdmin ? await adminGetOrder(order.order_id) : await fetchOrder(order.order_id);
-                      setExpandedOrderDetails(details as Order);
+                      setExpandedOrderDetails(details);
                       setIsLoadingOrder(false);
                     }
                   }}
@@ -721,7 +765,52 @@ export default function ProfilePage() {
                             <strong style={{ opacity: 0.7 }}>หมายเหตุ:</strong> <span style={{ opacity: 0.9 }}>{expandedOrderDetails.note}</span>
                           </div>
                         )}
-                        
+                        {expandedOrderDetails.payment_rejection_reason && (
+                          <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '8px', fontSize: '0.8rem', color: '#fca5a5' }}>
+                            <strong>เหตุผลที่สลิปถูกปฏิเสธ:</strong> {expandedOrderDetails.payment_rejection_reason}
+                          </div>
+                        )}
+
+                        {(() => {
+                          const adminDetails = expandedOrderDetails as AdminOrderDetails;
+                          const slipImageUrl = adminDetails.transfer_slip_view_url || expandedOrderDetails.transfer_slip_url;
+                          if (!slipImageUrl) return null;
+
+                          return (
+                            <div style={{ marginTop: '15px', padding: '12px', background: 'rgba(20,184,166,0.08)', border: '1px solid rgba(20,184,166,0.25)', borderRadius: '8px' }}>
+                              <h5 style={{ fontSize: '0.85rem', color: '#14b8a6', marginBottom: '8px', fontWeight: 600 }}>
+                                <i className="fa-solid fa-file-invoice" style={{ marginRight: '6px' }}></i>สลิปโอนเงิน
+                              </h5>
+                              <a href={slipImageUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'block' }}>
+                                <span className="relative block h-[280px] w-full overflow-hidden rounded-lg bg-black/25">
+                                  <NextImage
+                                    src={slipImageUrl}
+                                    alt="Payment slip"
+                                    fill
+                                    unoptimized
+                                    className="object-contain"
+                                  />
+                                </span>
+                              </a>
+                              {expandedOrderDetails.transfer_slip_uploaded_at && (
+                                <p style={{ marginTop: '8px', fontSize: '0.75rem', opacity: 0.65 }}>
+                                  อัปโหลดเมื่อ {new Date(expandedOrderDetails.transfer_slip_uploaded_at).toLocaleString('th-TH')}
+                                </p>
+                              )}
+                              {isAdmin && expandedOrderDetails.status === 'pending_confirmation' && (
+                                <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                                  <button onClick={() => handleReviewPaymentSlip(expandedOrderDetails.order_id, true)} style={{ flex: 1, padding: '9px', borderRadius: '8px', border: '1px solid rgba(34,197,94,0.35)', background: 'rgba(34,197,94,0.16)', color: '#22c55e', cursor: 'pointer', fontWeight: 700 }}>
+                                    <i className="fa-solid fa-check" style={{ marginRight: '6px' }}></i>ยืนยันสลิป
+                                  </button>
+                                  <button onClick={() => handleReviewPaymentSlip(expandedOrderDetails.order_id, false)} style={{ flex: 1, padding: '9px', borderRadius: '8px', border: '1px solid rgba(239,68,68,0.35)', background: 'rgba(239,68,68,0.14)', color: '#ef4444', cursor: 'pointer', fontWeight: 700 }}>
+                                    <i className="fa-solid fa-xmark" style={{ marginRight: '6px' }}></i>ปฏิเสธสลิป
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
                         {isAdmin && (expandedOrderDetails as AdminOrderDetails).user && (
                           <div style={{ marginTop: '15px', padding: '12px', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '8px' }}>
                             <h5 style={{ fontSize: '0.85rem', color: '#3b82f6', marginBottom: '8px', fontWeight: 600 }}><i className="fa-solid fa-user-shield" style={{ marginRight: '6px' }}></i>ข้อมูลผู้สั่งซื้อ (Admin Only)</h5>
@@ -944,7 +1033,13 @@ export default function ProfilePage() {
           </p>
           {qrBase64 ? (
             <div className="bg-white p-[15px] rounded-xl inline-block mb-[15px]">
-              <img src={`data:image/png;base64,${qrBase64}`} alt="2FA QR Code" className="w-[200px] h-[200px]" />
+              <NextImage
+                src={`data:image/png;base64,${qrBase64}`}
+                alt="2FA QR Code"
+                width={200}
+                height={200}
+                unoptimized
+              />
             </div>
           ) : (
             <div className="p-[60px] opacity-50"><i className="fa-solid fa-circle-notch fa-spin fa-2x"></i></div>
