@@ -7,6 +7,7 @@ import type { Product } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
 import ProductCard from '@/components/ProductCard';
 import { ProductGridSkeleton } from '@/components/shared/skeletons';
+import Link from 'next/link';
 
 const CATEGORIES = ['all', 'adult', 'larva', 'set', 'accessory'];
 
@@ -17,14 +18,7 @@ function HomeContent() {
   const searchParams = useSearchParams();
   const searchQuery = searchParams.get('search') || '';
 
-  useEffect(() => {
-    loadProducts();
-    const handleReset = () => setActiveFilter('all');
-    window.addEventListener('resetFilter', handleReset);
-    return () => window.removeEventListener('resetFilter', handleReset);
-  }, []);
-
-  const loadProducts = async () => {
+  async function loadProducts() {
     setLoading(true);
     try {
       const data = await fetchProducts();
@@ -33,7 +27,14 @@ function HomeContent() {
       console.error('Failed to load products:', err);
     }
     setLoading(false);
-  };
+  }
+
+  useEffect(() => {
+    loadProducts();
+    const handleReset = () => setActiveFilter('all');
+    window.addEventListener('resetFilter', handleReset);
+    return () => window.removeEventListener('resetFilter', handleReset);
+  }, []);
 
   // Apply category filter first, then search filter
   let filteredProducts = activeFilter === 'all'
@@ -67,9 +68,9 @@ function HomeContent() {
               <i className="fa-solid fa-magnifying-glass text-light-moss mr-2"></i>
               ผลการค้นหา &quot;{searchQuery}&quot; ({filteredProducts.length} รายการ)
             </span>
-            <a href="/" className="text-light-moss text-[0.85rem] font-semibold no-underline">
+            <Link href="/" className="text-light-moss text-[0.85rem] font-semibold no-underline">
               <i className="fa-solid fa-xmark mr-1"></i>ล้างการค้นหา
-            </a>
+            </Link>
           </div>
         )}
 

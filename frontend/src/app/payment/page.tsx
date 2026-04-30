@@ -3,11 +3,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import html2canvas from 'html2canvas';
+import NextImage from 'next/image';
 import { useCart } from '@/hooks/useCart';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
-import { createOrder, generatePromptPayQR, confirmTransfer, fetchDeliveryInfo } from '@/lib/api';
+import { createOrder, generatePromptPayQR, uploadPaymentSlip, fetchDeliveryInfo } from '@/lib/api';
 
 export default function PaymentPage() {
   const { cart, grandTotal, cartTotal, shipping, clearCart, cartLoading } = useCart();
@@ -23,6 +24,8 @@ export default function PaymentPage() {
   const [deliveryData, setDeliveryData] = useState<Record<string, string> | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const [transferConfirmed, setTransferConfirmed] = useState(false);
+  const [slipImage, setSlipImage] = useState<string | null>(null);
+  const [slipFileName, setSlipFileName] = useState('');
   const slipRef = useRef<HTMLDivElement>(null);
 
   const handleSaveSlip = async () => {
@@ -49,13 +52,13 @@ export default function PaymentPage() {
   const [snapshotTotals, setSnapshotTotals] = useState<{ cartTotal: number, shipping: number, grandTotal: number } | null>(null);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (!loading && !user?.id) {
       showToast('กรุณาเข้าสู่ระบบก่อนชำระเงิน', 'warning');
       router.push('/auth/login?next=/payment');
       return;
     }
 
-    if (user && !loading) {
+    if (user?.id && !loading) {
       const checkDelivery = async () => {
         try {
           const info = await fetchDeliveryInfo();
@@ -123,6 +126,8 @@ export default function PaymentPage() {
       setOrderId(order.order_id);
       setQrPayload(payment.qr_payload);
       setPaymentAmount(payment.amount);
+      setSlipImage(null);
+      setSlipFileName('');
       
       // Save snapshot so the UI doesn't drop to 0 when the cart clears
       setSnapshotItems(cart.map(i => ({ id: i.product.id.toString(), name: i.product.name, qty: i.qty, price: i.product.price })));
@@ -138,20 +143,52 @@ export default function PaymentPage() {
     }
   };
 
+  const handleSlipChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('กรุณาเลือกไฟล์รูปภาพสลิป', 'error');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('รูปสลิปต้องไม่เกิน 5MB', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setSlipImage(reader.result);
+        setSlipFileName(file.name);
+      }
+    };
+    reader.onerror = () => {
+      showToast('อ่านไฟล์สลิปไม่สำเร็จ กรุณาลองใหม่', 'error');
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleConfirmTransfer = async () => {
     if (!orderId) {
       showToast('กรุณาสร้างคำสั่งซื้อก่อน', 'warning');
       return;
     }
 
+    if (!slipImage) {
+      showToast('กรุณาอัปโหลดรูปสลิปก่อนแจ้งโอนเงิน', 'warning');
+      return;
+    }
+
     try {
       setIsConfirming(true);
-      const success = await confirmTransfer(orderId);
+      const success = await uploadPaymentSlip(orderId, slipImage);
       if (success) {
         setTransferConfirmed(true);
-        showToast('แจ้งโอนเงินสำเร็จ! รอร้านค้ายืนยันการชำระเงิน', 'success');
+        showToast('ส่งสลิปสำเร็จ! รอร้านค้าตรวจสอบการชำระเงิน', 'success');
       } else {
-        showToast('ไม่สามารถแจ้งโอนเงินได้ กรุณาลองใหม่', 'error');
+        showToast('ไม่สามารถส่งสลิปได้ กรุณาลองใหม่', 'error');
       }
     } catch (error) {
       console.error('Error confirming transfer:', error);
@@ -276,15 +313,47 @@ export default function PaymentPage() {
 
         <div className="bg-amber-500/10 p-3 rounded-lg mb-5 text-[0.85rem] flex gap-[10px] items-center border border-amber-500/20">
           <i className="fa-solid fa-triangle-exclamation text-amber-500"></i>
-          <span>สแกน QR ด้วยแอปธนาคาร เมื่อโอนเสร็จแล้วกดปุ่ม &quot;ยืนยันการชำระเงิน&quot; ร้านจะตรวจสอบยอดโอนและยืนยันให้ครับ</span>
+          <span>สแกน QR ด้วยแอปธนาคาร เมื่อโอนเสร็จแล้วอัปโหลดสลิป ร้านจะตรวจสอบยอดโอนและยืนยันให้ครับ</span>
         </div>
+
+        {qrPayload && !transferConfirmed && (
+          <div className="bg-black/20 border border-[var(--glass-border)] rounded-xl p-4 mb-5">
+            <label className="block text-[0.85rem] font-semibold mb-2">
+              <i className="fa-solid fa-file-arrow-up text-light-moss mr-2"></i>
+              อัปโหลดสลิปโอนเงิน
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleSlipChange}
+              className="block w-full text-[0.85rem] file:mr-3 file:rounded-lg file:border-0 file:bg-light-moss file:px-3 file:py-2 file:font-semibold file:text-[#10200f] file:cursor-pointer"
+            />
+            {slipFileName && (
+              <p className="mt-2 text-[0.8rem] text-green-400">
+                <i className="fa-solid fa-check mr-1"></i>
+                {slipFileName}
+              </p>
+            )}
+            {slipImage && (
+              <div className="relative mt-3 h-[180px] w-full overflow-hidden rounded-lg bg-black/30">
+                <NextImage
+                  src={slipImage}
+                  alt="Payment slip preview"
+                  fill
+                  unoptimized
+                  className="object-contain"
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {transferConfirmed ? (
           <div className="text-center">
             <div className="bg-green-500/15 border border-green-500/30 p-5 rounded-xl mb-[15px]">
               <i className="fa-solid fa-circle-check text-[2rem] text-green-500 mb-[10px] block"></i>
               <p className="font-semibold mb-[5px]">ยืนยันการชำระเงินสำเร็จ!</p>
-              <p className="text-[0.85rem] opacity-70">ร้านค้าจะตรวจสอบและยืนยันการชำระเงินให้เร็วที่สุดครับ</p>
+              <p className="text-[0.85rem] opacity-70">ร้านค้าจะตรวจสอบสลิปและยืนยันการชำระเงินให้เร็วที่สุดครับ</p>
             </div>
             <button className="btn-primary w-full" onClick={() => router.push('/profile?open=tracking')}>
               <i className="fa-solid fa-truck-fast"></i> ไปหน้าติดตามสินค้า
@@ -301,9 +370,9 @@ export default function PaymentPage() {
             disabled={isConfirming}
           >
             {isConfirming ? (
-              <><i className="fa-solid fa-circle-notch fa-spin"></i> กำลังแจ้ง...</>
+              <><i className="fa-solid fa-circle-notch fa-spin"></i> กำลังส่งสลิป...</>
             ) : (
-              <><i className="fa-solid fa-check"></i> ยืนยันการชำระเงิน</>
+              <><i className="fa-solid fa-check"></i> ส่งสลิปให้ร้านตรวจสอบ</>
             )}
           </button>
         )}

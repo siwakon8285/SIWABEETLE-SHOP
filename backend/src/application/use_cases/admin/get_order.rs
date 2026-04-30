@@ -1,7 +1,7 @@
-use crate::domain::repositories::admin_repository::AdminRepository;
-use crate::errors::AppError;
 use crate::application::dtos::admin_dtos::AdminOrderDetails;
 use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
+use crate::domain::repositories::admin_repository::AdminRepository;
+use crate::errors::AppError;
 
 pub struct AdminGetOrderUseCase<R: AdminRepository> {
     repo: R,
@@ -13,11 +13,14 @@ impl<R: AdminRepository> AdminGetOrderUseCase<R> {
     }
 
     pub async fn execute(&self, order_id: &str) -> Result<AdminOrderDetails, AppError> {
-        let order = self.repo.get_order_by_order_id(order_id).await?
+        let order = self
+            .repo
+            .get_order_by_order_id(order_id)
+            .await?
             .ok_or_else(|| AppError::NotFound("Order not found".into()))?;
-            
+
         let items = self.repo.get_order_items(order.id).await?;
-        
+
         let mut user = None;
         let delivery = match (
             order.snapshot_name.clone(),
@@ -48,6 +51,7 @@ impl<R: AdminRepository> AdminGetOrderUseCase<R> {
             items,
             user,
             delivery,
+            transfer_slip_view_url: None,
         })
     }
 }

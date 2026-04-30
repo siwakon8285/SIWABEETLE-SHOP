@@ -18,3 +18,11 @@ export async function confirmTransfer(orderId: string): Promise<boolean> {
   });
   return res.success;
 }
+
+export async function uploadPaymentSlip(orderId: string, slipImage: string): Promise<boolean> {
+  const res = await apiFetch<unknown>(`/api/v1/orders/${orderId}/payment-slip`, {
+    method: 'POST',
+    body: JSON.stringify({ slip_image: slipImage }),
+  });
+  return res.success;
+}

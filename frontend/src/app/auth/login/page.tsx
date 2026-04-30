@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, Suspense, useEffect } from 'react';
+import { useState, Suspense, useEffect, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -23,30 +23,29 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [isInAppBrowser, setIsInAppBrowser] = useState(false);
-  const [nextUrl, setNextUrl] = useState('/');
-
-  useEffect(() => {
+  const [isInAppBrowser] = useState(() => {
+    if (typeof window === 'undefined') return false;
     const ua = navigator.userAgent || navigator.vendor || (window as Window & typeof globalThis & { opera?: string }).opera;
-    if (ua && (ua.includes('FBAN') || ua.includes('FBAV') || ua.includes('Line') || ua.includes('Instagram'))) {
-      setIsInAppBrowser(true);
-    }
-  }, []);
-
-  // Persist redirect destination safely using useEffect to avoid render phase side-effects
-  useEffect(() => {
+    return Boolean(ua && (ua.includes('FBAN') || ua.includes('FBAV') || ua.includes('Line') || ua.includes('Instagram')));
+  });
+  const nextUrl = useMemo(() => {
+    const nextParam = searchParams.get('next');
+    if (nextParam) return sanitizeNextPath(nextParam);
+    if (typeof window === 'undefined') return '/';
     try {
-      const nextParam = searchParams.get('next');
-      const safeNext = sanitizeNextPath(nextParam);
-      if (nextParam) {
-        sessionStorage.setItem('loginRedirectTo', safeNext);
-        setNextUrl(safeNext);
-      } else {
-        const storedNext = sessionStorage.getItem('loginRedirectTo');
-        setNextUrl(sanitizeNextPath(storedNext));
-      }
+      return sanitizeNextPath(sessionStorage.getItem('loginRedirectTo'));
     } catch {
-      setNextUrl('/'); // Fallback if browser blocks sessionStorage
+      return '/';
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    const nextParam = searchParams.get('next');
+    if (!nextParam) return;
+    try {
+      sessionStorage.setItem('loginRedirectTo', sanitizeNextPath(nextParam));
+    } catch {
+      // Ignore storage errors
     }
   }, [searchParams]);
 
@@ -159,7 +158,7 @@ function LoginForm() {
             <strong>แจ้งเตือน:</strong> คุณเปิดเว็บผ่านแอปพลิเคชัน (เช่น Messenger, LINE) 
             ซึ่งอาจถูกบล็อกการล็อกอินด้วย Google
             <br />
-            <span className="inline-block mt-[6px]">✅ <b>วิธีแก้:</b> กดจุดไข่ปลา หรือ 3 ขีดมุมหน้าจอ เลือก <b>"เปิดในเบราว์เซอร์"</b></span>
+            <span className="inline-block mt-[6px]">✅ <b>วิธีแก้:</b> กดจุดไข่ปลา หรือ 3 ขีดมุมหน้าจอ เลือก <b>&quot;เปิดในเบราว์เซอร์&quot;</b></span>
           </div>
         )}
 

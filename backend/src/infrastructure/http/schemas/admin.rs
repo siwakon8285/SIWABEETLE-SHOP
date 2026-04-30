@@ -26,3 +26,9 @@ pub struct UpdateProductRequest {
     pub description: Option<String>,
     pub additional_info: Option<String>,
 }
+
+#[derive(Debug, Deserialize)]
+pub struct ReviewPaymentSlipRequest {
+    pub approved: bool,
+    pub rejection_reason: Option<String>,
+}

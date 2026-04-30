@@ -1,6 +1,6 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
-use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -17,6 +17,9 @@ pub struct Order {
     pub note: Option<String>,
     pub payment_amount: Option<rust_decimal::Decimal>,
     pub paid_at: Option<DateTime<Utc>>,
+    pub transfer_slip_url: Option<String>,
+    pub transfer_slip_uploaded_at: Option<DateTime<Utc>>,
+    pub payment_rejection_reason: Option<String>,
     pub snapshot_name: Option<String>,
     pub snapshot_phone: Option<String>,
     pub snapshot_address: Option<String>,

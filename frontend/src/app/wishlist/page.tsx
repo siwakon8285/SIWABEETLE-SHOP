@@ -11,6 +11,7 @@ import type { Product } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
 import { OrderListSkeleton } from '@/components/shared/skeletons';
 import EmptyState from '@/components/shared/EmptyState';
+import Image from 'next/image';
 
 export default function WishlistPage() {
   const { user, loading } = useAuth();
@@ -20,10 +21,11 @@ export default function WishlistPage() {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const userId = user?.id;
 
   useEffect(() => {
-    if (!loading && !user) router.push('/auth/login');
-  }, [user?.id, loading, router]);
+    if (!loading && !userId) router.push('/auth/login');
+  }, [userId, loading, router]);
 
   useEffect(() => {
     fetchProducts().then(all => {
@@ -72,10 +74,19 @@ export default function WishlistPage() {
         <div className="flex flex-col gap-3">
           {wishlistProducts.map(p => (
             <div key={p.id} className="glass flex items-center gap-[15px] p-[15px] rounded-[14px] transition-all duration-200">
-              <img src={p.image || '/images/placeholder.png'} alt={p.name}
-                className="w-[70px] h-[70px] object-cover rounded-[10px] shrink-0 cursor-pointer"
-                onError={e => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }}
-                onClick={() => router.push(`/products/${p.id}`)} />
+              <button
+                type="button"
+                className="relative w-[70px] h-[70px] overflow-hidden rounded-[10px] shrink-0 cursor-pointer bg-black/20 border-0 p-0"
+                onClick={() => router.push(`/products/${p.id}`)}
+              >
+                <Image
+                  src={p.image || '/images/placeholder.png'}
+                  alt={p.name}
+                  fill
+                  unoptimized
+                  className="object-cover"
+                />
+              </button>
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-[0.95rem] truncate cursor-pointer"
                   onClick={() => router.push(`/products/${p.id}`)}>

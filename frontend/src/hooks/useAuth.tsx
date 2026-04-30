@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useRef, useCallback, useMemo, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { admin2FALogout } from '@/lib/api';
 import type { Profile } from '@/types';
@@ -189,12 +189,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   };
 
-  // Memoize context value to prevent unnecessary consumer re-renders
-  const contextValue = useMemo(() => ({
+  const contextValue = {
     user, profile, session, loading,
     signIn, signUp, signOut, refreshProfile,
     updateAvatar, updateUsername, signInWithGoogle,
-  }), [user, profile, session, loading, refreshProfile]);
+  };
 
   return (
     <AuthContext.Provider value={contextValue}>

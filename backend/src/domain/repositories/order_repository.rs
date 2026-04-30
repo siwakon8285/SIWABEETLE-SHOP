@@ -1,9 +1,9 @@
-use async_trait::async_trait;
-use uuid::Uuid;
-use rust_decimal::Decimal;
 use crate::domain::entities::order::{Order, OrderItem};
 use crate::domain::entities::product::Product;
 use crate::errors::AppError;
+use async_trait::async_trait;
+use rust_decimal::Decimal;
+use uuid::Uuid;
 
 pub struct CreateOrderInput<'a> {
     pub order_id_str: &'a str,
@@ -21,11 +21,18 @@ pub struct CreateOrderInput<'a> {
 
 #[async_trait]
 pub trait OrderRepository: Send + Sync {
-    async fn create_order_with_items(&self, input: CreateOrderInput<'_>) -> Result<Order, AppError>;
-    
+    async fn create_order_with_items(&self, input: CreateOrderInput<'_>)
+        -> Result<Order, AppError>;
+
     async fn list_by_user(&self, user_id: Uuid) -> Result<Vec<Order>, AppError>;
-    
-    async fn get_order_with_items(&self, order_id: &str, user_id: Uuid) -> Result<Option<(Order, Vec<OrderItem>)>, AppError>;
-    
+
+    async fn get_order_with_items(
+        &self,
+        order_id: &str,
+        user_id: Uuid,
+    ) -> Result<Option<(Order, Vec<OrderItem>)>, AppError>;
+
     async fn update_status(&self, order_id: Uuid, new_status: &str) -> Result<(), AppError>;
+
+    async fn update_payment_slip(&self, order_id: Uuid, slip_url: &str) -> Result<(), AppError>;
 }

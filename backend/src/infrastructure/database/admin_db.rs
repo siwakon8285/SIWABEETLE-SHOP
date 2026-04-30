@@ -1,16 +1,16 @@
-use async_trait::async_trait;
-use sqlx::PgPool;
-use std::sync::Arc;
-use uuid::Uuid;
-use rust_decimal::Decimal;
+use crate::application::dtos::admin_dtos::TopProduct;
+use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
 use crate::domain::entities::audit_log::AuditLog;
-use crate::domain::entities::product::Product;
 use crate::domain::entities::order::{Order, OrderItem};
+use crate::domain::entities::product::Product;
 use crate::domain::entities::profile::Profile;
 use crate::domain::repositories::admin_repository::{AdminRepository, CreateProductInput};
 use crate::errors::AppError;
-use crate::application::dtos::admin_dtos::TopProduct;
-use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
+use async_trait::async_trait;
+use rust_decimal::Decimal;
+use sqlx::PgPool;
+use std::sync::Arc;
+use uuid::Uuid;
 
 pub struct AdminDb {
     pool: Arc<PgPool>,
@@ -34,7 +34,7 @@ impl AdminRepository for AdminDb {
 
     async fn update_stock(&self, product_id: i32, stock: i32) -> Result<Option<Product>, AppError> {
         let product = sqlx::query_as::<_, Product>(
-            "UPDATE products SET stock = $1 WHERE id = $2 RETURNING *"
+            "UPDATE products SET stock = $1 WHERE id = $2 RETURNING *",
         )
         .bind(stock)
         .bind(product_id)
@@ -61,13 +61,24 @@ impl AdminRepository for AdminDb {
         Ok(product)
     }
 
-    async fn update_product_field(&self, product_id: i32, field: &str, value: &str) -> Result<(), AppError> {
+    async fn update_product_field(
+        &self,
+        product_id: i32,
+        field: &str,
+        value: &str,
+    ) -> Result<(), AppError> {
         // ใช้ parameterized query สำหรับ value แต่ field name ต้อง whitelist
-        let allowed_fields = ["name", "category", "image", "description", "additional_info"];
+        let allowed_fields = [
+            "name",
+            "category",
+            "image",
+            "description",
+            "additional_info",
+        ];
         if !allowed_fields.contains(&field) {
             return Err(AppError::BadRequest(format!("Invalid field: {}", field)));
         }
-        
+
         let query = format!("UPDATE products SET {} = $1 WHERE id = $2", field);
         sqlx::query(&query)
             .bind(value)
@@ -113,7 +124,7 @@ impl AdminRepository for AdminDb {
 
     async fn list_all_orders(&self) -> Result<Vec<Order>, AppError> {
         let orders = sqlx::query_as::<_, Order>(
-            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at
+            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at
              FROM orders ORDER BY created_at DESC"
         )
         .fetch_all(&*self.pool)
@@ -157,28 +168,31 @@ impl AdminRepository for AdminDb {
     }
 
     async fn get_order_items(&self, order_uuid: Uuid) -> Result<Vec<OrderItem>, AppError> {
-        let items = sqlx::query_as::<_, OrderItem>(
-            "SELECT * FROM order_items WHERE order_id = $1"
-        )
-        .bind(order_uuid)
-        .fetch_all(&*self.pool)
-        .await?;
+        let items = sqlx::query_as::<_, OrderItem>("SELECT * FROM order_items WHERE order_id = $1")
+            .bind(order_uuid)
+            .fetch_all(&*self.pool)
+            .await?;
         Ok(items)
     }
 
-    async fn get_delivery_info(&self, user_id: Uuid) -> Result<Option<OrderDeliverySnapshot>, AppError> {
+    async fn get_delivery_info(
+        &self,
+        user_id: Uuid,
+    ) -> Result<Option<OrderDeliverySnapshot>, AppError> {
         let info = sqlx::query_as::<_, (String, String, String, Option<String>)>(
-            "SELECT full_name, phone, address, note FROM delivery_info WHERE user_id = $1"
+            "SELECT full_name, phone, address, note FROM delivery_info WHERE user_id = $1",
         )
         .bind(user_id)
         .fetch_optional(&*self.pool)
         .await?;
-        Ok(info.map(|(full_name, phone, address, note)| OrderDeliverySnapshot {
-            full_name,
-            phone,
-            address,
-            note,
-        }))
+        Ok(
+            info.map(|(full_name, phone, address, note)| OrderDeliverySnapshot {
+                full_name,
+                phone,
+                address,
+                note,
+            }),
+        )
     }
 
     async fn delete_order(&self, admin_id: Uuid, order_id: &str) -> Result<(), AppError> {
@@ -212,7 +226,7 @@ impl AdminRepository for AdminDb {
                      WHERE order_id = $1 AND product_id IS NOT NULL
                      GROUP BY product_id
                  ) restock
-                 WHERE p.id = restock.product_id"
+                 WHERE p.id = restock.product_id",
             )
             .bind(order.id)
             .execute(&mut *tx)
@@ -247,12 +261,48 @@ impl AdminRepository for AdminDb {
         Ok(())
     }
 
+    async fn review_payment_slip(
+        &self,
+        order_id: &str,
+        approved: bool,
+        rejection_reason: Option<&str>,
+    ) -> Result<Order, AppError> {
+        let order = if approved {
+            sqlx::query_as::<_, Order>(
+                "UPDATE orders
+                 SET status = 'confirmed',
+                     paid_at = COALESCE(paid_at, NOW()),
+                     payment_rejection_reason = NULL,
+                     updated_at = NOW()
+                 WHERE order_id = $1
+                 RETURNING id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at"
+            )
+            .bind(order_id)
+            .fetch_one(&*self.pool)
+            .await?
+        } else {
+            sqlx::query_as::<_, Order>(
+                "UPDATE orders
+                 SET status = 'pending_payment',
+                     payment_rejection_reason = $2,
+                     updated_at = NOW()
+                 WHERE order_id = $1
+                 RETURNING id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at"
+            )
+            .bind(order_id)
+            .bind(rejection_reason)
+            .fetch_one(&*self.pool)
+            .await?
+        };
+
+        Ok(order)
+    }
+
     async fn get_total_stats(&self) -> Result<(i64, Decimal), AppError> {
-        let row: (i64, Decimal) = sqlx::query_as(
-            "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders"
-        )
-        .fetch_one(&*self.pool)
-        .await?;
+        let row: (i64, Decimal) =
+            sqlx::query_as("SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders")
+                .fetch_one(&*self.pool)
+                .await?;
         Ok(row)
     }
 
@@ -282,13 +332,16 @@ impl AdminRepository for AdminDb {
              FROM order_items
              GROUP BY product_name
              ORDER BY qty DESC
-             LIMIT $1"
+             LIMIT $1",
         )
         .bind(limit)
         .fetch_all(&*self.pool)
         .await?;
 
-        Ok(rows.into_iter().map(|(name, qty, revenue)| TopProduct { name, qty, revenue }).collect())
+        Ok(rows
+            .into_iter()
+            .map(|(name, qty, revenue)| TopProduct { name, qty, revenue })
+            .collect())
     }
 
     async fn log_action(
@@ -316,7 +369,7 @@ impl AdminRepository for AdminDb {
 
     async fn list_audit_logs(&self, limit: i32) -> Result<Vec<AuditLog>, AppError> {
         let logs = sqlx::query_as::<_, AuditLog>(
-            "SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT $1"
+            "SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT $1",
         )
         .bind(limit)
         .fetch_all(&*self.pool)
@@ -324,7 +377,11 @@ impl AdminRepository for AdminDb {
         Ok(logs)
     }
 
-    async fn update_totp_secret(&self, user_id: Uuid, encrypted_secret: &str) -> Result<(), AppError> {
+    async fn update_totp_secret(
+        &self,
+        user_id: Uuid,
+        encrypted_secret: &str,
+    ) -> Result<(), AppError> {
         sqlx::query("UPDATE profiles SET totp_secret = $1, totp_enabled = false WHERE id = $2")
             .bind(encrypted_secret)
             .bind(user_id)

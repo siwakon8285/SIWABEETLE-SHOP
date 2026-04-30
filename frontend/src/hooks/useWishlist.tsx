@@ -14,11 +14,12 @@ const WishlistContext = createContext<WishlistContextType | undefined>(undefined
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const userId = user?.id;
   const [wishlist, setWishlist] = useState<number[]>([]);
 
   // Load wishlist
   useEffect(() => {
-    if (user) {
+    if (userId) {
       fetchWishlist()
         .then(items => {
           setWishlist(items.map(i => i.product_id));
@@ -33,7 +34,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         try { setWishlist(JSON.parse(saved)); } catch { /* ignore */ }
       }
     }
-  }, [user?.id]); // Use explicit primitive ID to avoid infinite re-render looping
+  }, [userId]); // Use explicit primitive ID to avoid infinite re-render looping
 
   const isInWishlist = useCallback((productId: number) => wishlist.includes(productId), [wishlist]);
 
@@ -43,7 +44,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     
     if (currentlyInWishlist) {
       setWishlist(prev => prev.filter(id => id !== productId));
-      if (user) await apiRemove(productId);
+      if (userId) await apiRemove(productId);
       else {
         setWishlist(prev => {
           const updated = prev.filter(id => id !== productId);
@@ -53,7 +54,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       }
     } else {
       setWishlist(prev => [...prev, productId]);
-      if (user) await apiAdd(productId);
+      if (userId) await apiAdd(productId);
       else {
         setWishlist(prev => {
           // Prevent duplicates in localStorage
@@ -64,7 +65,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         });
       }
     }
-  }, [user?.id, wishlist]);
+  }, [userId, wishlist]);
 
   return (
     <WishlistContext.Provider value={{ wishlist, isInWishlist, toggleWishlist }}>

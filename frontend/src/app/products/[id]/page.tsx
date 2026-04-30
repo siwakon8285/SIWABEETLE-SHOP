@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { CATEGORY_LABELS } from '@/types';
 import type { Product } from '@/types';
+import Image from 'next/image';
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -22,19 +23,18 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
-  useEffect(() => {
-    if (params.id) {
-      loadProduct(Number(params.id));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.id]);
-
-  const loadProduct = async (id: number) => {
+  async function loadProduct(id: number) {
     setLoading(true);
     const data = await fetchProduct(id);
     setProduct(data);
     setLoading(false);
-  };
+  }
+
+  useEffect(() => {
+    if (params.id) {
+      loadProduct(Number(params.id));
+    }
+  }, [params.id]);
 
   if (loading) {
     return <div className="loading-center min-h-[60vh]"><div className="spinner"></div></div>;
@@ -247,11 +247,13 @@ export default function ProductDetailPage() {
         {/* Gallery Section */}
         <div className="gallery-section">
           <div className="gallery-container rounded-3xl shadow-[0_15px_40px_rgba(0,0,0,0.4)] border border-white/5">
-          <img
+          <Image
             src={images[currentImageIndex]}
             alt={product.name}
+            width={800}
+            height={800}
             className="main-image"
-            onError={(e) => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }}
+            unoptimized
           />
           
           {images.length > 1 && (
@@ -266,13 +268,15 @@ export default function ProductDetailPage() {
               {/* Thumbnails Floating Overlay */}
               <div className="thumbnails-container">
                 {images.map((img, idx) => (
-                  <img
+                  <Image
                     key={idx}
                     src={img}
                     alt={`Thumbnail ${idx + 1}`}
+                    width={45}
+                    height={45}
                     onClick={() => setCurrentImageIndex(idx)}
                     className={`thumbnail-img ${currentImageIndex === idx ? 'active' : ''}`}
-                    onError={(e) => { (e.target as HTMLImageElement).src = '/images/placeholder.png'; }}
+                    unoptimized
                   />
                 ))}
               </div>

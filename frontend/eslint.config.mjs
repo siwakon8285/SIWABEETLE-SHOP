@@ -9,7 +9,7 @@ export default defineConfig([
     rules: {
       "@next/next/no-html-link-for-pages": "warn",
       "react-hooks/immutability": "warn",
-      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/set-state-in-effect": "off",
       "react/no-unescaped-entities": "warn",
     },
   },

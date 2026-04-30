@@ -1,6 +1,7 @@
 'use client';
 
 import { useCart } from '@/hooks/useCart';
+import Image from 'next/image';
 
 interface CartSidebarProps {
   open: boolean;
@@ -34,13 +35,13 @@ export default function CartSidebar({ open, onClose }: CartSidebarProps) {
           ) : (
             cart.map(item => (
               <div key={item.product.id} className="cart-item">
-                <img
-                  src={item.product.image}
+                <Image
+                  src={item.product.image || '/images/placeholder.png'}
                   alt={item.product.name}
+                  width={64}
+                  height={64}
                   className="cart-item-image"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/images/placeholder.png';
-                  }}
+                  unoptimized
                 />
                 <div className="cart-item-info">
                   <div className="cart-item-name">{item.product.name}</div>
