@@ -1,10 +1,12 @@
-use uuid::Uuid;
-use rust_decimal::Decimal;
+use super::product_validation::{
+    decimal_from_price, validate_category, validate_required_text, validate_stock,
+};
+use crate::application::cache;
 use crate::domain::entities::product::Product;
 use crate::domain::repositories::admin_repository::{AdminRepository, CreateProductInput};
 use crate::errors::AppError;
 use redis::aio::ConnectionManager;
-use crate::application::cache;
+use uuid::Uuid;
 
 pub struct CreateProductCommand<'a> {
     pub admin_id: Uuid,
@@ -28,15 +30,14 @@ impl<R: AdminRepository> CreateProductUseCase<R> {
     }
 
     pub async fn execute(&self, cmd: CreateProductCommand<'_>) -> Result<Product, AppError> {
-        let decimal_price = Decimal::try_from(cmd.price)
-            .map_err(|_| AppError::BadRequest("Invalid price format".to_string()))?;
-        if decimal_price <= Decimal::ZERO {
-            return Err(AppError::BadRequest("Price must be greater than zero".to_string()));
-        }
+        let name = validate_required_text(cmd.name, "Product name")?;
+        let category = validate_category(cmd.category)?;
+        let decimal_price = decimal_from_price(cmd.price)?;
+        validate_stock(cmd.stock)?;
 
         let input = CreateProductInput {
-            name: cmd.name,
-            category: cmd.category,
+            name,
+            category,
             price: decimal_price,
             image: cmd.image_url,
             stock: cmd.stock,
@@ -46,15 +47,27 @@ impl<R: AdminRepository> CreateProductUseCase<R> {
 
         let product = self.repo.create_product(input).await?;
 
-        self.repo.log_action(cmd.admin_id, "create_product", "product", &product.id.to_string(), serde_json::json!({"name": cmd.name})).await?;
+        self.repo
+            .log_action(
+                cmd.admin_id,
+                "create_product",
+                "product",
+                &product.id.to_string(),
+                serde_json::json!({"name": cmd.name}),
+            )
+            .await?;
 
-        cache::invalidate(&self.redis, &[
-            "products:all",
-            "products:category:adult",
-            "products:category:larva",
-            "products:category:set",
-            "products:category:accessory",
-        ]).await;
+        cache::invalidate(
+            &self.redis,
+            &[
+                "products:all",
+                "products:category:adult",
+                "products:category:larva",
+                "products:category:set",
+                "products:category:accessory",
+            ],
+        )
+        .await;
 
         Ok(product)
     }

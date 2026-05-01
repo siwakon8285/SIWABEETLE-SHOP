@@ -3,7 +3,7 @@
 import NextImage from 'next/image';
 import { useEffect, useState } from 'react';
 import { useToast } from '@/components/Toast';
-import { adminCreateProduct, adminDeleteProduct, adminUpdateProduct, fetchProducts } from '@/lib/api';
+import { adminCreateProduct, adminDeleteProduct, adminUpdateProduct, adminUpdateStock, fetchProducts } from '@/lib/api';
 import { CATEGORY_LABELS, type Product } from '@/types';
 
 type ProductFormState = {
@@ -16,6 +16,8 @@ type ProductFormState = {
   additional_info: string;
 };
 
+type InventoryFilter = 'all' | 'low' | 'out';
+
 const EMPTY_FORM: ProductFormState = {
   name: '',
   category: 'adult',
@@ -27,6 +29,7 @@ const EMPTY_FORM: ProductFormState = {
 };
 
 const PRODUCT_CATEGORIES: Product['category'][] = ['adult', 'larva', 'set', 'accessory'];
+const LOW_STOCK_THRESHOLD = 5;
 
 export default function AdminProductsPage() {
   const { showToast } = useToast();
@@ -35,6 +38,9 @@ export default function AdminProductsPage() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [inventoryFilter, setInventoryFilter] = useState<InventoryFilter>('all');
+  const [stockEdits, setStockEdits] = useState<Record<number, string>>({});
+  const [stockSavingId, setStockSavingId] = useState<number | null>(null);
 
   async function loadProducts() {
     setLoading(true);
@@ -83,6 +89,14 @@ export default function AdminProductsPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (form.price <= 0) {
+      showToast('ราคาต้องมากกว่า 0', 'warning');
+      return;
+    }
+    if (form.stock < 0) {
+      showToast('สต็อกต้องไม่ติดลบ', 'warning');
+      return;
+    }
     setSaving(true);
     const payload = {
       name: form.name.trim(),
@@ -107,6 +121,53 @@ export default function AdminProductsPage() {
     resetForm();
     await loadProducts();
   }
+
+  async function saveStock(product: Product, nextStock: number) {
+    if (!Number.isInteger(nextStock) || nextStock < 0) {
+      showToast('สต็อกต้องเป็นจำนวนเต็มและไม่ติดลบ', 'warning');
+      return;
+    }
+
+    setStockSavingId(product.id);
+    const updated = await adminUpdateStock(product.id, nextStock);
+    setStockSavingId(null);
+
+    if (!updated) {
+      showToast('อัปเดตสต็อกไม่สำเร็จ', 'error');
+      return;
+    }
+
+    setProducts((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setStockEdits((prev) => {
+      const next = { ...prev };
+      delete next[product.id];
+      return next;
+    });
+    showToast('อัปเดตสต็อกเรียบร้อย', 'success');
+  }
+
+  function productStockState(product: Product) {
+    if (product.stock === 0) return 'out';
+    if (product.stock <= LOW_STOCK_THRESHOLD) return 'low';
+    return 'normal';
+  }
+
+  const inventoryStats = products.reduce(
+    (stats, product) => {
+      const stockState = productStockState(product);
+      if (stockState === 'out') stats.out += 1;
+      if (stockState === 'low') stats.low += 1;
+      return stats;
+    },
+    { low: 0, out: 0 },
+  );
+
+  const filteredProducts = products.filter((product) => {
+    const stockState = productStockState(product);
+    if (inventoryFilter === 'low') return stockState === 'low';
+    if (inventoryFilter === 'out') return stockState === 'out';
+    return true;
+  });
 
   async function handleDelete(product: Product) {
     if (!window.confirm(`ยืนยันลบสินค้า "${product.name}" ?`)) return;
@@ -195,34 +256,110 @@ export default function AdminProductsPage() {
           </button>
         </div>
 
+        <div className="mb-5 grid gap-3 md:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => setInventoryFilter('all')}
+            className={`rounded-lg border px-4 py-3 text-left ${inventoryFilter === 'all' ? 'border-light-moss bg-light-moss/15 text-light-moss' : 'border-white/10 bg-black/20 text-white/70'}`}
+          >
+            <span className="block text-xs">ทั้งหมด</span>
+            <span className="text-xl font-bold">{products.length.toLocaleString('th-TH')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInventoryFilter('low')}
+            className={`rounded-lg border px-4 py-3 text-left ${inventoryFilter === 'low' ? 'border-amber-300 bg-amber-500/15 text-amber-100' : 'border-white/10 bg-black/20 text-white/70'}`}
+          >
+            <span className="block text-xs">ใกล้หมด</span>
+            <span className="text-xl font-bold">{inventoryStats.low.toLocaleString('th-TH')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInventoryFilter('out')}
+            className={`rounded-lg border px-4 py-3 text-left ${inventoryFilter === 'out' ? 'border-red-300 bg-red-500/15 text-red-100' : 'border-white/10 bg-black/20 text-white/70'}`}
+          >
+            <span className="block text-xs">หมดสต็อก</span>
+            <span className="text-xl font-bold">{inventoryStats.out.toLocaleString('th-TH')}</span>
+          </button>
+        </div>
+
         {loading ? (
           <div className="loading-center"><span className="spinner"></span></div>
         ) : products.length === 0 ? (
           <p className="rounded-lg border border-white/10 bg-white/[0.03] p-6 text-center text-white/55">ยังไม่มีสินค้า</p>
+        ) : filteredProducts.length === 0 ? (
+          <p className="rounded-lg border border-white/10 bg-white/[0.03] p-6 text-center text-white/55">ไม่พบสินค้าตามตัวกรองนี้</p>
         ) : (
           <div className="grid gap-3">
-            {products.map((product) => (
-              <div key={product.id} className="grid gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-4 md:grid-cols-[96px_1fr_auto] md:items-center">
-                <div className="relative h-24 w-24 overflow-hidden rounded-lg bg-black/30">
-                  <NextImage src={product.image} alt={product.name} fill sizes="96px" className="object-cover" unoptimized />
+            {filteredProducts.map((product) => {
+              const stockState = productStockState(product);
+              const draftStock = stockEdits[product.id] ?? String(product.stock);
+              return (
+                <div key={product.id} className="grid gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-4 md:grid-cols-[96px_1fr_auto] md:items-center">
+                  <div className="relative h-24 w-24 overflow-hidden rounded-lg bg-black/30">
+                    <NextImage src={product.image} alt={product.name} fill sizes="96px" className="object-cover" unoptimized />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold text-white">{product.name}</p>
+                      {stockState === 'out' ? (
+                        <span className="rounded-full border border-red-300/40 bg-red-500/15 px-2 py-1 text-xs font-bold text-red-100">หมดสต็อก</span>
+                      ) : stockState === 'low' ? (
+                        <span className="rounded-full border border-amber-300/40 bg-amber-500/15 px-2 py-1 text-xs font-bold text-amber-100">ใกล้หมด</span>
+                      ) : null}
+                    </div>
+                    <p className="text-sm text-white/55">{CATEGORY_LABELS[product.category]} · stock {product.stock.toLocaleString('th-TH')}</p>
+                    <p className="mt-1 font-bold text-dappled-gold">{product.price.toLocaleString('th-TH')} บาท</p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => saveStock(product, Math.max(0, product.stock - 1))}
+                        className="btn-secondary h-10 w-10 px-0"
+                        disabled={stockSavingId === product.id}
+                        aria-label="ลดสต็อก"
+                      >
+                        <i className="fa-solid fa-minus"></i>
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        value={draftStock}
+                        onChange={(e) => setStockEdits((prev) => ({ ...prev, [product.id]: e.target.value }))}
+                        className="h-10 w-24 rounded-lg border border-white/15 bg-black/30 px-3 text-white"
+                        aria-label="จำนวนสต็อก"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => saveStock(product, Number(draftStock))}
+                        className="btn-primary h-10 px-3 text-sm"
+                        disabled={stockSavingId === product.id}
+                      >
+                        {stockSavingId === product.id ? <i className="fa-solid fa-circle-notch fa-spin"></i> : <i className="fa-solid fa-check"></i>}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => saveStock(product, product.stock + 1)}
+                        className="btn-secondary h-10 w-10 px-0"
+                        disabled={stockSavingId === product.id}
+                        aria-label="เพิ่มสต็อก"
+                      >
+                        <i className="fa-solid fa-plus"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 md:justify-end">
+                    <button onClick={() => startEdit(product)} className="btn-secondary px-3 py-2 text-sm">
+                      <i className="fa-solid fa-pen"></i>
+                      แก้ไข
+                    </button>
+                    <button onClick={() => handleDelete(product)} className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-200">
+                      <i className="fa-solid fa-trash mr-2"></i>
+                      ลบ
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-bold text-white">{product.name}</p>
-                  <p className="text-sm text-white/55">{CATEGORY_LABELS[product.category]} · stock {product.stock.toLocaleString('th-TH')}</p>
-                  <p className="mt-1 font-bold text-dappled-gold">{product.price.toLocaleString('th-TH')} บาท</p>
-                </div>
-                <div className="flex gap-2 md:justify-end">
-                  <button onClick={() => startEdit(product)} className="btn-secondary px-3 py-2 text-sm">
-                    <i className="fa-solid fa-pen"></i>
-                    แก้ไข
-                  </button>
-                  <button onClick={() => handleDelete(product)} className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-200">
-                    <i className="fa-solid fa-trash mr-2"></i>
-                    ลบ
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

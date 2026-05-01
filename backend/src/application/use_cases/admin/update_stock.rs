@@ -1,9 +1,10 @@
-use uuid::Uuid;
+use super::product_validation::validate_stock;
+use crate::application::cache;
 use crate::domain::entities::product::Product;
 use crate::domain::repositories::admin_repository::AdminRepository;
 use crate::errors::AppError;
 use redis::aio::ConnectionManager;
-use crate::application::cache;
+use uuid::Uuid;
 
 pub struct UpdateStockUseCase<R: AdminRepository> {
     repo: R,
@@ -15,21 +16,43 @@ impl<R: AdminRepository> UpdateStockUseCase<R> {
         Self { repo, redis }
     }
 
-    pub async fn execute(&self, admin_id: Uuid, product_id: i32, stock: i32) -> Result<Product, AppError> {
-        let product = self.repo.update_stock(product_id, stock).await?
+    pub async fn execute(
+        &self,
+        admin_id: Uuid,
+        product_id: i32,
+        stock: i32,
+    ) -> Result<Product, AppError> {
+        validate_stock(stock)?;
+
+        let product = self
+            .repo
+            .update_stock(product_id, stock)
+            .await?
             .ok_or_else(|| AppError::NotFound("Product not found".to_string()))?;
 
-        self.repo.log_action(admin_id, "update_stock", "product", &product_id.to_string(), serde_json::json!({"new_stock": stock})).await?;
+        self.repo
+            .log_action(
+                admin_id,
+                "update_stock",
+                "product",
+                &product_id.to_string(),
+                serde_json::json!({"new_stock": stock}),
+            )
+            .await?;
 
         let product_key = format!("products:id:{}", product_id);
-        cache::invalidate(&self.redis, &[
-            "products:all",
-            "products:category:adult",
-            "products:category:larva",
-            "products:category:set",
-            "products:category:accessory",
-            &product_key,
-        ]).await;
+        cache::invalidate(
+            &self.redis,
+            &[
+                "products:all",
+                "products:category:adult",
+                "products:category:larva",
+                "products:category:set",
+                "products:category:accessory",
+                &product_key,
+            ],
+        )
+        .await;
 
         Ok(product)
     }

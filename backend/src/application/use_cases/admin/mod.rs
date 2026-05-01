@@ -6,6 +6,7 @@ pub mod get_analytics;
 pub mod get_order;
 pub mod list_audit_logs;
 pub mod list_orders;
+mod product_validation;
 pub mod review_payment_slip;
 pub mod setup_2fa;
 pub mod update_order;
