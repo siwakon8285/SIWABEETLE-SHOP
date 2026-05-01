@@ -1,5 +1,5 @@
 // ==========================================
-// Shared API Client — Infrastructure Layer
+// Shared API Client - Infrastructure Layer
 // apiFetch, getAuthHeaders, TOTP Session
 // ==========================================
 
@@ -14,12 +14,17 @@ if (!API_URL) {
 }
 
 let adminTotpSessionCode: { code: string; expiresAt: number } | null = null;
+export const ADMIN_2FA_REQUIRED_EVENT = 'siwabeetle:admin-2fa-required';
 
 export function rememberAdminTotpCode(code: string): void {
   adminTotpSessionCode = {
     code,
-    expiresAt: Date.now() + 60_000,
+    expiresAt: Number.POSITIVE_INFINITY,
   };
+}
+
+export function forgetAdminTotpCode(): void {
+  adminTotpSessionCode = null;
 }
 
 function getAdminTotpCode(): string | null {
@@ -36,9 +41,9 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  
+
   if (session?.access_token) {
-    headers['Authorization'] = `Bearer ${session.access_token}`;
+    headers.Authorization = `Bearer ${session.access_token}`;
   }
 
   if (typeof window !== 'undefined') {
@@ -57,52 +62,18 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...options,
-      headers: { ...headers, ...(options.headers as Record<string, string> || {}) },
+      headers: { ...headers, ...((options.headers as Record<string, string>) || {}) },
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Network request failed';
     return { success: false, message };
   }
 
-  if (res.status === 401 && path.startsWith('/api/v1/admin') && !path.includes('/2fa')) {
-    if (typeof window !== 'undefined') {
-      const code = await new Promise<string | null>(resolve => {
-        setTimeout(() => {
-          resolve(window.prompt('การเข้าถึงถูกปฏิเสธ (401) หากคุณเปิด 2FA กรุณากรอกรหัส Authenticator 6 หลัก:'));
-        }, 100);
-      });
-      
-      if (code && code.length === 6) {
-        rememberAdminTotpCode(code);
-        const retryHeaders = await getAuthHeaders();
-        let retryRes: Response;
-        try {
-          retryRes = await fetch(`${API_URL}${path}`, {
-            ...options,
-            headers: { ...retryHeaders, ...(options.headers as Record<string, string> || {}) },
-          });
-          } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : 'Network request failed';
-          return { success: false, message };
-        }
-        if (!retryRes.ok) {
-          adminTotpSessionCode = null;
-          let text = '';
-          try { text = await retryRes.text(); } catch { /* ignore */ }
-          return { success: false, message: text || `Error ${retryRes.status}` };
-        }
-        try {
-          return await retryRes.json();
-        } catch {
-          let text = '';
-          try { text = await retryRes.text(); } catch { /* ignore */ }
-          return { success: false, message: text || `Invalid JSON response (${retryRes.status})` };
-        }
-      }
-    }
-  }
-
   if (!res.ok) {
+    if (typeof window !== 'undefined' && res.status === 401 && path.startsWith('/api/v1/admin') && !path.includes('/2fa')) {
+      forgetAdminTotpCode();
+      window.dispatchEvent(new CustomEvent(ADMIN_2FA_REQUIRED_EVENT));
+    }
     let text = '';
     try { text = await res.text(); } catch { /* ignore */ }
     return { success: false, message: text || `Error ${res.status}` };

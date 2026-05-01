@@ -21,6 +21,9 @@ export async function admin2FAVerify(code: string): Promise<boolean> {
     method: 'POST',
     body: JSON.stringify({ code }),
   });
+  if (res.success) {
+    rememberAdminTotpCode(code);
+  }
   return res.success;
 }
 
