@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { fetchDeliveryInfo, fetchOrder, fetchOrders, upsertDeliveryInfo } from '@/lib/api';
+import { OrderTimeline } from '@/components/shared/OrderTimeline';
 import { ProfileSkeleton } from '@/components/shared/skeletons';
 import { STATUS_LABELS, type DeliveryInfo, type Order, type OrderStatus } from '@/types';
 
@@ -506,7 +507,7 @@ function OrderList({
           {orders.map((order) => {
             const detail = orderDetails[order.order_id];
             const expanded = expandedOrder === order.order_id;
-            const slipUrl = detail?.transfer_slip_url || order.transfer_slip_url;
+            const slipUrl = detail?.transfer_slip_view_url || detail?.transfer_slip_url || order.transfer_slip_url;
             const carrier = CARRIERS.find((item) => item.value === order.carrier);
             return (
               <article key={order.order_id} className="rounded-lg border border-white/10 bg-black/20">
@@ -519,6 +520,8 @@ function OrderList({
                       <div className="py-6 text-center"><span className="spinner"></span></div>
                     ) : (
                       <div className="space-y-4">
+                        <OrderTimeline order={detail || order} />
+
                         {order.tracking_number ? (
                           <div className="rounded-lg border border-cyan-400/20 bg-cyan-500/10 p-4">
                             <p className="text-sm text-white/55">เลขพัสดุ {carrier ? `(${carrier.label})` : ''}</p>
