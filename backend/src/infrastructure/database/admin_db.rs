@@ -133,7 +133,7 @@ impl AdminRepository for AdminDb {
     }
 
     async fn update_order_status(&self, order_id: &str, status: &str) -> Result<(), AppError> {
-        sqlx::query("UPDATE orders SET status = $1 WHERE order_id = $2")
+        sqlx::query("UPDATE orders SET status = $1, updated_at = NOW() WHERE order_id = $2")
             .bind(status)
             .bind(order_id)
             .execute(&*self.pool)
@@ -142,7 +142,9 @@ impl AdminRepository for AdminDb {
     }
 
     async fn update_order_tracking(&self, order_id: &str, tracking: &str) -> Result<(), AppError> {
-        sqlx::query("UPDATE orders SET tracking_number = $1 WHERE order_id = $2")
+        sqlx::query(
+            "UPDATE orders SET tracking_number = NULLIF($1, ''), updated_at = NOW() WHERE order_id = $2",
+        )
             .bind(tracking)
             .bind(order_id)
             .execute(&*self.pool)
@@ -151,11 +153,13 @@ impl AdminRepository for AdminDb {
     }
 
     async fn update_order_carrier(&self, order_id: &str, carrier: &str) -> Result<(), AppError> {
-        sqlx::query("UPDATE orders SET carrier = $1 WHERE order_id = $2")
-            .bind(carrier)
-            .bind(order_id)
-            .execute(&*self.pool)
-            .await?;
+        sqlx::query(
+            "UPDATE orders SET carrier = NULLIF($1, ''), updated_at = NOW() WHERE order_id = $2",
+        )
+        .bind(carrier)
+        .bind(order_id)
+        .execute(&*self.pool)
+        .await?;
         Ok(())
     }
 

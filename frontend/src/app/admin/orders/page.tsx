@@ -3,6 +3,7 @@
 import NextImage from 'next/image';
 import { useEffect, useState } from 'react';
 import { useToast } from '@/components/Toast';
+import { OrderTimeline } from '@/components/shared/OrderTimeline';
 import {
   adminDeleteOrder,
   adminFetchOrders,
@@ -16,20 +17,19 @@ import {
   type Order,
   type OrderStatus,
 } from '@/types';
+import { buildTrackingUrl, CARRIER_OPTIONS, getCarrierOption, ORDER_TIMELINE_STATUSES } from '@/lib/order-ui';
 
 type TrackingEdit = {
   tracking_number: string;
   carrier: string;
 };
 
-const CARRIERS = [
-  { value: 'thailand-post', label: 'ไปรษณีย์ไทย', url: 'https://track.thailandpost.co.th/?trackNumber=' },
-  { value: 'kerry', label: 'Kerry Express', url: 'https://th.kerryexpress.com/th/track/?track=' },
-  { value: 'flash', label: 'Flash Express', url: 'https://www.flashexpress.co.th/tracking/?se=' },
-  { value: 'jnt', label: 'J&T Express', url: 'https://www.jtexpress.co.th/index/query/gzquery.html?bills=' },
-];
+type RejectionDialog = {
+  orderId: string;
+  reason: string;
+} | null;
 
-const STATUS_FLOW: OrderStatus[] = ['pending_payment', 'pending_confirmation', 'paid', 'confirmed', 'preparing', 'shipped', 'delivered'];
+const STATUS_FLOW: OrderStatus[] = ORDER_TIMELINE_STATUSES;
 
 const STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
   pending_payment: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
@@ -59,6 +59,7 @@ export default function AdminOrdersPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState<string | null>(null);
+  const [rejectionDialog, setRejectionDialog] = useState<RejectionDialog>(null);
 
   async function loadOrders() {
     setLoading(true);
@@ -112,6 +113,10 @@ export default function AdminOrdersPage() {
 
   async function updateStatus(orderId: string, status: OrderStatus) {
     const edit = trackingEdits[orderId];
+    if (status === 'shipped' && (!edit?.tracking_number.trim() || !edit.carrier)) {
+      showToast('กรุณากรอกเลขพัสดุและบริษัทขนส่งก่อนเปลี่ยนเป็นจัดส่งแล้ว', 'warning');
+      return;
+    }
     const updated = await adminUpdateOrder(orderId, {
       status,
       tracking_number: edit?.tracking_number,
@@ -128,6 +133,10 @@ export default function AdminOrdersPage() {
   async function saveTracking(orderId: string) {
     const edit = trackingEdits[orderId];
     if (!edit) return;
+    if (edit.tracking_number.trim() && !edit.carrier) {
+      showToast('กรุณาเลือกบริษัทขนส่งก่อนบันทึกเลขพัสดุ', 'warning');
+      return;
+    }
     const updated = await adminUpdateOrder(orderId, {
       tracking_number: edit.tracking_number.trim(),
       carrier: edit.carrier,
@@ -140,18 +149,40 @@ export default function AdminOrdersPage() {
     await refreshOne(orderId);
   }
 
-  async function reviewSlip(orderId: string, approved: boolean) {
-    const reason = approved ? undefined : window.prompt('ระบุเหตุผลที่ปฏิเสธสลิป')?.trim();
-    if (!approved && !reason) {
+  function openRejectSlip(orderId: string) {
+    setRejectionDialog({ orderId, reason: '' });
+  }
+
+  async function rejectSlip(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!rejectionDialog) return;
+    const reason = rejectionDialog.reason.trim();
+    if (!reason) {
       showToast('กรุณาระบุเหตุผลที่ปฏิเสธสลิป', 'warning');
       return;
     }
-    const updated = await adminReviewPaymentSlip(orderId, approved, reason);
+    const updated = await adminReviewPaymentSlip(rejectionDialog.orderId, false, reason);
     if (!updated) {
-      showToast(approved ? 'ยืนยันสลิปไม่สำเร็จ' : 'ปฏิเสธสลิปไม่สำเร็จ', 'error');
+      showToast('ปฏิเสธสลิปไม่สำเร็จ', 'error');
       return;
     }
-    showToast(approved ? 'ยืนยันสลิปเรียบร้อย' : 'ปฏิเสธสลิปเรียบร้อย', 'success');
+    const orderId = rejectionDialog.orderId;
+    showToast('ปฏิเสธสลิปเรียบร้อย', 'success');
+    setRejectionDialog(null);
+    await refreshOne(orderId);
+  }
+
+  async function reviewSlip(orderId: string, approved: boolean) {
+    if (!approved) {
+      openRejectSlip(orderId);
+      return;
+    }
+    const updated = await adminReviewPaymentSlip(orderId, true);
+    if (!updated) {
+      showToast('ยืนยันสลิปไม่สำเร็จ', 'error');
+      return;
+    }
+    showToast('ยืนยันสลิปเรียบร้อย', 'success');
     await refreshOne(orderId);
   }
 
@@ -177,7 +208,8 @@ export default function AdminOrdersPage() {
     : orders;
 
   return (
-    <div className="glass p-5">
+    <>
+      <div className="glass p-5">
       <div className="mb-5 grid gap-3 md:grid-cols-[1fr_auto]">
         <div>
           <h2 className="text-xl font-bold">จัดการออเดอร์</h2>
@@ -208,6 +240,8 @@ export default function AdminOrdersPage() {
             const detail = details[order.order_id];
             const edit = trackingEdits[order.order_id] || { tracking_number: order.tracking_number || '', carrier: order.carrier || '' };
             const slipUrl = detail?.transfer_slip_view_url || detail?.transfer_slip_url || order.transfer_slip_url;
+            const selectedCarrier = getCarrierOption(edit.carrier);
+            const trackingUrl = buildTrackingUrl(edit.carrier, edit.tracking_number);
             const isExpanded = expanded === order.order_id;
             return (
               <article key={order.order_id} className="rounded-lg border border-white/10 bg-black/20">
@@ -261,6 +295,8 @@ export default function AdminOrdersPage() {
                             </div>
                           ) : null}
 
+                          <OrderTimeline order={detail || order} compact />
+
                           <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
                             <h3 className="mb-3 font-bold text-light-moss">สถานะและพัสดุ</h3>
                             <div className="grid gap-3 md:grid-cols-2">
@@ -273,7 +309,7 @@ export default function AdminOrdersPage() {
                                 className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-white"
                               >
                                 <option value="">เลือกขนส่ง</option>
-                                {CARRIERS.map((carrier) => (
+                                {CARRIER_OPTIONS.map((carrier) => (
                                   <option key={carrier.value} value={carrier.value}>{carrier.label}</option>
                                 ))}
                               </select>
@@ -306,6 +342,17 @@ export default function AdminOrdersPage() {
                                 </button>
                               ))}
                             </div>
+                            {selectedCarrier && trackingUrl ? (
+                              <a
+                                href={trackingUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-primary mt-3 px-4 py-2 text-sm"
+                              >
+                                <i className="fa-solid fa-arrow-up-right-from-square"></i>
+                                เช็คพัสดุ
+                              </a>
+                            ) : null}
                           </div>
                         </div>
 
@@ -324,7 +371,7 @@ export default function AdminOrdersPage() {
                                       <i className="fa-solid fa-check mr-2"></i>
                                       ยืนยัน
                                     </button>
-                                    <button onClick={() => reviewSlip(order.order_id, false)} className="rounded-lg border border-red-400/35 bg-red-500/15 px-3 py-2 font-semibold text-red-200">
+                                    <button onClick={() => openRejectSlip(order.order_id)} className="rounded-lg border border-red-400/35 bg-red-500/15 px-3 py-2 font-semibold text-red-200">
                                       <i className="fa-solid fa-xmark mr-2"></i>
                                       ปฏิเสธ
                                     </button>
@@ -355,6 +402,38 @@ export default function AdminOrdersPage() {
           })}
         </div>
       )}
-    </div>
+      </div>
+
+      {rejectionDialog ? (
+        <div className="fixed inset-0 z-[4000] flex items-center justify-center p-4">
+          <button
+            type="button"
+            aria-label="Close rejection dialog"
+            className="absolute inset-0 bg-black/70 backdrop-blur-md"
+            onClick={() => setRejectionDialog(null)}
+          />
+          <form onSubmit={rejectSlip} className="glass relative w-full max-w-md p-5">
+            <h2 className="text-lg font-bold text-red-100">ปฏิเสธสลิปโอนเงิน</h2>
+            <p className="mt-1 text-sm text-white/60">ระบุเหตุผลเพื่อให้ลูกค้าแก้ไขและอัปโหลดสลิปใหม่ได้ถูกต้อง</p>
+            <textarea
+              value={rejectionDialog.reason}
+              onChange={(e) => setRejectionDialog({ ...rejectionDialog, reason: e.target.value })}
+              className="mt-4 min-h-32 w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-white outline-none focus:border-red-300"
+              placeholder="เช่น ยอดเงินไม่ตรง หรือรูปสลิปไม่ชัด"
+              autoFocus
+              required
+            />
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setRejectionDialog(null)} className="btn-secondary px-4 py-2">
+                ยกเลิก
+              </button>
+              <button type="submit" className="rounded-lg border border-red-400/35 bg-red-500/15 px-4 py-2 font-semibold text-red-100">
+                ยืนยันปฏิเสธ
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+    </>
   );
 }

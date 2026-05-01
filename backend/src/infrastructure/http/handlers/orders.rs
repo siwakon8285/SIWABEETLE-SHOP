@@ -1,22 +1,22 @@
+use crate::{
+    application::dtos::order_dtos::OrderWithItems,
+    application::use_cases::orders::{
+        create_order::CreateOrderUseCase, get_order::GetOrderUseCase,
+        list_orders::ListOrdersUseCase,
+    },
+    domain::entities::order::Order,
+    errors::AppError,
+    infrastructure::database::{delivery_db::DeliveryDb, order_db::OrderDb, product_db::ProductDb},
+    infrastructure::http::middleware::auth::AuthUser,
+    infrastructure::http::schemas::{ApiResponse, CreateOrderRequest},
+    infrastructure::services::storage::create_signed_storage_url,
+    state::AppState,
+};
 use axum::{
     extract::{Path, State},
     Json,
 };
 use std::sync::Arc;
-use crate::{
-    state::AppState,
-    errors::AppError,
-    infrastructure::http::middleware::auth::AuthUser,
-    domain::entities::order::Order,
-    infrastructure::http::schemas::{ApiResponse, CreateOrderRequest},
-    application::dtos::order_dtos::OrderWithItems,
-    infrastructure::database::{delivery_db::DeliveryDb, order_db::OrderDb, product_db::ProductDb},
-    application::use_cases::orders::{
-        create_order::CreateOrderUseCase,
-        list_orders::ListOrdersUseCase,
-        get_order::GetOrderUseCase,
-    },
-};
 
 /// POST /api/v1/orders
 pub async fn create_order(
@@ -29,7 +29,9 @@ pub async fn create_order(
     let delivery_repo = DeliveryDb::new(Arc::new(state.pool.clone()));
     let use_case = CreateOrderUseCase::new(order_repo, product_repo, delivery_repo);
 
-    let order = use_case.execute(auth.user_id, req.items, req.note, &state.redis).await?;
+    let order = use_case
+        .execute(auth.user_id, req.items, req.note, &state.redis)
+        .await?;
 
     Ok(Json(ApiResponse::success(order)))
 }
@@ -56,7 +58,19 @@ pub async fn get_order(
     let repo = OrderDb::new(Arc::new(state.pool.clone()));
     let use_case = GetOrderUseCase::new(repo);
 
-    let order_with_items = use_case.execute(&order_id, auth.user_id).await?;
+    let mut order_with_items = use_case.execute(&order_id, auth.user_id).await?;
+
+    if let Some(slip_url) = order_with_items.order.transfer_slip_url.as_deref() {
+        order_with_items.transfer_slip_view_url = Some(
+            create_signed_storage_url(
+                slip_url,
+                &state.config.supabase_url,
+                &state.config.supabase_service_key,
+                "payment-slips",
+            )
+            .await?,
+        );
+    }
 
     Ok(Json(ApiResponse::success(order_with_items)))
 }

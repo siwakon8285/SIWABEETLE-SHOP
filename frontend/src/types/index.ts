@@ -54,6 +54,7 @@ export interface Order {
   payment_amount?: number;
   paid_at?: string;
   transfer_slip_url?: string;
+  transfer_slip_view_url?: string;
   transfer_slip_uploaded_at?: string;
   payment_rejection_reason?: string;
   snapshot_name?: string;
