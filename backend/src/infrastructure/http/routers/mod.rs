@@ -4,7 +4,7 @@ use axum::{
     Router,
 };
 use tower::ServiceBuilder;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
 
@@ -24,9 +24,16 @@ pub fn build_router(app_state: AppState) -> Router {
             trimmed.parse::<HeaderValue>().ok()
         })
         .collect();
+    let exact_origins = origins.clone();
 
     let cors = CorsLayer::new()
-        .allow_origin(origins)
+        .allow_origin(AllowOrigin::predicate(move |origin, _request_head| {
+            exact_origins.iter().any(|allowed| allowed == origin)
+                || match origin.to_str() {
+                    Ok(origin) => is_allowed_vercel_preview_origin(origin),
+                    Err(_) => false,
+                }
+        }))
         .allow_methods([
             Method::GET,
             Method::POST,
@@ -164,4 +171,42 @@ pub fn build_router(app_state: AppState) -> Router {
         .layer(security_headers)
         .layer(TraceLayer::new_for_http())
         .with_state(app_state)
+}
+
+fn is_allowed_vercel_preview_origin(origin: &str) -> bool {
+    let Some(host) = origin.strip_prefix("https://") else {
+        return false;
+    };
+
+    host.starts_with("siwabeetle-shop-")
+        && host.ends_with("-siwakon8285s-projects.vercel.app")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_allowed_vercel_preview_origin;
+
+    #[test]
+    fn allows_siwabeetle_vercel_preview_origin() {
+        assert!(is_allowed_vercel_preview_origin(
+            "https://siwabeetle-shop-ldjpsud0y-siwakon8285s-projects.vercel.app"
+        ));
+    }
+
+    #[test]
+    fn rejects_other_vercel_projects() {
+        assert!(!is_allowed_vercel_preview_origin(
+            "https://other-shop-ldjpsud0y-siwakon8285s-projects.vercel.app"
+        ));
+        assert!(!is_allowed_vercel_preview_origin(
+            "https://siwabeetle-shop-ldjpsud0y-attacker-projects.vercel.app"
+        ));
+    }
+
+    #[test]
+    fn rejects_non_https_origin() {
+        assert!(!is_allowed_vercel_preview_origin(
+            "http://siwabeetle-shop-ldjpsud0y-siwakon8285s-projects.vercel.app"
+        ));
+    }
 }
