@@ -6,7 +6,10 @@ use crate::{
     },
     domain::entities::order::Order,
     errors::AppError,
-    infrastructure::database::{delivery_db::DeliveryDb, order_db::OrderDb, product_db::ProductDb},
+    infrastructure::database::{
+        app_notification_db::AppNotificationDb, delivery_db::DeliveryDb, order_db::OrderDb,
+        product_db::ProductDb,
+    },
     infrastructure::http::middleware::auth::AuthUser,
     infrastructure::http::schemas::{ApiResponse, CreateOrderRequest},
     infrastructure::services::storage::create_signed_storage_url,
@@ -27,7 +30,8 @@ pub async fn create_order(
     let order_repo = OrderDb::new(Arc::new(state.pool.clone()));
     let product_repo = ProductDb::new(Arc::new(state.pool.clone()));
     let delivery_repo = DeliveryDb::new(Arc::new(state.pool.clone()));
-    let use_case = CreateOrderUseCase::new(order_repo, product_repo, delivery_repo);
+    let notif_repo = AppNotificationDb::new(Arc::new(state.pool.clone()));
+    let use_case = CreateOrderUseCase::new(order_repo, product_repo, delivery_repo, notif_repo);
 
     let order = use_case
         .execute(auth.user_id, req.items, req.note, &state.redis)

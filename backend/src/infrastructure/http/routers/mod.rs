@@ -157,6 +157,10 @@ pub fn build_router(app_state: AppState) -> Router {
             "/api/v1/notifications/:id/read",
             put(handlers::mark_app_notification_read),
         )
+        .route(
+            "/api/v1/notifications/read-all",
+            put(handlers::mark_all_app_notifications_read),
+        )
         // Health check
         .route("/health", get(|| async { "OK" }))
         // Merge sensitive routes (with strict rate limit)
@@ -178,8 +182,7 @@ fn is_allowed_vercel_preview_origin(origin: &str) -> bool {
         return false;
     };
 
-    host.starts_with("siwabeetle-shop-")
-        && host.ends_with("-siwakon8285s-projects.vercel.app")
+    host.starts_with("siwabeetle-shop-") && host.ends_with("-siwakon8285s-projects.vercel.app")
 }
 
 #[cfg(test)]

@@ -11,7 +11,10 @@ pub fn generate_totp_secret(email: &str) -> Result<(String, String), String> {
         6,
         1,
         30,
-        secret.to_bytes().unwrap_or_default(),
+        secret.to_bytes().map_err(|e| {
+            tracing::error!("Invalid TOTP secret: {}", e);
+            "Invalid TOTP secret format".to_string()
+        })?,
         Some("Siwabeetle Admin".to_string()),
         email.to_string(),
     )
