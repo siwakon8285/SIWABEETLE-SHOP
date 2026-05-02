@@ -189,3 +189,16 @@ export interface AppNotification {
   is_read: boolean;
   created_at: string;
 }
+
+export type AuditLogDetails = Record<string, unknown>;
+
+export interface AuditLog {
+  id: string;
+  admin_id: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details?: AuditLogDetails | null;
+  ip_address?: string | null;
+  created_at?: string | null;
+}

@@ -75,7 +75,7 @@ impl<R: AdminRepository, N: AppNotificationRepository> ReviewPaymentSlipUseCase<
                 serde_json::json!({
                     "approved": approved,
                     "rejection_reason": clean_reason,
-                    "transfer_slip_url": current_order.transfer_slip_url,
+                    "proof_uploaded": true,
                 }),
             )
             .await?;
@@ -136,6 +136,7 @@ mod tests {
         reviewed_order: Order,
         review_args: Mutex<Option<(bool, Option<String>)>>,
         audit_action: Mutex<Option<String>>,
+        audit_details: Mutex<Option<serde_json::Value>>,
     }
 
     impl MockAdminRepository {
@@ -145,6 +146,7 @@ mod tests {
                 reviewed_order,
                 review_args: Mutex::new(None),
                 audit_action: Mutex::new(None),
+                audit_details: Mutex::new(None),
             }
         }
     }
@@ -283,9 +285,13 @@ mod tests {
             action: &str,
             _target_type: &str,
             _target_id: &str,
-            _details: serde_json::Value,
+            details: serde_json::Value,
         ) -> Result<(), AppError> {
             *self.audit_action.lock().expect("audit mutex poisoned") = Some(action.to_string());
+            *self
+                .audit_details
+                .lock()
+                .expect("audit details mutex poisoned") = Some(details);
             Ok(())
         }
 
@@ -418,6 +424,18 @@ mod tests {
                 .as_deref(),
             Some("approve_payment_slip")
         );
+        let audit_details = use_case
+            .repo
+            .audit_details
+            .lock()
+            .expect("audit details mutex poisoned")
+            .clone()
+            .expect("audit details should be recorded");
+        assert_eq!(
+            audit_details.get("proof_uploaded"),
+            Some(&serde_json::json!(true))
+        );
+        assert!(audit_details.get("transfer_slip_url").is_none());
     }
 
     #[tokio::test]

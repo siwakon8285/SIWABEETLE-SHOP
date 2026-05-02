@@ -1,12 +1,12 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
-use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 #[derive(Debug, Serialize, Deserialize, FromRow)]
 #[allow(dead_code)]
 pub struct AuditLog {
-    pub id: i64,
+    pub id: Uuid,
     pub admin_id: Uuid,
     pub action: String,
     pub target_type: String,

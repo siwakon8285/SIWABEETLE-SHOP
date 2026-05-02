@@ -15,14 +15,14 @@ use crate::{
     infrastructure::database::app_notification_db::AppNotificationDb,
     infrastructure::http::middleware::auth::AuthUser,
     infrastructure::http::schemas::{
-        ApiResponse, CreateProductRequest, ReviewPaymentSlipRequest, UpdateOrderRequest,
-        UpdateProductRequest, UpdateStockRequest, Verify2FaRequest,
+        ApiResponse, CreateProductRequest, ListAuditLogsQuery, ReviewPaymentSlipRequest,
+        UpdateOrderRequest, UpdateProductRequest, UpdateStockRequest, Verify2FaRequest,
     },
     infrastructure::services::storage::{create_signed_storage_url, upload_to_supabase_storage},
     state::AppState,
 };
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     Json,
 };
 use std::sync::Arc;
@@ -436,13 +436,14 @@ pub async fn admin_analytics(
 /// GET /api/v1/admin/audit-logs
 pub async fn admin_list_audit_logs(
     State(state): State<AppState>,
+    Query(query): Query<ListAuditLogsQuery>,
     auth: AuthUser,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<AuditLog>>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
     let use_case = ListAuditLogsUseCase::new(repo);
-    let logs = use_case.execute().await?;
+    let logs = use_case.execute(query.limit).await?;
     Ok(Json(ApiResponse::success(logs)))
 }
 
