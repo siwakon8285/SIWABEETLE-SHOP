@@ -8,7 +8,12 @@ import { useRouter, usePathname } from 'next/navigation';
 import CartSidebar from './CartSidebar';
 import Image from 'next/image';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { fetchProducts, fetchAppNotifications, markNotificationAsRead } from '@/lib/api';
+import {
+  fetchProducts,
+  fetchAppNotifications,
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+} from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import type { Product, AppNotification } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
@@ -35,18 +40,34 @@ export default function Header() {
   // Notifications
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifLoading, setNotifLoading] = useState(false);
+  const [notifError, setNotifError] = useState('');
   const notifRef = useRef<HTMLDivElement>(null);
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
   // Load notifications on auth
   const loadNotifications = useCallback(async () => {
     if (!userId) return;
-    const data = await fetchAppNotifications();
-    setNotifications(data);
+    setNotifLoading(true);
+    setNotifError('');
+    try {
+      const data = await fetchAppNotifications();
+      setNotifications(data);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to load notifications';
+      setNotifError(message);
+    } finally {
+      setNotifLoading(false);
+    }
   }, [userId]); // Use primitive ID to prevent infinite fetch loop
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      setNotifications([]);
+      setNotifOpen(false);
+      setNotifError('');
+      return;
+    }
     loadNotifications();
   }, [userId, loadNotifications]);
 
@@ -89,12 +110,36 @@ export default function Header() {
   }, [notifOpen]);
 
   const handleNotifClick = async (notif: AppNotification) => {
-    if (!notif.is_read) {
-      await markNotificationAsRead(notif.id);
-      setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, is_read: true } : n));
+    try {
+      if (!notif.is_read) {
+        await markNotificationAsRead(notif.id);
+        setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, is_read: true } : n));
+      }
+      setNotifOpen(false);
+      router.push(profileRole === 'admin' ? '/admin/orders' : '/profile?open=orders');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to update notification';
+      setNotifError(message);
     }
-    setNotifOpen(false);
-    router.push('/profile?open=orders');
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    if (unreadCount === 0) return;
+    try {
+      await markAllNotificationsAsRead();
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to update notifications';
+      setNotifError(message);
+    }
+  };
+
+  const toggleNotifications = () => {
+    const nextOpen = !notifOpen;
+    setNotifOpen(nextOpen);
+    if (nextOpen) {
+      void loadNotifications();
+    }
   };
 
   // Reset avatar error when profile changes
@@ -264,7 +309,7 @@ export default function Header() {
             {/* Notifications */}
             {user && (
               <div ref={notifRef} className="relative">
-                <button className="nav-btn relative" title="การแจ้งเตือน" onClick={() => setNotifOpen(!notifOpen)}>
+                <button className="nav-btn relative" title="การแจ้งเตือน" onClick={toggleNotifications}>
                   <i className="fa-solid fa-bell"></i>
                   {unreadCount > 0 && (
                     <span className="badge bg-red-500 animate-bell-pulse">{unreadCount}</span>
@@ -275,14 +320,35 @@ export default function Header() {
                   <div className="absolute top-[calc(100%+10px)] right-0 w-[360px] bg-[#0a1a0f]/97 flex-col backdrop-blur-[20px] border border-light-moss/25 rounded-[14px] shadow-[0_15px_40px_rgba(0,0,0,0.6)] z-[100] overflow-hidden max-sm:fixed max-sm:top-[60px] max-sm:left-[10px] max-sm:right-[10px] max-sm:w-auto animate-search-dropdown">
                     <div className="px-4 py-[14px] border-b border-light-moss/15 flex justify-between items-center">
                       <span className="font-bold text-[0.9rem]">🔔 การแจ้งเตือน</span>
-                      {unreadCount > 0 && (
-                        <span className="bg-red-500/20 text-red-500 px-2 py-0.5 rounded-xl text-[0.7rem] font-semibold">
-                          {unreadCount} ใหม่
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {unreadCount > 0 && (
+                          <span className="bg-red-500/20 text-red-500 px-2 py-0.5 rounded-xl text-[0.7rem] font-semibold">
+                            {unreadCount} ใหม่
+                          </span>
+                        )}
+                        {unreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={handleMarkAllNotificationsRead}
+                            className="bg-transparent border-none text-light-moss text-[0.72rem] font-semibold cursor-pointer hover:text-white"
+                          >
+                            อ่านทั้งหมด
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="max-h-[360px] overflow-y-auto">
-                      {notifications.length === 0 ? (
+                      {notifLoading ? (
+                        <div className="p-8 text-center opacity-60">
+                          <i className="fa-solid fa-circle-notch fa-spin text-2xl block mb-2"></i>
+                          <p className="text-[0.8rem]">กำลังโหลด</p>
+                        </div>
+                      ) : notifError ? (
+                        <div className="p-8 text-center text-red-300">
+                          <i className="fa-solid fa-triangle-exclamation text-2xl block mb-2"></i>
+                          <p className="text-[0.8rem]">{notifError}</p>
+                        </div>
+                      ) : notifications.length === 0 ? (
                         <div className="p-8 text-center opacity-40">
                           <i className="fa-regular fa-bell-slash text-2xl block mb-2"></i>
                           <p className="text-[0.8rem]">ยังไม่มีการแจ้งเตือน</p>

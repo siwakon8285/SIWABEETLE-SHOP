@@ -183,6 +183,10 @@ mod tests {
             Err(AppError::Internal("unused mock method".to_string()))
         }
 
+        async fn mark_all_as_read(&self, _user_id: Option<Uuid>) -> Result<u64, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
         async fn create_for_admin(
             &self,
             title: String,

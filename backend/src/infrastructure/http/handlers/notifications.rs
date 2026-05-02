@@ -30,8 +30,6 @@ pub async fn subscribe_stock_notification(
     Ok(Json(ApiResponse::success(true)))
 }
 
-
-
 /// GET /api/v1/notifications
 pub async fn get_app_notifications(
     State(state): State<AppState>,
@@ -41,8 +39,10 @@ pub async fn get_app_notifications(
     let uc =
         crate::application::use_cases::notifications::GetNotificationsUseCase::new(Arc::new(repo));
 
-    let profile_repo = crate::infrastructure::database::profile_db::ProfileDb::new(Arc::new(state.pool.clone()));
-    let profile_uc = crate::application::use_cases::profile::get_profile::GetProfileUseCase::new(profile_repo);
+    let profile_repo =
+        crate::infrastructure::database::profile_db::ProfileDb::new(Arc::new(state.pool.clone()));
+    let profile_uc =
+        crate::application::use_cases::profile::get_profile::GetProfileUseCase::new(profile_repo);
     let profile = profile_uc.execute(auth.user_id).await?;
     let role = profile.role.unwrap_or_else(|| "user".to_string());
     let target_user_id = if role == "admin" {
@@ -67,8 +67,10 @@ pub async fn mark_app_notification_read(
         Arc::new(repo),
     );
 
-    let profile_repo = crate::infrastructure::database::profile_db::ProfileDb::new(Arc::new(state.pool.clone()));
-    let profile_uc = crate::application::use_cases::profile::get_profile::GetProfileUseCase::new(profile_repo);
+    let profile_repo =
+        crate::infrastructure::database::profile_db::ProfileDb::new(Arc::new(state.pool.clone()));
+    let profile_uc =
+        crate::application::use_cases::profile::get_profile::GetProfileUseCase::new(profile_repo);
     let profile = profile_uc.execute(auth.user_id).await?;
     let role = profile.role.unwrap_or_else(|| "user".to_string());
     let target_user_id = if role == "admin" {
@@ -80,4 +82,31 @@ pub async fn mark_app_notification_read(
     uc.execute(id, target_user_id).await?;
 
     Ok((StatusCode::OK, Json(ApiResponse::success(true))))
+}
+
+/// PUT /api/v1/notifications/read-all
+pub async fn mark_all_app_notifications_read(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<impl IntoResponse, AppError> {
+    let repo = AppNotificationDb::new(Arc::new(state.pool.clone()));
+    let uc = crate::application::use_cases::notifications::MarkAllNotificationsReadUseCase::new(
+        Arc::new(repo),
+    );
+
+    let profile_repo =
+        crate::infrastructure::database::profile_db::ProfileDb::new(Arc::new(state.pool.clone()));
+    let profile_uc =
+        crate::application::use_cases::profile::get_profile::GetProfileUseCase::new(profile_repo);
+    let profile = profile_uc.execute(auth.user_id).await?;
+    let role = profile.role.unwrap_or_else(|| "user".to_string());
+    let target_user_id = if role == "admin" {
+        None
+    } else {
+        Some(auth.user_id)
+    };
+
+    let updated_count = uc.execute(target_user_id).await?;
+
+    Ok((StatusCode::OK, Json(ApiResponse::success(updated_count))))
 }
