@@ -17,3 +17,4 @@ export * from './admin/products';
 export * from './admin/orders';
 export * from './admin/analytics';
 export * from './admin/two-factor';
+export * from './admin/audit-logs';

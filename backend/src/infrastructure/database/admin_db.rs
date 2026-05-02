@@ -373,7 +373,7 @@ impl AdminRepository for AdminDb {
 
     async fn list_audit_logs(&self, limit: i32) -> Result<Vec<AuditLog>, AppError> {
         let logs = sqlx::query_as::<_, AuditLog>(
-            "SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT $1",
+            "SELECT id, admin_id, action, target_type, target_id, details, ip_address, created_at FROM audit_logs ORDER BY created_at DESC LIMIT $1",
         )
         .bind(limit)
         .fetch_all(&*self.pool)
