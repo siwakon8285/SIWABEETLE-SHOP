@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 
 -- Policy: Admin can do everything
+DROP POLICY IF EXISTS "Admins can manage notifications" ON notifications;
 CREATE POLICY "Admins can manage notifications" 
 ON notifications 
 FOR ALL 
@@ -24,6 +25,7 @@ USING (
 );
 
 -- Policy: Users can view their own notifications
+DROP POLICY IF EXISTS "Users can view own notifications" ON notifications;
 CREATE POLICY "Users can view own notifications" 
 ON notifications 
 FOR SELECT 
@@ -42,8 +44,8 @@ EXCEPTION
     WHEN undefined_object THEN
         -- Publication doesn't exist, ignore (local dev might not have it)
         NULL;
-END
+END;
 $$;
 
--- down
-DROP TABLE IF EXISTS notifications CASCADE;
+-- SQLx runs each migration file forward only and does not split `-- down` sections.
+-- Keep rollback statements out of this file so a fresh migration does not drop notifications.

@@ -20,9 +20,5 @@ WHERE
         OR o.snapshot_address IS NULL
     );
 
--- down
-ALTER TABLE orders
-    DROP COLUMN IF EXISTS snapshot_note,
-    DROP COLUMN IF EXISTS snapshot_address,
-    DROP COLUMN IF EXISTS snapshot_phone,
-    DROP COLUMN IF EXISTS snapshot_name;
+-- SQLx runs each migration file forward only and does not split `-- down` sections.
+-- Keep rollback statements out of this file so delivery snapshots persist after migration.

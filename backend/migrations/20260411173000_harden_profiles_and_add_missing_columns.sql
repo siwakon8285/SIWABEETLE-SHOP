@@ -37,19 +37,5 @@ USING (
     )
 );
 
--- down
-DROP POLICY IF EXISTS "Admins can view all profiles" ON profiles;
-DROP POLICY IF EXISTS "Users can view own profile" ON profiles;
-CREATE POLICY "Public profiles are viewable by everyone"
-ON profiles
-FOR SELECT
-USING (true);
-
-DROP TABLE IF EXISTS audit_logs;
-
-ALTER TABLE products
-    DROP COLUMN IF EXISTS additional_info;
-
-ALTER TABLE profiles
-    DROP COLUMN IF EXISTS totp_enabled,
-    DROP COLUMN IF EXISTS totp_secret;
+-- SQLx runs each migration file forward only and does not split `-- down` sections.
+-- Keep rollback statements out of this file so a fresh migration keeps audit_logs and 2FA columns.

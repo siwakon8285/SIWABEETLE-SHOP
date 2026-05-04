@@ -20,21 +20,5 @@ ON profiles
 FOR SELECT
 USING (public.is_admin());
 
--- down
--- Revert the safe policy
-DROP POLICY IF EXISTS "Admins can view all profiles" ON profiles;
-
--- Re-create the recursive policy (as it was in the previous migration)
-CREATE POLICY "Admins can view all profiles"
-ON profiles
-FOR SELECT
-USING (
-    EXISTS (
-        SELECT 1
-        FROM profiles
-        WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
-    )
-);
-
--- Drop the function
-DROP FUNCTION IF EXISTS public.is_admin();
+-- SQLx runs each migration file forward only and does not split `-- down` sections.
+-- Rollback SQL is intentionally omitted to avoid recreating recursive RLS policies.
