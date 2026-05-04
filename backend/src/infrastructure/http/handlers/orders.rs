@@ -17,14 +17,17 @@ use crate::{
 };
 use axum::{
     extract::{Path, State},
+    http::HeaderMap,
     Json,
 };
 use std::sync::Arc;
+use uuid::Uuid;
 
 /// POST /api/v1/orders
 pub async fn create_order(
     State(state): State<AppState>,
     auth: AuthUser,
+    headers: HeaderMap,
     Json(req): Json<CreateOrderRequest>,
 ) -> Result<Json<ApiResponse<Order>>, AppError> {
     let order_repo = OrderDb::new(Arc::new(state.pool.clone()));
@@ -33,8 +36,29 @@ pub async fn create_order(
     let notif_repo = AppNotificationDb::new(Arc::new(state.pool.clone()));
     let use_case = CreateOrderUseCase::new(order_repo, product_repo, delivery_repo, notif_repo);
 
+    let idempotency_key = headers
+        .get("x-idempotency-key")
+        .map(|value| {
+            value
+                .to_str()
+                .map_err(|_| AppError::BadRequest("X-Idempotency-Key must be a UUID".to_string()))
+                .and_then(|raw| {
+                    Uuid::parse_str(raw).map_err(|_| {
+                        AppError::BadRequest("X-Idempotency-Key must be a UUID".to_string())
+                    })
+                })
+        })
+        .transpose()?;
+
     let order = use_case
-        .execute(auth.user_id, req.items, req.note, &state.redis)
+        .execute(
+            auth.user_id,
+            req.items,
+            req.note,
+            req.expected_total,
+            idempotency_key,
+            &state.redis,
+        )
         .await?;
 
     Ok(Json(ApiResponse::success(order)))

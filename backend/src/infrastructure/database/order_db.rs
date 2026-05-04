@@ -65,7 +65,7 @@ impl OrderRepository for OrderDb {
             .execute(&mut *tx)
             .await?;
 
-            // Reduce stock
+            // Optimistic stock guard keeps concurrent checkout from overselling.
             let result =
                 sqlx::query("UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1")
                     .bind(*quantity)
@@ -74,11 +74,18 @@ impl OrderRepository for OrderDb {
                     .await?;
 
             if result.rows_affected() == 0 {
+                let current_stock: i32 =
+                    sqlx::query_scalar("SELECT stock FROM products WHERE id = $1")
+                        .bind(product.id)
+                        .fetch_optional(&mut *tx)
+                        .await?
+                        .unwrap_or(0);
+
                 tracing::warn!("Insufficient stock for product id {}", product.id);
                 tx.rollback().await.ok();
-                return Err(AppError::Conflict(format!(
-                    "Insufficient stock for product {}",
-                    product.id
+                return Err(AppError::BadRequest(format!(
+                    "สินค้า {} มีสต็อกไม่เพียงพอ (เหลือ {} ชิ้น)",
+                    product.name, current_stock
                 )));
             }
         }
