@@ -10,6 +10,28 @@ import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
 import { createOrder, generatePromptPayQR, uploadPaymentSlip, fetchDeliveryInfo } from '@/lib/api';
 
+const generateIdempotencyKey = (): string => {
+  const browserCrypto = globalThis.crypto;
+  if (typeof browserCrypto?.randomUUID === 'function') {
+    return browserCrypto.randomUUID();
+  }
+
+  const bytes = new Uint8Array(16);
+  if (typeof browserCrypto?.getRandomValues === 'function') {
+    browserCrypto.getRandomValues(bytes);
+  } else {
+    const fallback = `${Date.now()}${Math.random()}`;
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = fallback.charCodeAt(index % fallback.length) & 0xff;
+    }
+  }
+
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+};
+
 export default function PaymentPage() {
   const { cart, grandTotal, cartTotal, shipping, clearCart, cartLoading } = useCart();
   const { user, loading } = useAuth();
@@ -26,6 +48,9 @@ export default function PaymentPage() {
   const [transferConfirmed, setTransferConfirmed] = useState(false);
   const [slipImage, setSlipImage] = useState<string | null>(null);
   const [slipFileName, setSlipFileName] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [stockErrorProduct, setStockErrorProduct] = useState<string | null>(null);
   const slipRef = useRef<HTMLDivElement>(null);
 
   const handleSaveSlip = async () => {
@@ -50,6 +75,10 @@ export default function PaymentPage() {
   // Snapshots for displaying after the cart is cleared
   const [snapshotItems, setSnapshotItems] = useState<{ id: string, name: string, qty: number, price: number }[]>([]);
   const [snapshotTotals, setSnapshotTotals] = useState<{ cartTotal: number, shipping: number, grandTotal: number } | null>(null);
+
+  useEffect(() => {
+    setIdempotencyKey(generateIdempotencyKey());
+  }, []);
 
   useEffect(() => {
     if (!loading && !user?.id) {
@@ -98,6 +127,8 @@ export default function PaymentPage() {
   }
 
   const handleCreateOrderAndQr = async () => {
+    if (isLoadingQr) return;
+
     if (!user) {
       showToast('กรุณาเข้าสู่ระบบก่อนทำการสั่งซื้อ', 'warning');
       router.push('/auth/login?next=/payment');
@@ -106,12 +137,22 @@ export default function PaymentPage() {
 
     try {
       setIsLoadingQr(true);
+      setCheckoutError(null);
+      setStockErrorProduct(null);
       const items = cart.map(item => ({
         product_id: item.product.id,
         quantity: item.qty,
       }));
 
-      const order = await createOrder(items);
+      const checkoutKey = idempotencyKey || generateIdempotencyKey();
+      if (!idempotencyKey) {
+        setIdempotencyKey(checkoutKey);
+      }
+
+      const order = await createOrder(items, undefined, {
+        expectedTotal: grandTotal,
+        idempotencyKey: checkoutKey,
+      });
       if (!order) {
         showToast('ไม่สามารถสร้างคำสั่งซื้อได้', 'error');
         return;
@@ -137,7 +178,11 @@ export default function PaymentPage() {
       showToast(`สร้างคำสั่งซื้อสำเร็จ: ${order.order_id}`);
     } catch (error) {
       console.error('Error creating order payment:', error);
-      showToast('เกิดข้อผิดพลาด กรุณาลองใหม่', 'error');
+      const message = error instanceof Error ? error.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่';
+      const matchedItem = cart.find(item => message.includes(item.product.name));
+      setCheckoutError(message);
+      setStockErrorProduct(matchedItem?.product.name || null);
+      showToast(message, 'error');
     } finally {
       setIsLoadingQr(false);
     }
@@ -211,7 +256,14 @@ export default function PaymentPage() {
 
         <div className="bg-black/20 p-[15px] rounded-xl mb-5">
           {displayItems.map(item => (
-            <div key={item.id} className="flex justify-between mb-2 text-[0.85rem]">
+            <div
+              key={item.id}
+              className={`flex justify-between mb-2 rounded-lg px-2 py-1 text-[0.85rem] ${
+                stockErrorProduct === item.name
+                  ? 'border border-red-400/60 bg-red-500/15 text-red-100'
+                  : ''
+              }`}
+            >
               <span>{item.name} x{item.qty}</span>
               <span>{(item.price * item.qty).toLocaleString()} ฿</span>
             </div>
@@ -248,6 +300,27 @@ export default function PaymentPage() {
                 <i className="fa-solid fa-pen"></i> แก้ไขที่อยู่จัดส่ง
               </button>
             </div>
+          </div>
+        )}
+
+        {checkoutError && !qrPayload && (
+          <div className="mb-5 rounded-xl border border-red-400/40 bg-red-500/15 p-4 text-[0.9rem] text-red-50">
+            <div className="mb-3 flex items-start gap-2">
+              <i className="fa-solid fa-circle-exclamation mt-1 text-red-300"></i>
+              <span>{checkoutError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCreateOrderAndQr}
+              disabled={isLoadingQr}
+              className="rounded-lg border border-red-200/40 px-3 py-2 text-[0.85rem] font-semibold text-white transition hover:bg-red-400/20 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isLoadingQr ? (
+                <><i className="fa-solid fa-circle-notch fa-spin mr-2"></i>กำลังลองใหม่...</>
+              ) : (
+                <><i className="fa-solid fa-rotate-right mr-2"></i>ลองใหม่</>
+              )}
+            </button>
           </div>
         )}
 
@@ -360,8 +433,12 @@ export default function PaymentPage() {
             </button>
           </div>
         ) : !qrPayload ? (
-          <button className="btn-primary w-full" onClick={handleCreateOrderAndQr} disabled={isLoadingQr}>
-            <i className="fa-solid fa-receipt"></i> สร้างคำสั่งซื้อและ QR PromptPay
+          <button className="btn-primary w-full" onClick={handleCreateOrderAndQr} disabled={isLoadingQr || !idempotencyKey}>
+            {isLoadingQr ? (
+              <><i className="fa-solid fa-circle-notch fa-spin"></i> กำลังสร้างคำสั่งซื้อ...</>
+            ) : (
+              <><i className="fa-solid fa-receipt"></i> สร้างคำสั่งซื้อและ QR PromptPay</>
+            )}
           </button>
         ) : (
           <button 

@@ -76,7 +76,20 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     }
     let text = '';
     try { text = await res.text(); } catch { /* ignore */ }
-    return { success: false, message: text || `Error ${res.status}` };
+    if (text) {
+      try {
+        const parsed = JSON.parse(text) as { error?: unknown; message?: unknown };
+        const message = typeof parsed.error === 'string'
+          ? parsed.error
+          : typeof parsed.message === 'string'
+            ? parsed.message
+            : text;
+        return { success: false, message };
+      } catch {
+        return { success: false, message: text };
+      }
+    }
+    return { success: false, message: `Error ${res.status}` };
   }
 
   try {

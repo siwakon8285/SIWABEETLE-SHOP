@@ -13,7 +13,7 @@ Phase 9: Customer Account & Address UX
 ตั้ง default address
 validate เบอร์/ที่อยู่ดีขึ้น
 ลดความผิดพลาดตอน checkout
-Phase 10: Checkout Reliability
+Phase 10: Checkout Reliability ✅
 
 ป้องกัน order ซ้ำ
 idempotency key ตอนสร้าง order/payment
