@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { fetchDeliveryInfo, fetchOrder, fetchOrders, upsertDeliveryInfo } from '@/lib/api';
 import { OrderTimeline } from '@/components/shared/OrderTimeline';
 import { ProfileSkeleton } from '@/components/shared/skeletons';
+import { buildTrackingUrl, getCarrierOption } from '@/lib/order-ui';
 import { STATUS_LABELS, type DeliveryInfo, type Order, type OrderStatus } from '@/types';
 
 type ActiveModal = 'delivery' | 'orders' | 'tracking' | null;
@@ -26,13 +27,6 @@ const EMPTY_DELIVERY_FORM: DeliveryFormState = {
   address: '',
   note: '',
 };
-
-const CARRIERS = [
-  { value: 'thailand-post', label: 'ไปรษณีย์ไทย', url: 'https://track.thailandpost.co.th/?trackNumber=' },
-  { value: 'kerry', label: 'Kerry Express', url: 'https://th.kerryexpress.com/th/track/?track=' },
-  { value: 'flash', label: 'Flash Express', url: 'https://www.flashexpress.co.th/tracking/?se=' },
-  { value: 'jnt', label: 'J&T Express', url: 'https://www.jtexpress.co.th/index/query/gzquery.html?bills=' },
-];
 
 const STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
   pending_payment: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
@@ -508,7 +502,8 @@ function OrderList({
             const detail = orderDetails[order.order_id];
             const expanded = expandedOrder === order.order_id;
             const slipUrl = detail?.transfer_slip_view_url || detail?.transfer_slip_url || order.transfer_slip_url;
-            const carrier = CARRIERS.find((item) => item.value === order.carrier);
+            const carrier = getCarrierOption(order.carrier);
+            const trackingUrl = buildTrackingUrl(order.carrier, order.tracking_number);
             return (
               <article key={order.order_id} className="rounded-lg border border-white/10 bg-black/20">
                 <button onClick={() => onToggle(order)} className="w-full p-4 text-left">
@@ -532,8 +527,8 @@ function OrderList({
                                 คัดลอก
                               </button>
                             </div>
-                            {carrier ? (
-                              <a href={`${carrier.url}${order.tracking_number}`} target="_blank" rel="noopener noreferrer" className="btn-primary mt-3 px-4 py-2 text-sm">
+                            {trackingUrl ? (
+                              <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className="btn-primary mt-3 px-4 py-2 text-sm">
                                 <i className="fa-solid fa-arrow-up-right-from-square"></i>
                                 เช็คพัสดุ
                               </a>
