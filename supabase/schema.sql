@@ -86,13 +86,23 @@ CREATE TABLE IF NOT EXISTS order_items (
 -- ==========================================
 CREATE TABLE IF NOT EXISTS delivery_info (
     id SERIAL PRIMARY KEY,
-    user_id UUID UNIQUE REFERENCES profiles (id) ON DELETE CASCADE,
+    user_id UUID REFERENCES profiles (id) ON DELETE CASCADE,
+    label TEXT NOT NULL DEFAULT 'ที่อยู่หลัก',
     full_name VARCHAR(100) NOT NULL,
     phone VARCHAR(20) NOT NULL,
     address TEXT NOT NULL,
     note TEXT,
+    is_default BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS delivery_info_one_default_per_user
+    ON delivery_info (user_id)
+    WHERE is_default;
+
+CREATE INDEX IF NOT EXISTS delivery_info_user_updated_idx
+    ON delivery_info (user_id, updated_at DESC, id DESC);
 
 -- ==========================================
 -- WISHLIST

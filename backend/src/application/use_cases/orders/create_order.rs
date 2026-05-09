@@ -390,14 +390,27 @@ mod tests {
             Ok(Some(self.delivery.clone()))
         }
 
+        async fn list_by_user(&self, _user_id: Uuid) -> Result<Vec<DeliveryInfo>, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
         async fn upsert(
             &self,
             _user_id: Uuid,
-            _full_name: &str,
-            _phone: &str,
-            _address: &str,
-            _note: Option<&str>,
+            _data: crate::domain::repositories::delivery_repository::DeliveryUpsertData,
         ) -> Result<DeliveryInfo, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
+        async fn set_default(
+            &self,
+            _user_id: Uuid,
+            _delivery_id: i32,
+        ) -> Result<DeliveryInfo, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
+        async fn delete(&self, _user_id: Uuid, _delivery_id: i32) -> Result<(), AppError> {
             Err(AppError::Internal("unused mock method".to_string()))
         }
     }
@@ -497,10 +510,13 @@ mod tests {
         DeliveryInfo {
             id: 1,
             user_id,
+            label: "ที่อยู่หลัก".to_string(),
             full_name: "Customer".to_string(),
             phone: "0812345678".to_string(),
             address: "Address".to_string(),
             note: None,
+            is_default: true,
+            created_at: None,
             updated_at: None,
         }
     }

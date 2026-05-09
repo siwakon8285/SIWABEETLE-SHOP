@@ -44,6 +44,7 @@ pub fn build_router(app_state: AppState) -> Router {
         .allow_headers([
             axum::http::header::AUTHORIZATION,
             axum::http::header::CONTENT_TYPE,
+            HeaderName::from_static("x-idempotency-key"),
             HeaderName::from_static("x-totp-code"),
         ]);
 
@@ -140,6 +141,18 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/api/v1/delivery",
             get(handlers::get_delivery_info).post(handlers::upsert_delivery_info),
+        )
+        .route(
+            "/api/v1/delivery/addresses",
+            get(handlers::list_delivery_addresses),
+        )
+        .route(
+            "/api/v1/delivery/addresses/:id/default",
+            put(handlers::set_default_delivery_address),
+        )
+        .route(
+            "/api/v1/delivery/addresses/:id",
+            delete(handlers::delete_delivery_address),
         )
         .route(
             "/api/v1/wishlist",

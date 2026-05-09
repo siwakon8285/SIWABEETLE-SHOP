@@ -1,10 +1,10 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import type { AdminOrderDetails, Order, Profile } from '../src/types';
+import type { AdminOrderDetails, Order, OrderStatus, Profile } from '../src/types';
 
 type Role = 'user' | 'admin';
 
 type OrderUpdateBody = {
-  status?: string;
+  status?: OrderStatus;
   tracking_number?: string;
   carrier?: string;
 };
@@ -145,10 +145,27 @@ const mockCommonApi = async (
         data: {
           id: 1,
           user_id: 'e2e-user-1',
+          label: 'ที่อยู่หลัก',
           full_name: 'E2E Shopper',
           phone: '0812345678',
           address: 'Buriram test address',
+          is_default: true,
         },
+      });
+      return;
+    }
+    if (path === '/api/v1/delivery/addresses') {
+      await apiJson(route, {
+        success: true,
+        data: [{
+          id: 1,
+          user_id: 'e2e-user-1',
+          label: 'ที่อยู่หลัก',
+          full_name: 'E2E Shopper',
+          phone: '0812345678',
+          address: 'Buriram test address',
+          is_default: true,
+        }],
       });
       return;
     }

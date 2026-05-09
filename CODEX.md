@@ -7,7 +7,7 @@ Phase 8: Database/RLS Hardening ✅
 ตรวจ public schema, table permissions, service role path
 เหมาะทำต่อเลย เพราะตอนนี้เริ่มแตะ audit/security visibility แล้ว
 
-Phase 9: Customer Account & Address UX
+Phase 9: Customer Account & Address UX ✅
 จัดการที่อยู่หลายรายการ
 ตั้ง default address
 validate เบอร์/ที่อยู่ดีขึ้น

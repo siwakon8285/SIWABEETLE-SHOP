@@ -6,7 +6,15 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
-import { fetchDeliveryInfo, fetchOrder, fetchOrders, upsertDeliveryInfo } from '@/lib/api';
+import {
+  deleteDeliveryAddress,
+  fetchDeliveryAddresses,
+  fetchDeliveryInfo,
+  fetchOrder,
+  fetchOrders,
+  setDefaultDeliveryAddress,
+  upsertDeliveryInfo,
+} from '@/lib/api';
 import { OrderTimeline } from '@/components/shared/OrderTimeline';
 import { ProfileSkeleton } from '@/components/shared/skeletons';
 import { buildTrackingUrl, getCarrierOption } from '@/lib/order-ui';
@@ -15,17 +23,22 @@ import { STATUS_LABELS, type DeliveryInfo, type Order, type OrderStatus } from '
 type ActiveModal = 'delivery' | 'orders' | 'tracking' | null;
 
 type DeliveryFormState = {
+  id?: number;
+  label: string;
   full_name: string;
   phone: string;
   address: string;
   note: string;
+  is_default: boolean;
 };
 
 const EMPTY_DELIVERY_FORM: DeliveryFormState = {
+  label: 'ที่อยู่หลัก',
   full_name: '',
   phone: '',
   address: '',
   note: '',
+  is_default: true,
 };
 
 const STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
@@ -51,6 +64,32 @@ function formatDate(value?: string) {
 
 function formatMoney(value: number) {
   return `${value.toLocaleString('th-TH')} บาท`;
+}
+
+function deliveryToForm(delivery: DeliveryInfo): DeliveryFormState {
+  return {
+    id: delivery.id,
+    label: delivery.label || 'ที่อยู่หลัก',
+    full_name: delivery.full_name,
+    phone: delivery.phone,
+    address: delivery.address,
+    note: delivery.note || '',
+    is_default: delivery.is_default ?? false,
+  };
+}
+
+function validateDeliveryForm(form: DeliveryFormState): string | null {
+  const nameLength = form.full_name.trim().length;
+  if (nameLength < 2 || nameLength > 100) return 'กรุณากรอกชื่อผู้รับ 2-100 ตัวอักษร';
+
+  const phoneDigits = form.phone.replace(/\D/g, '');
+  if (phoneDigits.length < 9 || phoneDigits.length > 10 || !phoneDigits.startsWith('0')) {
+    return 'กรุณากรอกเบอร์ติดต่อให้ถูกต้อง';
+  }
+
+  if (form.address.trim().length < 10) return 'กรุณากรอกที่อยู่จัดส่งให้ละเอียดพอ';
+  if (form.label.trim().length > 50) return 'ชื่อที่อยู่ต้องไม่เกิน 50 ตัวอักษร';
+  return null;
 }
 
 function Modal({
@@ -92,12 +131,15 @@ export default function ProfilePage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [deliveryInfo, setDeliveryInfo] = useState<DeliveryInfo | null>(null);
+  const [deliveryAddresses, setDeliveryAddresses] = useState<DeliveryInfo[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderDetails, setOrderDetails] = useState<Record<string, Order>>({});
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [editingDelivery, setEditingDelivery] = useState(false);
   const [deliveryForm, setDeliveryForm] = useState<DeliveryFormState>(EMPTY_DELIVERY_FORM);
+  const [savingDelivery, setSavingDelivery] = useState(false);
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [avatarBroken, setAvatarBroken] = useState(false);
@@ -118,17 +160,17 @@ export default function ProfilePage() {
     if (!userId) return;
     let cancelled = false;
     async function load() {
-      const [delivery, userOrders] = await Promise.all([fetchDeliveryInfo(), fetchOrders()]);
+      const [delivery, addresses, userOrders] = await Promise.all([
+        fetchDeliveryInfo(),
+        fetchDeliveryAddresses(),
+        fetchOrders(),
+      ]);
       if (cancelled) return;
       setDeliveryInfo(delivery);
+      setDeliveryAddresses(addresses);
       setOrders(userOrders);
       if (delivery) {
-        setDeliveryForm({
-          full_name: delivery.full_name,
-          phone: delivery.phone,
-          address: delivery.address,
-          note: delivery.note || '',
-        });
+        setDeliveryForm(deliveryToForm(delivery));
       }
     }
     load();
@@ -212,19 +254,95 @@ export default function ProfilePage() {
     if (ok) setEditingName(false);
   }
 
+  function startNewDelivery() {
+    setDeliveryError(null);
+    setDeliveryForm({
+      ...EMPTY_DELIVERY_FORM,
+      is_default: deliveryAddresses.length === 0,
+    });
+    setEditingDelivery(true);
+  }
+
+  function startEditDelivery(delivery: DeliveryInfo) {
+    setDeliveryError(null);
+    setDeliveryForm(deliveryToForm(delivery));
+    setEditingDelivery(true);
+  }
+
   async function saveDelivery(e: React.FormEvent) {
     e.preventDefault();
-    const result = await upsertDeliveryInfo(deliveryForm);
-    if (!result.success || !result.data) {
-      showToast(result.message || 'บันทึกข้อมูลจัดส่งไม่สำเร็จ', 'error');
+    const error = validateDeliveryForm(deliveryForm);
+    if (error) {
+      setDeliveryError(error);
+      showToast(error, 'error');
       return;
     }
-    setDeliveryInfo(result.data);
-    setEditingDelivery(false);
-    showToast('บันทึกข้อมูลจัดส่งเรียบร้อย', 'success');
-    if (nextRoute) {
-      router.push(nextRoute);
+
+    try {
+      setSavingDelivery(true);
+      setDeliveryError(null);
+      const result = await upsertDeliveryInfo({
+        ...deliveryForm,
+        label: deliveryForm.label.trim() || 'ที่อยู่หลัก',
+        full_name: deliveryForm.full_name.trim(),
+        phone: deliveryForm.phone.replace(/\D/g, ''),
+        address: deliveryForm.address.trim(),
+        note: deliveryForm.note.trim() || undefined,
+        is_default: deliveryForm.is_default || deliveryAddresses.length === 0,
+      });
+      if (!result.success || !result.data) {
+        const message = result.message || 'บันทึกข้อมูลจัดส่งไม่สำเร็จ';
+        setDeliveryError(message);
+        showToast(message, 'error');
+        return;
+      }
+
+      const nextAddresses = await fetchDeliveryAddresses();
+      setDeliveryAddresses(nextAddresses);
+      setDeliveryInfo(nextAddresses.find((address) => address.is_default) || result.data);
+      setDeliveryForm(deliveryToForm(result.data));
+      setEditingDelivery(false);
+      showToast('บันทึกข้อมูลจัดส่งเรียบร้อย', 'success');
+      if (nextRoute) {
+        router.push(nextRoute);
+      }
+    } finally {
+      setSavingDelivery(false);
     }
+  }
+
+  async function makeDefaultDelivery(id?: number) {
+    if (!id) return;
+    const result = await setDefaultDeliveryAddress(id);
+    if (!result.success || !result.data) {
+      showToast(result.message || 'ตั้งค่าที่อยู่หลักไม่สำเร็จ', 'error');
+      return;
+    }
+    const nextAddresses = await fetchDeliveryAddresses();
+    setDeliveryAddresses(nextAddresses);
+    setDeliveryInfo(result.data);
+    showToast('ตั้งเป็นที่อยู่หลักแล้ว', 'success');
+  }
+
+  async function removeDelivery(id?: number) {
+    if (!id) return;
+    const ok = window.confirm('ต้องการลบที่อยู่จัดส่งนี้ใช่ไหม?');
+    if (!ok) return;
+
+    const result = await deleteDeliveryAddress(id);
+    if (!result.success) {
+      showToast(result.message || 'ลบที่อยู่ไม่สำเร็จ', 'error');
+      return;
+    }
+
+    const [defaultDelivery, nextAddresses] = await Promise.all([
+      fetchDeliveryInfo(),
+      fetchDeliveryAddresses(),
+    ]);
+    setDeliveryInfo(defaultDelivery);
+    setDeliveryAddresses(nextAddresses);
+    if (deliveryForm.id === id) setDeliveryForm(EMPTY_DELIVERY_FORM);
+    showToast('ลบที่อยู่จัดส่งแล้ว', 'success');
   }
 
   async function toggleOrder(order: Order) {
@@ -272,7 +390,7 @@ export default function ProfilePage() {
       icon: 'fa-location-dot',
       onClick: () => {
         setActiveModal('delivery');
-        setEditingDelivery(!deliveryInfo);
+        if (deliveryAddresses.length === 0) startNewDelivery();
       },
     },
     {
@@ -378,44 +496,144 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <Modal open={activeModal === 'delivery'} onClose={() => setActiveModal(null)} title="ข้อมูลจัดส่ง" icon="fa-location-dot">
-        {deliveryInfo && !editingDelivery ? (
-          <div className="space-y-3">
-            <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
-              <p className="font-bold">{deliveryInfo.full_name}</p>
-              <p className="text-white/70">{deliveryInfo.phone}</p>
-              <p className="mt-2 text-white/70">{deliveryInfo.address}</p>
-              {deliveryInfo.note ? <p className="mt-2 text-sm text-white/50">หมายเหตุ: {deliveryInfo.note}</p> : null}
+      <Modal
+        open={activeModal === 'delivery'}
+        onClose={() => {
+          setActiveModal(null);
+          setEditingDelivery(false);
+          setDeliveryError(null);
+        }}
+        title="ข้อมูลจัดส่ง"
+        icon="fa-location-dot"
+      >
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm text-white/55">ที่อยู่หลักจะถูกใช้ตอนสร้างคำสั่งซื้อ</p>
+              {deliveryInfo ? <p className="mt-1 text-xs text-light-moss">ใช้อยู่: {deliveryInfo.label || 'ที่อยู่หลัก'}</p> : null}
             </div>
-            <button onClick={() => setEditingDelivery(true)} className="btn-primary">
-              <i className="fa-solid fa-pen"></i>
-              แก้ไขข้อมูลจัดส่ง
+            <button onClick={startNewDelivery} className="btn-primary px-4 py-2 text-sm">
+              <i className="fa-solid fa-plus"></i>
+              เพิ่มที่อยู่
             </button>
           </div>
-        ) : (
-          <form onSubmit={saveDelivery} className="space-y-4">
-            <div className="form-group">
-              <label>ชื่อผู้รับ</label>
-              <input value={deliveryForm.full_name} onChange={(e) => setDeliveryForm({ ...deliveryForm, full_name: e.target.value })} required />
+
+          {deliveryAddresses.length === 0 ? (
+            <p className="rounded-lg border border-white/10 bg-white/[0.03] p-6 text-center text-white/55">
+              ยังไม่มีที่อยู่จัดส่ง
+            </p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {deliveryAddresses.map((address) => (
+                <article key={address.id} className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold">{address.label || 'ที่อยู่จัดส่ง'}</p>
+                        {address.is_default ? (
+                          <span className="rounded-full border border-light-moss/35 bg-light-moss/15 px-2 py-0.5 text-xs font-bold text-light-moss">
+                            ค่าเริ่มต้น
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 text-sm text-white/70">{address.full_name}</p>
+                      <p className="text-sm text-white/70">{address.phone}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startEditDelivery(address)}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05]"
+                      aria-label="Edit delivery address"
+                    >
+                      <i className="fa-solid fa-pen"></i>
+                    </button>
+                  </div>
+                  <p className="text-sm leading-6 text-white/70">{address.address}</p>
+                  {address.note ? <p className="mt-2 text-xs text-white/50">หมายเหตุ: {address.note}</p> : null}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {!address.is_default ? (
+                      <button
+                        type="button"
+                        onClick={() => makeDefaultDelivery(address.id)}
+                        className="rounded-lg border border-light-moss/30 px-3 py-2 text-xs font-bold text-light-moss"
+                      >
+                        <i className="fa-solid fa-check mr-1"></i>
+                        ตั้งเป็นหลัก
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => removeDelivery(address.id)}
+                      className="rounded-lg border border-red-400/30 px-3 py-2 text-xs font-bold text-red-200"
+                    >
+                      <i className="fa-solid fa-trash mr-1"></i>
+                      ลบ
+                    </button>
+                  </div>
+                </article>
+              ))}
             </div>
-            <div className="form-group">
-              <label>เบอร์โทร</label>
-              <input value={deliveryForm.phone} onChange={(e) => setDeliveryForm({ ...deliveryForm, phone: e.target.value })} required />
-            </div>
-            <div className="form-group">
-              <label>ที่อยู่</label>
-              <textarea value={deliveryForm.address} onChange={(e) => setDeliveryForm({ ...deliveryForm, address: e.target.value })} required />
-            </div>
-            <div className="form-group">
-              <label>หมายเหตุ</label>
-              <textarea value={deliveryForm.note} onChange={(e) => setDeliveryForm({ ...deliveryForm, note: e.target.value })} />
-            </div>
-            <button className="btn-primary w-full">
-              <i className="fa-solid fa-floppy-disk"></i>
-              บันทึกข้อมูลจัดส่ง
-            </button>
-          </form>
-        )}
+          )}
+
+          {editingDelivery ? (
+            <form onSubmit={saveDelivery} className="space-y-4 rounded-lg border border-white/10 bg-black/20 p-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="form-group">
+                  <label>ชื่อที่อยู่</label>
+                  <input value={deliveryForm.label} onChange={(e) => setDeliveryForm({ ...deliveryForm, label: e.target.value })} placeholder="เช่น บ้าน, ที่ทำงาน" />
+                </div>
+                <div className="form-group">
+                  <label>ชื่อผู้รับ</label>
+                  <input value={deliveryForm.full_name} onChange={(e) => setDeliveryForm({ ...deliveryForm, full_name: e.target.value })} required />
+                </div>
+              </div>
+              <div className="form-group">
+                <label>เบอร์โทร</label>
+                <input value={deliveryForm.phone} onChange={(e) => setDeliveryForm({ ...deliveryForm, phone: e.target.value })} required />
+              </div>
+              <div className="form-group">
+                <label>ที่อยู่</label>
+                <textarea value={deliveryForm.address} onChange={(e) => setDeliveryForm({ ...deliveryForm, address: e.target.value })} required />
+              </div>
+              <div className="form-group">
+                <label>หมายเหตุ</label>
+                <textarea value={deliveryForm.note} onChange={(e) => setDeliveryForm({ ...deliveryForm, note: e.target.value })} />
+              </div>
+              <label className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={deliveryForm.is_default || deliveryAddresses.length === 0}
+                  disabled={deliveryAddresses.length === 0}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, is_default: e.target.checked })}
+                  className="h-4 w-4 accent-light-moss"
+                />
+                ใช้เป็นที่อยู่หลักตอนสั่งซื้อ
+              </label>
+              {deliveryError ? (
+                <p className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-100">{deliveryError}</p>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <button className="btn-primary flex-1" disabled={savingDelivery}>
+                  {savingDelivery ? (
+                    <><i className="fa-solid fa-circle-notch fa-spin"></i> กำลังบันทึก...</>
+                  ) : (
+                    <><i className="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลจัดส่ง</>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingDelivery(false);
+                    setDeliveryError(null);
+                  }}
+                  className="btn-secondary px-4 py-2"
+                >
+                  ยกเลิก
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </div>
       </Modal>
 
       <Modal open={activeModal === 'orders'} onClose={() => setActiveModal(null)} title="ประวัติการสั่งซื้อ" icon="fa-receipt">
