@@ -124,10 +124,28 @@ const mockAuthenticatedCheckoutApi = async (
       data: {
         id: 1,
         user_id: 'e2e-user-1',
+        label: 'ที่อยู่หลัก',
         full_name: 'E2E Shopper',
         phone: '0812345678',
         address: 'Buriram test address',
+        is_default: true,
       },
+    });
+  });
+
+  await page.route('**/api/v1/delivery/addresses', async (route) => {
+    if (await handleOptions(route)) return;
+    await apiJson(route, {
+      success: true,
+      data: [{
+        id: 1,
+        user_id: 'e2e-user-1',
+        label: 'ที่อยู่หลัก',
+        full_name: 'E2E Shopper',
+        phone: '0812345678',
+        address: 'Buriram test address',
+        is_default: true,
+      }],
     });
   });
 

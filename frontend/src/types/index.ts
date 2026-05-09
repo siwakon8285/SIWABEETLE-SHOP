@@ -79,10 +79,13 @@ export interface OrderItem {
 export interface DeliveryInfo {
   id?: number;
   user_id?: string;
+  label?: string;
   full_name: string;
   phone: string;
   address: string;
   note?: string;
+  is_default?: boolean;
+  created_at?: string;
   updated_at?: string;
 }
 
@@ -141,7 +144,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   paid: 'ชำระเงินแล้ว',
   confirmed: 'ยืนยันแล้ว',
   preparing: 'กำลังเตรียมจัดส่ง',
-  shipped: 'จัดส่งแล้ว',
+  shipped: 'จัดส่งพัสดุให้ขนส่งแล้ว',
   delivered: 'ได้รับสินค้า',
   cancelled: 'ยกเลิก',
 };

@@ -42,7 +42,6 @@ export const ORDER_TIMELINE_STATUSES: OrderStatus[] = [
   'confirmed',
   'preparing',
   'shipped',
-  'delivered',
 ];
 
 export function getCarrierOption(value?: string) {
@@ -59,6 +58,7 @@ export function buildTrackingUrl(carrierValue?: string, trackingNumber?: string)
 }
 
 export function getOrderTimelineIndex(status: OrderStatus) {
+  if (status === 'delivered') return ORDER_TIMELINE_STATUSES.indexOf('shipped');
   if (status === 'paid') return ORDER_TIMELINE_STATUSES.indexOf('confirmed');
   return ORDER_TIMELINE_STATUSES.indexOf(status);
 }

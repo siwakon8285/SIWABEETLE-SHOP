@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
 import { createOrder, generatePromptPayQR, uploadPaymentSlip, fetchDeliveryInfo } from '@/lib/api';
+import type { DeliveryInfo } from '@/types';
 
 const generateIdempotencyKey = (): string => {
   const browserCrypto = globalThis.crypto;
@@ -43,7 +44,7 @@ export default function PaymentPage() {
   const [orderId, setOrderId] = useState<string | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [checkingDelivery, setCheckingDelivery] = useState(true);
-  const [deliveryData, setDeliveryData] = useState<Record<string, string> | null>(null);
+  const [deliveryData, setDeliveryData] = useState<DeliveryInfo | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const [transferConfirmed, setTransferConfirmed] = useState(false);
   const [slipImage, setSlipImage] = useState<string | null>(null);
@@ -95,7 +96,7 @@ export default function PaymentPage() {
             showToast('กรุณากรอกข้อมูลจัดส่งให้ครบถ้วนก่อนสั่งซื้อ', 'warning');
             router.push('/profile?setupDelivery=true&next=/payment');
           } else {
-            setDeliveryData(info as unknown as Record<string, string>);
+            setDeliveryData(info);
             setCheckingDelivery(false);
           }
         } catch (error) {
@@ -177,7 +178,6 @@ export default function PaymentPage() {
       clearCart();
       showToast(`สร้างคำสั่งซื้อสำเร็จ: ${order.order_id}`);
     } catch (error) {
-      console.error('Error creating order payment:', error);
       const message = error instanceof Error ? error.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่';
       const matchedItem = cart.find(item => message.includes(item.product.name));
       setCheckoutError(message);
@@ -288,6 +288,7 @@ export default function PaymentPage() {
               <i className="fa-solid fa-triangle-exclamation"></i> โปรดเช็คที่อยู่จัดส่งให้ละเอียดก่อนชำระเงิน
             </h4>
             <div className="text-[0.85rem] opacity-90 leading-[1.6]">
+              {deliveryData.label ? <><strong>ป้ายกำกับ:</strong> {deliveryData.label}<br /></> : null}
               <strong>ผู้รับ:</strong> {deliveryData.full_name}<br />
               <strong>เบอร์ติดต่อ:</strong> {deliveryData.phone}<br />
               <strong>ที่อยู่:</strong> <span className="opacity-80">{deliveryData.address}</span>
