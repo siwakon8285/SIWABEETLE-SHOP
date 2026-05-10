@@ -178,7 +178,9 @@ fn canonicalize_carrier(carrier: &str) -> Result<&'static str, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::dtos::admin_dtos::TopProduct;
+    use crate::application::dtos::admin_dtos::{
+        AnalyticsActionQueue, LowStockProduct, OrderStatusBreakdown, RevenueTrendPoint, TopProduct,
+    };
     use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
     use crate::domain::entities::{
         audit_log::AuditLog,
@@ -367,6 +369,34 @@ mod tests {
         }
 
         async fn get_top_products(&self, _limit: i32) -> Result<Vec<TopProduct>, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
+        async fn get_revenue_trend(
+            &self,
+            _days: i32,
+        ) -> Result<Vec<RevenueTrendPoint>, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
+        async fn get_order_status_breakdown(
+            &self,
+        ) -> Result<Vec<OrderStatusBreakdown>, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
+        async fn get_low_stock_products(
+            &self,
+            _threshold: i32,
+            _limit: i32,
+        ) -> Result<Vec<LowStockProduct>, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
+        async fn get_action_queue(
+            &self,
+            _low_stock_threshold: i32,
+        ) -> Result<AnalyticsActionQueue, AppError> {
             Err(AppError::Internal("unused mock method".to_string()))
         }
 

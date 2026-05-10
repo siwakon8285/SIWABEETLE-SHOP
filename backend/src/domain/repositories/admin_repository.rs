@@ -1,4 +1,6 @@
-use crate::application::dtos::admin_dtos::TopProduct;
+use crate::application::dtos::admin_dtos::{
+    AnalyticsActionQueue, LowStockProduct, OrderStatusBreakdown, RevenueTrendPoint, TopProduct,
+};
 use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
 use crate::domain::entities::audit_log::AuditLog;
 use crate::domain::entities::order::{Order, OrderItem};
@@ -61,6 +63,15 @@ pub trait AdminRepository: Send + Sync {
     async fn get_today_stats(&self, today: &str) -> Result<(i64, Decimal), AppError>;
     async fn get_month_stats(&self, month: &str) -> Result<(i64, Decimal), AppError>;
     async fn get_top_products(&self, limit: i32) -> Result<Vec<TopProduct>, AppError>;
+    async fn get_revenue_trend(&self, days: i32) -> Result<Vec<RevenueTrendPoint>, AppError>;
+    async fn get_order_status_breakdown(&self) -> Result<Vec<OrderStatusBreakdown>, AppError>;
+    async fn get_low_stock_products(
+        &self,
+        threshold: i32,
+        limit: i32,
+    ) -> Result<Vec<LowStockProduct>, AppError>;
+    async fn get_action_queue(&self, low_stock_threshold: i32)
+        -> Result<AnalyticsActionQueue, AppError>;
 
     // Audit logs
     async fn log_action(

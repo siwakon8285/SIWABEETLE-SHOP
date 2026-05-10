@@ -1,4 +1,6 @@
-use crate::application::dtos::admin_dtos::TopProduct;
+use crate::application::dtos::admin_dtos::{
+    AnalyticsActionQueue, LowStockProduct, OrderStatusBreakdown, RevenueTrendPoint, TopProduct,
+};
 use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
 use crate::domain::entities::audit_log::AuditLog;
 use crate::domain::entities::order::{Order, OrderItem};
@@ -21,6 +23,8 @@ impl AdminDb {
         Self { pool }
     }
 }
+
+const REVENUE_STATUSES: [&str; 5] = ["paid", "confirmed", "preparing", "shipped", "delivered"];
 
 #[async_trait]
 impl AdminRepository for AdminDb {
@@ -303,8 +307,13 @@ impl AdminRepository for AdminDb {
     }
 
     async fn get_total_stats(&self) -> Result<(i64, Decimal), AppError> {
-        let row: (i64, Decimal) =
-            sqlx::query_as("SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders")
+        let row: (i64, Decimal) = sqlx::query_as(
+            "SELECT
+                COUNT(*)::bigint,
+                COALESCE(SUM(total) FILTER (WHERE status = ANY($1)), 0)
+             FROM orders",
+        )
+        .bind(&REVENUE_STATUSES[..])
                 .fetch_one(&*self.pool)
                 .await?;
         Ok(row)
@@ -312,9 +321,14 @@ impl AdminRepository for AdminDb {
 
     async fn get_today_stats(&self, today: &str) -> Result<(i64, Decimal), AppError> {
         let row: (i64, Decimal) = sqlx::query_as(
-            "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders WHERE created_at::date = $1::date"
+            "SELECT
+                COUNT(*)::bigint,
+                COALESCE(SUM(total) FILTER (WHERE status = ANY($2)), 0)
+             FROM orders
+             WHERE created_at::date = $1::date"
         )
         .bind(today)
+        .bind(&REVENUE_STATUSES[..])
         .fetch_one(&*self.pool)
         .await?;
         Ok(row)
@@ -322,9 +336,14 @@ impl AdminRepository for AdminDb {
 
     async fn get_month_stats(&self, month: &str) -> Result<(i64, Decimal), AppError> {
         let row: (i64, Decimal) = sqlx::query_as(
-            "SELECT COUNT(*)::bigint, COALESCE(SUM(total), 0) FROM orders WHERE to_char(created_at, 'YYYY-MM') = $1"
+            "SELECT
+                COUNT(*)::bigint,
+                COALESCE(SUM(total) FILTER (WHERE status = ANY($2)), 0)
+             FROM orders
+             WHERE to_char(created_at, 'YYYY-MM') = $1"
         )
         .bind(month)
+        .bind(&REVENUE_STATUSES[..])
         .fetch_one(&*self.pool)
         .await?;
         Ok(row)
@@ -332,13 +351,16 @@ impl AdminRepository for AdminDb {
 
     async fn get_top_products(&self, limit: i32) -> Result<Vec<TopProduct>, AppError> {
         let rows: Vec<(String, i64, Decimal)> = sqlx::query_as::<_, (String, i64, Decimal)>(
-            "SELECT product_name, SUM(quantity)::bigint as qty, SUM(subtotal) as revenue
-             FROM order_items
-             GROUP BY product_name
+            "SELECT oi.product_name, SUM(oi.quantity)::bigint as qty, SUM(oi.subtotal) as revenue
+             FROM order_items oi
+             INNER JOIN orders o ON o.id = oi.order_id
+             WHERE o.status = ANY($2)
+             GROUP BY oi.product_name
              ORDER BY qty DESC
              LIMIT $1",
         )
         .bind(limit)
+        .bind(&REVENUE_STATUSES[..])
         .fetch_all(&*self.pool)
         .await?;
 
@@ -346,6 +368,110 @@ impl AdminRepository for AdminDb {
             .into_iter()
             .map(|(name, qty, revenue)| TopProduct { name, qty, revenue })
             .collect())
+    }
+
+    async fn get_revenue_trend(&self, days: i32) -> Result<Vec<RevenueTrendPoint>, AppError> {
+        let rows: Vec<(String, i64, Decimal)> = sqlx::query_as::<_, (String, i64, Decimal)>(
+            "SELECT
+                to_char(day::date, 'YYYY-MM-DD') AS date,
+                COUNT(o.id)::bigint AS orders,
+                COALESCE(SUM(o.total) FILTER (WHERE o.status = ANY($2)), 0) AS revenue
+             FROM generate_series(
+                CURRENT_DATE - make_interval(days => GREATEST($1::int - 1, 0)),
+                CURRENT_DATE,
+                INTERVAL '1 day'
+             ) AS day
+             LEFT JOIN orders o ON o.created_at::date = day::date
+             GROUP BY day
+             ORDER BY day",
+        )
+        .bind(days)
+        .bind(&REVENUE_STATUSES[..])
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|(date, orders, revenue)| RevenueTrendPoint {
+                date,
+                orders,
+                revenue,
+            })
+            .collect())
+    }
+
+    async fn get_order_status_breakdown(&self) -> Result<Vec<OrderStatusBreakdown>, AppError> {
+        let rows: Vec<(String, i64)> = sqlx::query_as::<_, (String, i64)>(
+            "SELECT status, COUNT(*)::bigint
+             FROM orders
+             GROUP BY status
+             ORDER BY COUNT(*) DESC, status ASC",
+        )
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|(status, count)| OrderStatusBreakdown { status, count })
+            .collect())
+    }
+
+    async fn get_low_stock_products(
+        &self,
+        threshold: i32,
+        limit: i32,
+    ) -> Result<Vec<LowStockProduct>, AppError> {
+        let rows: Vec<(i32, String, String, i32)> =
+            sqlx::query_as::<_, (i32, String, String, i32)>(
+                "SELECT id, name, category, stock
+                 FROM products
+                 WHERE stock <= $1
+                 ORDER BY stock ASC, name ASC
+                 LIMIT $2",
+            )
+            .bind(threshold)
+            .bind(limit)
+            .fetch_all(&*self.pool)
+            .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|(id, name, category, stock)| LowStockProduct {
+                id,
+                name,
+                category,
+                stock,
+            })
+            .collect())
+    }
+
+    async fn get_action_queue(
+        &self,
+        low_stock_threshold: i32,
+    ) -> Result<AnalyticsActionQueue, AppError> {
+        let order_counts: (i64, i64, i64) = sqlx::query_as(
+            "SELECT
+                COUNT(*) FILTER (WHERE status = 'pending_payment')::bigint,
+                COUNT(*) FILTER (WHERE status = 'pending_confirmation')::bigint,
+                COUNT(*) FILTER (WHERE status = 'preparing')::bigint
+             FROM orders",
+        )
+        .fetch_one(&*self.pool)
+        .await?;
+
+        let low_stock: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*)::bigint FROM products WHERE stock <= $1",
+        )
+        .bind(low_stock_threshold)
+        .fetch_one(&*self.pool)
+        .await?;
+
+        Ok(AnalyticsActionQueue {
+            pending_payment: order_counts.0,
+            pending_confirmation: order_counts.1,
+            preparing: order_counts.2,
+            low_stock,
+        })
     }
 
     async fn log_action(
