@@ -427,10 +427,11 @@ backend/src/
 
 ---
 
-## 9. Security Headers (next.config.ts)
+## 9. Security Headers (Backend / Frontend)
 
 | Header | Value |
 |--------|-------|
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` |
 | `Content-Security-Policy` | Restrict `img-src` (เฉพาะ Supabase) และ `connect-src` (เฉพาะ Backend/Supabase) ป้องกัน XSS |
 | `X-Frame-Options` | DENY |
 | `X-Content-Type-Options` | nosniff |
