@@ -19,7 +19,7 @@ idempotency key ตอนสร้าง order/payment
 stock reservation หรือ stock lock เบื้องต้น
 สำคัญถ้าเริ่มมีลูกค้าจริงหลายคนพร้อมกัน
 
-Phase 11: Admin Analytics & Reporting
+Phase 11: Admin Analytics & Reporting  ✅
 รายงานยอดขายตามช่วงเวลา
 export CSV
 product performance

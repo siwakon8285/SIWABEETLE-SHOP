@@ -122,12 +122,41 @@ export interface Analytics {
   today_orders: number;
   month_orders: number;
   top_products: TopProduct[];
+  revenue_trend: RevenueTrendPoint[];
+  status_breakdown: OrderStatusBreakdown[];
+  low_stock_products: LowStockProduct[];
+  action_queue: AnalyticsActionQueue;
 }
 
 export interface TopProduct {
   name: string;
   qty: number;
   revenue: number;
+}
+
+export interface RevenueTrendPoint {
+  date: string;
+  orders: number;
+  revenue: number;
+}
+
+export interface OrderStatusBreakdown {
+  status: string;
+  count: number;
+}
+
+export interface LowStockProduct {
+  id: number;
+  name: string;
+  category: string;
+  stock: number;
+}
+
+export interface AnalyticsActionQueue {
+  pending_payment: number;
+  pending_confirmation: number;
+  preparing: number;
+  low_stock: number;
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {
