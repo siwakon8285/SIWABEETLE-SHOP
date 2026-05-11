@@ -424,13 +424,15 @@ backend/src/
 - **Notification Center & Customer Updates:** เพิ่ม in-app notification center พร้อม mark read / mark all read และ event จาก order/payment/admin workflow
 - **Admin Audit Log Viewer:** เพิ่ม API และหน้า viewer ให้ Admin ตรวจสอบ action สำคัญ โดย backend redact/ไม่บันทึก payment slip URL ใน audit details
 - **Database/RLS Hardening:** แก้ executable down-block ใน SQLx migrations, harden public RLS policies, function `search_path`, privilege revoke และ restrict access ตาราง migration/history ที่ไม่ควรเปิด public
+- **Production Readiness Runbook:** เพิ่ม `PRODUCTION.md` สำหรับ deploy/operate จริง ครอบคลุม env checklist, Supabase checklist, manual smoke test, CI Playwright dependency และ post-deploy security checks
 
 ---
 
-## 9. Security Headers (next.config.ts)
+## 9. Security Headers (Backend / Frontend)
 
 | Header | Value |
 |--------|-------|
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` |
 | `Content-Security-Policy` | Restrict `img-src` (เฉพาะ Supabase) และ `connect-src` (เฉพาะ Backend/Supabase) ป้องกัน XSS |
 | `X-Frame-Options` | DENY |
 | `X-Content-Type-Options` | nosniff |
@@ -444,11 +446,13 @@ backend/src/
 | Variable | Description |
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string |
+| `APP_ENV` | Runtime environment marker; production ควรตั้งเป็น `production` เพื่อบังคับ fail-fast config |
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_JWT_SECRET` | JWT secret สำหรับ HS256 fallback |
 | `SUPABASE_SERVICE_KEY` | Service Role Key สำหรับ write operations |
 | `HOST` | Server bind address (default: 0.0.0.0) |
 | `PORT` | Server port (default: 8080) |
+| `ALLOWED_ORIGINS` | Allowed frontend origins สำหรับ CORS; required ใน production/release build หรือเมื่อ runtime เป็น production และต้องมี Vercel production domain |
 | `PROMPTPAY_PHONE` | เบอร์โทรศัพท์ PromptPay สำหรับรับชำระเงิน |
 | `TOTP_ENCRYPTION_KEY` | AES-256-GCM 32-byte hex key สำหรับเข้ารหัส `totp_secret` |
 | `REDIS_URL` | (Optional) URL สำหรับเชื่อม Upstash Redis (เช่น `rediss://...`) |
