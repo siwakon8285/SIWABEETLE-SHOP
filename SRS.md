@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-05-10
+**Last Updated:** 2026-05-12
 
 ---
 
@@ -77,6 +77,7 @@
 - **Stock Notifications:** แจ้งเตือนลูกค้าผ่านอีเมลเมื่อสินค้ากลับมามีในสต็อก
 - **Cloud Image Display:** เรียกดูภาพสินค้าผ่าน URL จาก Supabase Storage CDN ช่วยให้โหลดหน้าเว็บเร็วขึ้น
 - **Image Optimization:** ใช้ `next/image` Component สำหรับ Automatic Image Optimization (WebP, resizing, lazy loading) พร้อม `priority` prop สำหรับรูปที่อยู่ above the fold
+- **Content & SEO Polish:** หน้า public มี metadata, canonical URL, Open Graph/Twitter card, sitemap, robots.txt, WebSite JSON-LD และ Product JSON-LD สำหรับหน้ารายละเอียดสินค้า โดยแยก Server Component `page.tsx` สำหรับ `generateMetadata()` ออกจาก Client Component interactive UI ตาม Next.js App Router
 - **Image Fallback:** มี placeholder image สำหรับรูปที่ไม่สามารถโหลดได้
 - **Additional Info Display:** แสดงข้อมูลเทคนิคหรือรายละเอียดเพิ่มเติมพิเศษ (เช่น วิธีการเลี้ยง, ถิ่นกำเนิด) ในกล่องข้อความสีแดง/ขาวแบบเต็มความกว้าง (Full-width) ใต้รูปภาพสินค้า เพื่อให้ข้อมูลที่ชัดเจนและอ่านง่ายบนทุกอุปกรณ์
 
@@ -285,7 +286,12 @@ frontend/src/
 │   │   ├── page.tsx            # หน้าชำระเงิน PromptPay QR (Thai QR slip + Save PNG + LCP optimized)
 │   │   └── loading.tsx         # Shimmer skeleton ระหว่างโหลดหน้า
 │   ├── products/
-│   │   └── [id]/page.tsx       # หน้ารายละเอียดสินค้า
+│   │   └── [id]/
+│   │       ├── page.tsx        # Server Component: dynamic metadata + Product JSON-LD
+│   │       └── ProductDetail.tsx # Client Component: interactive product UI
+│   ├── robots.ts               # robots.txt route: index public catalog, disallow private/admin routes
+│   ├── sitemap.ts              # sitemap.xml route: homepage + public products
+│   ├── manifest.ts             # Web app manifest
 │   ├── profile/page.tsx        # หน้าโปรไฟล์ผู้ใช้, สมุดที่อยู่, ประวัติ/ติดตามคำสั่งซื้อ
 │   └── wishlist/page.tsx       # หน้ารายการโปรด (OrderListSkeleton loading)
 ├── components/
@@ -305,6 +311,7 @@ frontend/src/
 │   └── useWishlist.tsx         # Wishlist context (Backend sync / localStorage fallback)
 ├── lib/
 │   ├── api/                    # Domain-based API modules (Clean Architecture)
+│   ├── seo.ts                  # Site URL, title, canonical/absolute URL helpers
 │   │   ├── client.ts           # Shared infrastructure (apiFetch, getAuthHeaders, TOTP session)
 │   │   ├── products.ts         # fetchProducts, fetchProduct
 │   │   ├── orders.ts           # createOrder, fetchOrders, fetchOrder
@@ -463,6 +470,7 @@ backend/src/
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anonymous key |
 | `NEXT_PUBLIC_API_URL` | Backend API URL |
+| `NEXT_PUBLIC_SITE_URL` | Canonical public site URL สำหรับ metadata, sitemap และ robots.txt |
 
 ---
 
