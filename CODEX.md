@@ -31,7 +31,7 @@ error tracking
 health check dashboard
 alert จุดสำคัญ เช่น payment review fail, upload fail, DB latency สูง
 
-Phase 13: Content & SEO Polish
+Phase 13: Content & SEO Polish ✅
 product metadata
 OG image
 sitemap/robots

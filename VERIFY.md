@@ -64,6 +64,7 @@ Frontend checklist:
 - ไม่มี inline style ใน UI ปกติ
 - ไม่มี unsafe env fallback
 - Production API URL ห้าม fallback ไป `localhost`
+- SEO URL ต้องใช้ `NEXT_PUBLIC_SITE_URL` เป็น production/custom domain ไม่ใช่ localhost
 - Production backend ควรตั้ง `APP_ENV=production`
 - Empty/loading/error states ต้องไม่ค้าง
 - UI สำคัญควรทดสอบใน browser หลัง build ผ่าน
@@ -115,6 +116,7 @@ Security checklist:
 - Service role key ไม่อยู่ frontend
 - Upload fail ต้อง return error ไม่เก็บ raw base64/raw URL ลง DB
 - Production `NEXT_PUBLIC_API_URL` ห้ามเป็น `localhost`
+- Production `NEXT_PUBLIC_SITE_URL` ต้องเป็น canonical domain สำหรับ SEO metadata/sitemap/robots
 - Production backend ต้องตั้ง `ALLOWED_ORIGINS` ชัดเจน และห้ามใช้ `*`
 - Production backend ควรตั้ง `APP_ENV=production` เพื่อบังคับ fail-fast แม้ deploy ผิดโหมด debug
 
@@ -135,6 +137,9 @@ Minimum production checks:
 - Checkout สร้าง order + QR ได้
 - Upload slip และ admin approve/reject ได้
 - Tracking update แสดงฝั่งลูกค้าได้
+- `/robots.txt` และ `/sitemap.xml` เปิดได้
+- หน้าแรกมี WebSite JSON-LD
+- หน้าสินค้า public มี canonical URL, Open Graph และ Product JSON-LD โดยไม่ index หน้า private/admin
 
 ## API Testing
 

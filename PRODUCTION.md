@@ -46,8 +46,17 @@ Required:
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `NEXT_PUBLIC_API_URL`
+- `NEXT_PUBLIC_SITE_URL`
 
 Production `NEXT_PUBLIC_API_URL` ต้องเป็น Backend production URL เช่น Render URL ห้ามเป็น `localhost`
+
+Production `NEXT_PUBLIC_SITE_URL` ต้องเป็น canonical domain ของเว็บ เช่น:
+
+```text
+https://siwabeetle-shop.vercel.app
+```
+
+ต้องตั้งค่านี้ใน Vercel Dashboard ด้วย เพื่อให้ Open Graph, canonical URL, sitemap และ robots.txt ออก URL ถูกต้อง
 
 ## 2. Supabase Checklist
 
@@ -78,6 +87,9 @@ Public:
 
 - เปิดหน้าแรกแล้วโหลดสินค้าได้
 - เปิดหน้ารายละเอียดสินค้าได้
+- เปิด `/robots.txt` และ `/sitemap.xml` ได้
+- View source หน้าแรกมี WebSite JSON-LD
+- View source หน้าสินค้ามี canonical, Open Graph และ Product JSON-LD
 - ค้นหาสินค้าได้
 - กดเพิ่มสินค้าเข้าตะกร้าได้
 
