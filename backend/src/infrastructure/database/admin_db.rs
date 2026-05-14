@@ -210,13 +210,6 @@ impl AdminRepository for AdminDb {
             .await?
             .ok_or_else(|| AppError::NotFound("Order not found".to_string()))?;
 
-        if matches!(order.status.as_str(), "shipped" | "delivered") {
-            return Err(AppError::Conflict(format!(
-                "Cannot delete order with status '{}'",
-                order.status
-            )));
-        }
-
         let should_restock = matches!(
             order.status.as_str(),
             "pending_payment" | "pending_confirmation" | "confirmed" | "preparing"

@@ -363,7 +363,7 @@ pub async fn admin_delete_order(
 ) -> Result<Json<ApiResponse<bool>>, AppError> {
     let _profile = verify_admin(&state, &auth, &headers, true).await?;
     let repo = AdminDb::new(Arc::new(state.pool.clone()));
-    let use_case = AdminDeleteOrderUseCase::new(repo);
+    let use_case = AdminDeleteOrderUseCase::new(repo, state.redis.clone());
     use_case.execute(auth.user_id, &order_id).await?;
     Ok(Json(ApiResponse::success(true)))
 }

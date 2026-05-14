@@ -23,11 +23,11 @@ export async function adminUpdateOrder(orderId: string, updates: { status?: stri
   return res.data || null;
 }
 
-export async function adminDeleteOrder(orderId: string): Promise<boolean> {
+export async function adminDeleteOrder(orderId: string): Promise<{ success: boolean; message?: string }> {
   const res = await apiFetch<boolean>(`/api/v1/admin/orders/${orderId}`, {
     method: 'DELETE',
   });
-  return res.success;
+  return { success: res.success, message: res.message };
 }
 
 export async function adminReviewPaymentSlip(orderId: string, approved: boolean, rejectionReason?: string): Promise<Order | null> {

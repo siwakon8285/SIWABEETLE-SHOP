@@ -188,13 +188,23 @@ export default function AdminOrdersPage() {
 
   async function deleteOrder(order: Order) {
     if (!window.confirm(`ยืนยันลบออเดอร์ ${order.order_id} ?`)) return;
-    const ok = await adminDeleteOrder(order.order_id);
-    if (!ok) {
-      showToast('ลบออเดอร์ไม่สำเร็จ', 'error');
+    const result = await adminDeleteOrder(order.order_id);
+    if (!result.success) {
+      showToast(result.message || 'ลบออเดอร์ไม่สำเร็จ', 'error');
       return;
     }
     showToast('ลบออเดอร์เรียบร้อย', 'success');
     setExpanded(null);
+    setDetails((prev) => {
+      const next = { ...prev };
+      delete next[order.order_id];
+      return next;
+    });
+    setTrackingEdits((prev) => {
+      const next = { ...prev };
+      delete next[order.order_id];
+      return next;
+    });
     await loadOrders();
   }
 
