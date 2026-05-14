@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 export default function RegisterPage() {
-  const { signUp, signIn } = useAuth();
+  const { signUp } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
   const [username, setUsername] = useState('');
@@ -32,17 +32,8 @@ export default function RegisterPage() {
       return;
     }
 
-    const loginRes = await signIn(email, password);
-    if (loginRes.error === 'Email not confirmed') {
-      setIsSuccess(true);
-      setLoading(false);
-      return;
-    } else if (!loginRes.error) {
-      showToast('สมัครสมาชิกสำเร็จ! กำลังเข้าสู่ระบบ...', 'success');
-      router.push('/');
-    } else {
-      router.push('/auth/login');
-    }
+    showToast('สมัครสมาชิกสำเร็จ กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ', 'success');
+    setIsSuccess(true);
     setLoading(false);
   };
 
@@ -57,7 +48,9 @@ export default function RegisterPage() {
           <p className="text-white/80 mb-[30px] leading-[1.6]">
             ระบบได้ส่งอีเมลยืนยันไปยัง<br/>
             <strong className="text-white text-[1.1rem] block my-2">{email}</strong>
-            กรุณาตรวจสอบกล่องจดหมายเข้า (รวมถึงโฟลเดอร์ Junk/Spam) และคลิกลิงก์เพื่อยืนยันตัวตน ก่อนเข้าสู่ระบบ
+            กรุณาตรวจสอบกล่องจดหมายเข้า (รวมถึงโฟลเดอร์ Junk/Spam) และคลิกลิงก์เพื่อยืนยันตัวตน
+            <br />
+            หลังคลิกลิงก์ ระบบจะพากลับมาที่เว็บและยืนยันบัญชีให้อัตโนมัติ โปรดรอจนเห็นข้อความยืนยันสำเร็จก่อนเข้าสู่ระบบ
           </p>
           <button 
             onClick={() => router.push('/auth/login')}

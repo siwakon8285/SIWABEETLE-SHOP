@@ -13,8 +13,30 @@ function sanitizeNextPath(value: string | null): string {
   return value;
 }
 
+function isEmailNotConfirmedError(error: string): boolean {
+  return error.toLowerCase().includes('email not confirmed');
+}
+
+function getFriendlyAuthError(error: string): string {
+  const normalizedError = error.toLowerCase();
+
+  if (error === 'Invalid login credentials') {
+    return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+  }
+
+  if (isEmailNotConfirmedError(error)) {
+    return 'อีเมลนี้ยังไม่ได้ยืนยัน หากคุณเพิ่งกดลิงก์ยืนยัน กรุณารอสักครู่แล้วลองใหม่อีกครั้ง';
+  }
+
+  if (normalizedError.includes('rate limit') || normalizedError.includes('security purposes')) {
+    return 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง';
+  }
+
+  return error;
+}
+
 function LoginForm() {
-  const { signIn, signInWithGoogle } = useAuth();
+  const { signIn, signInWithGoogle, resendConfirmationEmail } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -22,7 +44,9 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resendingConfirmation, setResendingConfirmation] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [emailConfirmationPending, setEmailConfirmationPending] = useState(false);
   const [isInAppBrowser] = useState(() => {
     if (typeof window === 'undefined') return false;
     const ua = navigator.userAgent || navigator.vendor || (window as Window & typeof globalThis & { opera?: string }).opera;
@@ -53,12 +77,12 @@ function LoginForm() {
     e.preventDefault();
     setLoading(true);
     setAuthError('');
+    setEmailConfirmationPending(false);
 
     const result = await signIn(email, password);
     if (result.error) {
-      const errorMsg = result.error === 'Invalid login credentials' 
-        ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' 
-        : result.error;
+      const errorMsg = getFriendlyAuthError(result.error);
+      setEmailConfirmationPending(isEmailNotConfirmedError(result.error));
       setAuthError(errorMsg);
       showToast(errorMsg, 'error');
       setLoading(false);
@@ -84,6 +108,27 @@ function LoginForm() {
     showToast('เข้าสู่ระบบสำเร็จ!');
     router.push(nextUrl);
     setLoading(false);
+  };
+
+  const handleResendConfirmation = async () => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      showToast('กรุณากรอกอีเมลก่อนส่งลิงก์ยืนยันอีกครั้ง', 'error');
+      return;
+    }
+
+    setResendingConfirmation(true);
+    const result = await resendConfirmationEmail(trimmedEmail);
+    if (result.error) {
+      const errorMsg = getFriendlyAuthError(result.error);
+      setAuthError(errorMsg);
+      showToast(errorMsg, 'error');
+      setResendingConfirmation(false);
+      return;
+    }
+
+    showToast('ส่งอีเมลยืนยันอีกครั้งแล้ว กรุณาตรวจกล่องจดหมาย', 'success');
+    setResendingConfirmation(false);
   };
 
   return (
@@ -139,9 +184,26 @@ function LoginForm() {
           </button>
 
           {authError && (
-            <div className="mt-[15px] p-[10px] bg-red-500/10 border border-red-500/30 rounded-lg text-red-500 text-[0.85rem] text-center">
-              <i className="fa-solid fa-circle-exclamation mr-2"></i>
-              {authError}
+            <div className="mt-[15px] p-[10px] bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-[0.85rem] text-center">
+              <div>
+                <i className="fa-solid fa-circle-exclamation mr-2"></i>
+                {authError}
+              </div>
+              {emailConfirmationPending && (
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={resendingConfirmation}
+                  className="mt-3 inline-flex items-center justify-center gap-2 rounded-lg border border-red-400/40 px-3 py-2 text-[0.8rem] font-semibold text-red-100 transition hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {resendingConfirmation ? (
+                    <span className="spinner h-[14px] w-[14px]"></span>
+                  ) : (
+                    <i className="fa-solid fa-envelope"></i>
+                  )}
+                  ส่งอีเมลยืนยันอีกครั้ง
+                </button>
+              )}
             </div>
           )}
         </form>

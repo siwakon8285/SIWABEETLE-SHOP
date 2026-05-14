@@ -13,6 +13,7 @@ interface AuthContextType {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signUp: (email: string, password: string, username: string) => Promise<{ error?: string }>;
+  resendConfirmationEmail: (email: string) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateAvatar: (base64: string) => Promise<boolean>;
@@ -21,6 +22,11 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+function getEmailRedirectTo(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return `${window.location.origin}/auth/callback`;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -159,7 +165,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { username } },
+      options: {
+        data: { username },
+        emailRedirectTo: getEmailRedirectTo(),
+      },
+    });
+    if (error) return { error: error.message };
+    return {};
+  };
+
+  const resendConfirmationEmail = async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: {
+        emailRedirectTo: getEmailRedirectTo(),
+      },
     });
     if (error) return { error: error.message };
     return {};
@@ -193,6 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user, profile, session, loading,
     signIn, signUp, signOut, refreshProfile,
     updateAvatar, updateUsername, signInWithGoogle,
+    resendConfirmationEmail,
   };
 
   return (
