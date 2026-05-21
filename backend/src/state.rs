@@ -1,7 +1,7 @@
-use std::sync::Arc;
-use sqlx::PgPool;
-use redis::aio::ConnectionManager;
 use crate::config::AppConfig;
+use redis::aio::ConnectionManager;
+use sqlx::PgPool;
+use std::sync::Arc;
 
 /// Shared application state passed to all handlers
 #[derive(Clone)]

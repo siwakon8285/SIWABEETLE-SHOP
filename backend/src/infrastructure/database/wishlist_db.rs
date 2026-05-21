@@ -1,10 +1,10 @@
+use crate::domain::entities::wishlist::WishlistItem;
+use crate::domain::repositories::wishlist_repository::WishlistRepository;
+use crate::errors::AppError;
 use async_trait::async_trait;
 use sqlx::PgPool;
 use std::sync::Arc;
 use uuid::Uuid;
-use crate::domain::entities::wishlist::WishlistItem;
-use crate::domain::repositories::wishlist_repository::WishlistRepository;
-use crate::errors::AppError;
 
 pub struct WishlistDb {
     pool: Arc<PgPool>,
@@ -20,7 +20,7 @@ impl WishlistDb {
 impl WishlistRepository for WishlistDb {
     async fn list_by_user(&self, user_id: Uuid) -> Result<Vec<WishlistItem>, AppError> {
         let items = sqlx::query_as::<_, WishlistItem>(
-            "SELECT * FROM wishlist WHERE user_id = $1 ORDER BY created_at DESC"
+            "SELECT * FROM wishlist WHERE user_id = $1 ORDER BY created_at DESC",
         )
         .bind(user_id)
         .fetch_all(&*self.pool)
@@ -33,7 +33,7 @@ impl WishlistRepository for WishlistDb {
             "INSERT INTO wishlist (user_id, product_id)
              VALUES ($1, $2)
              ON CONFLICT (user_id, product_id) DO NOTHING
-             RETURNING *"
+             RETURNING *",
         )
         .bind(user_id)
         .bind(product_id)

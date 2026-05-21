@@ -1,7 +1,7 @@
-use uuid::Uuid;
 use crate::domain::entities::delivery::DeliveryInfo;
 use crate::domain::repositories::delivery_repository::{DeliveryRepository, DeliveryUpsertData};
 use crate::errors::AppError;
+use uuid::Uuid;
 
 pub struct UpsertDeliveryUseCase<R: DeliveryRepository> {
     repository: R,
@@ -125,7 +125,11 @@ mod tests {
             Ok(Vec::new())
         }
 
-        async fn upsert(&self, user_id: Uuid, data: DeliveryUpsertData) -> Result<DeliveryInfo, AppError> {
+        async fn upsert(
+            &self,
+            user_id: Uuid,
+            data: DeliveryUpsertData,
+        ) -> Result<DeliveryInfo, AppError> {
             Ok(DeliveryInfo {
                 id: data.id.unwrap_or(1),
                 user_id,

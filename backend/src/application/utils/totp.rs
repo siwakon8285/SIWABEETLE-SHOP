@@ -35,7 +35,7 @@ pub fn verify_totp_code(secret_base32: &str, code: &str) -> bool {
         Ok(b) => b,
         Err(_) => return false,
     };
-    
+
     if secret_bytes.is_empty() {
         return false;
     }
@@ -47,7 +47,7 @@ pub fn verify_totp_code(secret_base32: &str, code: &str) -> bool {
         30,
         secret_bytes,
         Some("Siwabeetle Admin".to_string()),
-        String::new(), 
+        String::new(),
     ) {
         Ok(t) => t,
         Err(_) => return false,

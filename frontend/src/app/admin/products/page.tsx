@@ -170,13 +170,13 @@ export default function AdminProductsPage() {
   });
 
   async function handleDelete(product: Product) {
-    if (!window.confirm(`ยืนยันลบสินค้า "${product.name}" ?`)) return;
+    if (!window.confirm(`เก็บสินค้า "${product.name}" ออกจากหน้าร้าน?\n\nข้อมูลสินค้าและประวัติสต็อกจะยังถูกเก็บไว้สำหรับตรวจสอบย้อนหลัง`)) return;
     const ok = await adminDeleteProduct(product.id);
     if (!ok) {
-      showToast('ลบสินค้าไม่สำเร็จ', 'error');
+      showToast('เก็บสินค้าไม่สำเร็จ', 'error');
       return;
     }
-    showToast('ลบสินค้าเรียบร้อย', 'success');
+    showToast('เก็บสินค้าเรียบร้อย', 'success');
     await loadProducts();
   }
 
@@ -352,9 +352,9 @@ export default function AdminProductsPage() {
                       <i className="fa-solid fa-pen"></i>
                       แก้ไข
                     </button>
-                    <button onClick={() => handleDelete(product)} className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-200">
-                      <i className="fa-solid fa-trash mr-2"></i>
-                      ลบ
+                    <button onClick={() => handleDelete(product)} className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-100">
+                      <i className="fa-solid fa-box-archive mr-2"></i>
+                      เก็บ
                     </button>
                   </div>
                 </div>

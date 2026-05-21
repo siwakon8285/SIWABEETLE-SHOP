@@ -187,13 +187,16 @@ export default function AdminOrdersPage() {
   }
 
   async function deleteOrder(order: Order) {
-    if (!window.confirm(`ยืนยันลบออเดอร์ ${order.order_id} ?`)) return;
+    const confirmed = window.confirm(
+      `เก็บออเดอร์ ${order.order_id} ออกจากรายการปกติ?\n\nข้อมูลออเดอร์และประวัติสต็อกจะยังถูกเก็บไว้สำหรับตรวจสอบย้อนหลัง`
+    );
+    if (!confirmed) return;
     const result = await adminDeleteOrder(order.order_id);
     if (!result.success) {
-      showToast(result.message || 'ลบออเดอร์ไม่สำเร็จ', 'error');
+      showToast(result.message || 'เก็บออเดอร์ไม่สำเร็จ', 'error');
       return;
     }
-    showToast('ลบออเดอร์เรียบร้อย', 'success');
+    showToast('เก็บออเดอร์เรียบร้อย', 'success');
     setExpanded(null);
     setDetails((prev) => {
       const next = { ...prev };
@@ -398,9 +401,9 @@ export default function AdminOrdersPage() {
                             ) : null}
                           </div>
 
-                          <button onClick={() => deleteOrder(order)} className="w-full rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 font-semibold text-red-200">
-                            <i className="fa-solid fa-trash mr-2"></i>
-                            ลบออเดอร์
+                          <button onClick={() => deleteOrder(order)} className="w-full rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-3 font-semibold text-amber-100">
+                            <i className="fa-solid fa-box-archive mr-2"></i>
+                            เก็บออเดอร์
                           </button>
                         </aside>
                       </div>

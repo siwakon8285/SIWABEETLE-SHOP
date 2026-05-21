@@ -1,7 +1,7 @@
-use uuid::Uuid;
 use crate::domain::entities::profile::Profile;
 use crate::domain::repositories::profile_repository::ProfileRepository;
 use crate::errors::AppError;
+use uuid::Uuid;
 
 pub struct GetProfileUseCase<R: ProfileRepository> {
     repository: R,

@@ -26,7 +26,7 @@ impl<R: AdminRepository> UpdateStockUseCase<R> {
 
         let product = self
             .repo
-            .update_stock(product_id, stock)
+            .update_stock(admin_id, product_id, stock)
             .await?
             .ok_or_else(|| AppError::NotFound("Product not found".to_string()))?;
 

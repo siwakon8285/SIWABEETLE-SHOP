@@ -1,19 +1,18 @@
+use crate::{
+    application::use_cases::products::{
+        get_product::GetProductUseCase, list_products::ListProductsUseCase,
+    },
+    domain::entities::product::Product,
+    errors::AppError,
+    infrastructure::database::product_db::ProductDb,
+    infrastructure::http::schemas::{ApiResponse, ProductQuery},
+    state::AppState,
+};
 use axum::{
     extract::{Path, Query, State},
     Json,
 };
 use std::sync::Arc;
-use crate::{
-    state::AppState,
-    errors::AppError,
-    domain::entities::product::Product,
-    infrastructure::http::schemas::{ApiResponse, ProductQuery},
-    infrastructure::database::product_db::ProductDb,
-    application::use_cases::products::{
-        list_products::ListProductsUseCase,
-        get_product::GetProductUseCase,
-    },
-};
 
 /// GET /api/v1/products?category=adult
 pub async fn list_products(
@@ -37,7 +36,6 @@ pub async fn get_product(
     let use_case = GetProductUseCase::new(repo, state.redis.clone());
 
     let product = use_case.execute(id).await?;
-    
+
     Ok(Json(ApiResponse::success(product)))
 }
-

@@ -1,167 +1,76 @@
-# 🪲 Siwabeetle Shop
+# Siwabeetle Shop Frontend
 
-ร้านขายด้วงและอุปกรณ์การเลี้ยงออนไลน์ — E-commerce platform สำหรับจำหน่ายด้วงกว่าง ด้วงคีม ตัวอ่อน และอุปกรณ์คุณภาพสูง
+Frontend ของ Siwabeetle Shop เป็น Next.js App Router สำหรับร้านขายด้วงและอุปกรณ์การเลี้ยงออนไลน์ เชื่อมต่อ Rust/Axum API, Supabase Auth และ Supabase Storage
 
-**🌐 Live:** [siwabeetle-shop.vercel.app](https://siwabeetle-shop.vercel.app)
+Live: https://siwabeetle-shop.vercel.app
 
----
-
-## 📸 Overview
-
-- 🎨 ธีม **Siwabeetle Forest** — Dark/Green/Gold Glassmorphism
-- 🛒 ระบบตะกร้า, ชำระเงิน PromptPay QR, รายการโปรด
-- 🔐 Admin Dashboard + 2FA (TOTP) + Audit Logging
-- ⚡ LCP Optimized — Real Experience Score **91/100**
-
----
-
-## 🏗️ Tech Stack
+## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
-| **Frontend** | Next.js 16.1.6, React 19.2.3, TypeScript, Vanilla CSS |
-| **Backend** | Rust (Axum 0.7), Tokio, SQLx 0.8 |
-| **Database** | Supabase (PostgreSQL) + Storage |
-| **Payment** | PromptPay QR (Generated locally via Rust) |
-| **Auth** | Supabase Auth + JWT (ES256/HS256) + TOTP 2FA |
-| **Deployment** | Vercel (Frontend) + Render (Backend) |
+| --- | --- |
+| Framework | Next.js 16.2.6 App Router |
+| UI | React 19, TypeScript strict, Tailwind CSS |
+| Auth | Supabase Auth |
+| API | Rust/Axum backend ผ่าน `NEXT_PUBLIC_API_URL` |
+| Tests | Vitest + Playwright |
+| Deployment | Vercel |
 
----
+## Main Routes
 
-## 🚀 Getting Started
+| Route | Purpose |
+| --- | --- |
+| `/` | Product catalog |
+| `/products/[id]` | Product detail + SEO metadata |
+| `/payment` | Checkout, PromptPay QR, payment slip upload |
+| `/profile` | Customer profile, addresses, order history, tracking |
+| `/wishlist` | Customer wishlist |
+| `/admin` | Admin dashboard |
+| `/admin/products` | Product and inventory management |
+| `/admin/orders` | Order, payment slip, and tracking management |
+| `/admin/audit-logs` | Admin audit log viewer |
+| `/admin/settings` | Admin 2FA settings |
 
-### Prerequisites
-
-- **Node.js** ≥ 18
-- **Rust** ≥ 1.70
-- **Supabase** account with project
-
-
-### Frontend Setup
+## Setup
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local  # แก้ไข environment variables
-npm run dev                  # http://localhost:3000
+cp .env.example .env.local
+npm run dev
 ```
 
-### Backend Setup
+Required frontend environment variables are documented in [`.env.example`](./.env.example).
+
+Production must set:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_API_URL=
+NEXT_PUBLIC_SITE_URL=
+```
+
+Do not point production `NEXT_PUBLIC_API_URL` to localhost.
+
+## Verify
 
 ```bash
-cd backend
-cp .env.example .env         # แก้ไข environment variables
-cargo run                    # http://localhost:8080
+npm test
+npm run lint
+npm run build
+npm audit --audit-level=high
+npm run test:e2e
 ```
 
-### Database Setup
+## Security Notes
 
-1. สร้าง Supabase project
-2. รัน `supabase/schema.sql` ใน SQL Editor
-3. สร้าง Storage Bucket ชื่อ `product-images` (Public)
-4. (ถ้าต้องการ) รัน `Add_2FA_Columns.sql` และ `Create_AuditLogs.sql`
+- Frontend is an untrusted client; all privileged writes go through the backend.
+- Supabase service role keys must never be exposed in this app.
+- Admin pages require backend role verification and 2FA for sensitive actions.
+- Private user routes are excluded from indexing by `robots.txt`.
 
----
+## Documentation
 
-## 🔑 Environment Variables
-
-### Frontend (`.env.local`)
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://xxxxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhb...
-NEXT_PUBLIC_API_URL=http://localhost:8080
-```
-
-### Backend (`.env`)
-
-```env
-DATABASE_URL=postgresql://...
-SUPABASE_URL=https://xxxxx.supabase.co
-SUPABASE_JWT_SECRET=your-jwt-secret
-SUPABASE_SERVICE_KEY=eyJhb...
-TOTP_ENCRYPTION_KEY=your-32-byte-hex-key
-HOST=0.0.0.0
-PORT=8080
-```
-
----
-
-## 📁 Project Structure
-
-```
-Siwabeetle Shop/
-├── frontend/                   # Next.js App
-│   ├── src/
-│   │   ├── app/                # Pages (App Router)
-│   │   │   ├── page.tsx        # หน้าหลัก (Product catalog)
-│   │   │   ├── payment/        # ชำระเงิน PromptPay
-│   │   │   ├── profile/        # โปรไฟล์ + Admin Dashboard
-│   │   │   ├── wishlist/       # รายการโปรด
-│   │   │   ├── products/       # รายละเอียดสินค้า
-│   │   │   └── auth/           # Login / Register
-│   │   ├── components/         # UI Components
-│   │   ├── hooks/              # React Context (Auth, Cart, Wishlist)
-│   │   ├── lib/                # API helpers, Supabase client
-│   │   └── types/              # TypeScript definitions
-│   ├── next.config.ts          # Image optimization, CSP, Security headers
-│   └── package.json
-├── backend/                    # Rust API
-│   ├── src/
-│   │   ├── main.rs             # Router setup
-│   │   ├── routes.rs           # All API handlers
-│   │   ├── auth.rs             # JWT verification (ES256/HS256)
-│   │   ├── models.rs           # Data models
-│   │   └── totp.rs             # 2FA TOTP
-│   └── Cargo.toml
-├── supabase/
-│   └── schema.sql              # Database schema + RLS + Triggers
-├── SRS.md                      # Software Requirements Specification
-└── README.md
-```
-
----
-
-## 🔒 Security Features
-
-- **Zero-Trust Architecture** — Frontend read-only, all writes through Backend + Service Role
-- **Row Level Security (RLS)** — ทุกตารางมี RLS policy enforce
-- **2FA (TOTP)** — Admin operations ต้องผ่าน Google Authenticator
-- **JWT ES256** — Asymmetric key verification via JWKS endpoint
-- **CSP Headers** — Content-Security-Policy, X-Frame-Options, X-Content-Type-Options
-- **Audit Logging** — บันทึกทุก admin action พร้อม timestamp และ IP
-- **TOTP Auto-expiry** — รหัส 2FA ลบจาก localStorage อัตโนมัติหลัง 60 วินาที
-- **Stock Guard** — Double-check stock ฝั่ง Backend + Rollback ถ้าสินค้าหมด
-- **Secured API** — `totp_secret` ถูก skip serialization ใน JSON response
-
----
-
-## ⚡ Performance
-
-| Metric | Score |
-|--------|-------|
-| Real Experience Score | **91** |
-| First Contentful Paint | **0.92s** |
-| Largest Contentful Paint | **3.38s** → กำลังลดลง |
-| Interaction to Next Paint | **8ms** |
-| Cumulative Layout Shift | **0.01** |
-| Time to First Byte | **0.06s** |
-
-**เทคนิคที่ใช้:** `next/image` optimization, Payment page restructuring (text-first LCP), Image priority preloading, Shimmer loading skeleton, Cart hydration guard
-
----
-
-## 📝 API Documentation
-
-ดูรายละเอียด API Endpoints ทั้งหมดได้ที่ [SRS.md](./SRS.md#5-api-endpoints)
-
----
-
-## 👤 Author
-
-**Siwakorn Bunde** (siwakon8285)  
-📘 [Facebook](https://www.facebook.com/siwakorn.bunde.2024)
-
----
-
-© 2026 Siwabeetle Shop. All rights reserved.
+- Full system requirements: [../SRS.md](../SRS.md)
+- Production checklist: [../PRODUCTION.md](../PRODUCTION.md)
+- Release checklist: [../RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)

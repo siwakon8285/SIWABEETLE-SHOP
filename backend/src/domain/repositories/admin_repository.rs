@@ -21,12 +21,33 @@ pub struct CreateProductInput<'a> {
     pub additional_info: &'a str,
 }
 
+pub struct ArchiveOrderResult {
+    pub order: Order,
+    pub restocked: bool,
+    pub affected_product_ids: Vec<i32>,
+    pub already_archived: bool,
+}
+
+pub struct ArchiveOrderCommand<'a> {
+    pub admin_id: Uuid,
+    pub order_id: &'a str,
+    pub expected_status: &'a str,
+    pub should_restock: bool,
+    pub archived_status: &'a str,
+    pub reason: &'a str,
+}
+
 #[async_trait]
 pub trait AdminRepository: Send + Sync {
     async fn get_profile(&self, user_id: Uuid) -> Result<Option<Profile>, AppError>;
 
     // Product management
-    async fn update_stock(&self, product_id: i32, stock: i32) -> Result<Option<Product>, AppError>;
+    async fn update_stock(
+        &self,
+        admin_id: Uuid,
+        product_id: i32,
+        stock: i32,
+    ) -> Result<Option<Product>, AppError>;
     async fn create_product(&self, input: CreateProductInput<'_>) -> Result<Product, AppError>;
     async fn update_product_field(
         &self,
@@ -35,9 +56,19 @@ pub trait AdminRepository: Send + Sync {
         value: &str,
     ) -> Result<(), AppError>;
     async fn update_product_price(&self, product_id: i32, price: Decimal) -> Result<(), AppError>;
-    async fn update_product_stock(&self, product_id: i32, stock: i32) -> Result<(), AppError>;
+    async fn update_product_stock(
+        &self,
+        admin_id: Uuid,
+        product_id: i32,
+        stock: i32,
+    ) -> Result<(), AppError>;
     async fn get_product_by_id(&self, product_id: i32) -> Result<Option<Product>, AppError>;
-    async fn delete_product(&self, product_id: i32) -> Result<(), AppError>;
+    async fn archive_product(
+        &self,
+        admin_id: Uuid,
+        product_id: i32,
+        reason: Option<&str>,
+    ) -> Result<(), AppError>;
 
     // Order management
     async fn list_all_orders(&self) -> Result<Vec<Order>, AppError>;
@@ -50,7 +81,11 @@ pub trait AdminRepository: Send + Sync {
         &self,
         user_id: Uuid,
     ) -> Result<Option<OrderDeliverySnapshot>, AppError>;
-    async fn delete_order(&self, admin_id: Uuid, order_id: &str) -> Result<(), AppError>;
+    async fn get_order_for_archive(&self, order_id: &str) -> Result<Option<Order>, AppError>;
+    async fn archive_order(
+        &self,
+        command: ArchiveOrderCommand<'_>,
+    ) -> Result<ArchiveOrderResult, AppError>;
     async fn review_payment_slip(
         &self,
         order_id: &str,
@@ -70,8 +105,10 @@ pub trait AdminRepository: Send + Sync {
         threshold: i32,
         limit: i32,
     ) -> Result<Vec<LowStockProduct>, AppError>;
-    async fn get_action_queue(&self, low_stock_threshold: i32)
-        -> Result<AnalyticsActionQueue, AppError>;
+    async fn get_action_queue(
+        &self,
+        low_stock_threshold: i32,
+    ) -> Result<AnalyticsActionQueue, AppError>;
 
     // Audit logs
     async fn log_action(

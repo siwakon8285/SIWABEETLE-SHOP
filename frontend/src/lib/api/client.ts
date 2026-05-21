@@ -4,7 +4,11 @@
 // ==========================================
 
 import type { ApiResponse } from '@/types';
-import { supabase } from '../supabase';
+import {
+  clearSupabaseAuthStorage,
+  isInvalidRefreshTokenError,
+} from '../supabase-auth';
+import { supabase, supabaseUrl } from '../supabase';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL
   || (process.env.NODE_ENV === 'development' ? 'http://localhost:8080' : undefined);
@@ -37,13 +41,28 @@ function getAdminTotpCode(): string | null {
 }
 
 export async function getAuthHeaders(): Promise<Record<string, string>> {
-  const { data: { session } } = await supabase.auth.getSession();
+  let accessToken: string | undefined;
+  try {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error) {
+      if (isInvalidRefreshTokenError(error)) {
+        clearSupabaseAuthStorage(supabaseUrl);
+      }
+    } else {
+      accessToken = session?.access_token;
+    }
+  } catch (error: unknown) {
+    if (isInvalidRefreshTokenError(error)) {
+      clearSupabaseAuthStorage(supabaseUrl);
+    }
+  }
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
 
-  if (session?.access_token) {
-    headers.Authorization = `Bearer ${session.access_token}`;
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
   }
 
   if (typeof window !== 'undefined') {

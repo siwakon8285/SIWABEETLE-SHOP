@@ -7,12 +7,12 @@ mod state;
 
 pub use state::AppState;
 
-use sqlx::postgres::PgPoolOptions;
 use sqlx::postgres::PgConnectOptions;
+use sqlx::postgres::PgPoolOptions;
 use std::error::Error;
 use std::io;
-use std::str::FromStr;
 use std::net::SocketAddr;
+use std::str::FromStr;
 use std::sync::Arc;
 
 use crate::config::AppConfig;
@@ -46,7 +46,12 @@ async fn run() -> Result<(), Box<dyn Error>> {
 
     // Database connection
     let connect_options = PgConnectOptions::from_str(&config.database_url)
-        .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, format!("Invalid DATABASE_URL: {err}")))?
+        .map_err(|err| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("Invalid DATABASE_URL: {err}"),
+            )
+        })?
         .statement_cache_capacity(0);
 
     let pool = PgPoolOptions::new()
@@ -85,17 +90,18 @@ async fn run() -> Result<(), Box<dyn Error>> {
 
     // Start server
     let addr = SocketAddr::new(
-        config
-            .host
-            .parse()
-            .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, format!("HOST must be a valid IP address: {err}")))?,
+        config.host.parse().map_err(|err| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("HOST must be a valid IP address: {err}"),
+            )
+        })?,
         config.port,
     );
     tracing::info!("🚀 Siwabeetle API running at http://{}", addr);
     tracing::info!("🛡️ Rate limiting active: Global=100/min, Sensitive=20/min per IP");
 
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await?;
+    let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),

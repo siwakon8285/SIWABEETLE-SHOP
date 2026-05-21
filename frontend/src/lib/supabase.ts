@@ -7,7 +7,7 @@ const requirePublicEnv = (key: string, value: string | undefined): string => {
   return value;
 };
 
-const supabaseUrl = requirePublicEnv(
+export const supabaseUrl = requirePublicEnv(
   'NEXT_PUBLIC_SUPABASE_URL',
   process.env.NEXT_PUBLIC_SUPABASE_URL,
 );

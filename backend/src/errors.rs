@@ -33,7 +33,7 @@ impl IntoResponse for AppError {
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "Something went wrong".to_string(),
-                    "INTERNAL_ERROR"
+                    "INTERNAL_ERROR",
                 )
             }
             AppError::Database(err) => {
@@ -42,7 +42,7 @@ impl IntoResponse for AppError {
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "Database operation failed".to_string(),
-                    "DB_ERROR"
+                    "DB_ERROR",
                 )
             }
             AppError::Validation(msg) => (StatusCode::BAD_REQUEST, msg, "VALIDATION_FAILED"),
