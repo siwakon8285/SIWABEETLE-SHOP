@@ -24,6 +24,10 @@ pub struct Order {
     pub snapshot_phone: Option<String>,
     pub snapshot_address: Option<String>,
     pub snapshot_note: Option<String>,
+    pub archived_at: Option<DateTime<Utc>>,
+    pub archived_by: Option<Uuid>,
+    pub archive_reason: Option<String>,
+    pub stock_restored_at: Option<DateTime<Utc>>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
 }

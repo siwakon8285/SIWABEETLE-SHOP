@@ -1,10 +1,10 @@
+use crate::domain::entities::delivery::DeliveryInfo;
+use crate::domain::repositories::delivery_repository::{DeliveryRepository, DeliveryUpsertData};
+use crate::errors::AppError;
 use async_trait::async_trait;
 use sqlx::PgPool;
 use std::sync::Arc;
 use uuid::Uuid;
-use crate::domain::entities::delivery::DeliveryInfo;
-use crate::domain::repositories::delivery_repository::{DeliveryRepository, DeliveryUpsertData};
-use crate::errors::AppError;
 
 pub struct DeliveryDb {
     pool: Arc<PgPool>,
@@ -24,12 +24,12 @@ impl DeliveryRepository for DeliveryDb {
              FROM delivery_info
              WHERE user_id = $1
              ORDER BY is_default DESC, updated_at DESC NULLS LAST, id DESC
-             LIMIT 1"
+             LIMIT 1",
         )
         .bind(user_id)
         .fetch_optional(&*self.pool)
         .await?;
-        
+
         Ok(info)
     }
 
@@ -38,7 +38,7 @@ impl DeliveryRepository for DeliveryDb {
             "SELECT *
              FROM delivery_info
              WHERE user_id = $1
-             ORDER BY is_default DESC, updated_at DESC NULLS LAST, id DESC"
+             ORDER BY is_default DESC, updated_at DESC NULLS LAST, id DESC",
         )
         .bind(user_id)
         .fetch_all(&*self.pool)
@@ -47,7 +47,11 @@ impl DeliveryRepository for DeliveryDb {
         Ok(addresses)
     }
 
-    async fn upsert(&self, user_id: Uuid, data: DeliveryUpsertData) -> Result<DeliveryInfo, AppError> {
+    async fn upsert(
+        &self,
+        user_id: Uuid,
+        data: DeliveryUpsertData,
+    ) -> Result<DeliveryInfo, AppError> {
         let mut tx = self.pool.begin().await?;
         let address_count: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM delivery_info WHERE user_id = $1")
@@ -74,7 +78,7 @@ impl DeliveryRepository for DeliveryDb {
                      is_default = $8,
                      updated_at = NOW()
                  WHERE id = $1 AND user_id = $2
-                 RETURNING *"
+                 RETURNING *",
             )
             .bind(id)
             .bind(user_id)
@@ -119,17 +123,19 @@ impl DeliveryRepository for DeliveryDb {
                      SELECT 1
                      FROM delivery_info
                      WHERE user_id = $1 AND is_default = true
-                 )"
+                 )",
             )
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
 
-            info = sqlx::query_as::<_, DeliveryInfo>("SELECT * FROM delivery_info WHERE id = $1 AND user_id = $2")
-                .bind(info.id)
-                .bind(user_id)
-                .fetch_one(&mut *tx)
-                .await?;
+            info = sqlx::query_as::<_, DeliveryInfo>(
+                "SELECT * FROM delivery_info WHERE id = $1 AND user_id = $2",
+            )
+            .bind(info.id)
+            .bind(user_id)
+            .fetch_one(&mut *tx)
+            .await?;
         }
 
         tx.commit().await?;
@@ -139,13 +145,12 @@ impl DeliveryRepository for DeliveryDb {
 
     async fn set_default(&self, user_id: Uuid, delivery_id: i32) -> Result<DeliveryInfo, AppError> {
         let mut tx = self.pool.begin().await?;
-        let exists: Option<i32> = sqlx::query_scalar(
-            "SELECT id FROM delivery_info WHERE id = $1 AND user_id = $2"
-        )
-        .bind(delivery_id)
-        .bind(user_id)
-        .fetch_optional(&mut *tx)
-        .await?;
+        let exists: Option<i32> =
+            sqlx::query_scalar("SELECT id FROM delivery_info WHERE id = $1 AND user_id = $2")
+                .bind(delivery_id)
+                .bind(user_id)
+                .fetch_optional(&mut *tx)
+                .await?;
 
         if exists.is_none() {
             return Err(AppError::NotFound("ไม่พบที่อยู่จัดส่งนี้".to_string()));
@@ -160,7 +165,7 @@ impl DeliveryRepository for DeliveryDb {
             "UPDATE delivery_info
              SET is_default = true, updated_at = NOW()
              WHERE id = $1 AND user_id = $2
-             RETURNING *"
+             RETURNING *",
         )
         .bind(delivery_id)
         .bind(user_id)
@@ -176,7 +181,7 @@ impl DeliveryRepository for DeliveryDb {
         let deleted_default: Option<bool> = sqlx::query_scalar(
             "DELETE FROM delivery_info
              WHERE id = $1 AND user_id = $2
-             RETURNING is_default"
+             RETURNING is_default",
         )
         .bind(delivery_id)
         .bind(user_id)
@@ -197,7 +202,7 @@ impl DeliveryRepository for DeliveryDb {
                      WHERE user_id = $1
                      ORDER BY updated_at DESC NULLS LAST, id DESC
                      LIMIT 1
-                 )"
+                 )",
             )
             .bind(user_id)
             .execute(&mut *tx)

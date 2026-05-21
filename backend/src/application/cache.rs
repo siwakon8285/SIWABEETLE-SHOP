@@ -1,12 +1,9 @@
+use crate::errors::AppError;
 use redis::{aio::ConnectionManager, AsyncCommands};
 use serde::{de::DeserializeOwned, Serialize};
-use crate::errors::AppError;
 
 /// ดึงข้อมูลจาก Cache ถ้าไม่มีค่อย query DB
-pub async fn get_cached<T>(
-    redis: &Option<ConnectionManager>,
-    key: &str,
-) -> Option<T>
+pub async fn get_cached<T>(redis: &Option<ConnectionManager>, key: &str) -> Option<T>
 where
     T: DeserializeOwned,
 {
@@ -33,9 +30,8 @@ where
 
     let serialized = serde_json::to_string(value)
         .map_err(|_| AppError::Internal("Cache serialization failed".into()))?;
-    
-    conn
-        .set_ex(key, serialized, ttl_seconds)
+
+    conn.set_ex(key, serialized, ttl_seconds)
         .await
         .map_err(|e| {
             tracing::warn!("Cache set failed (non-fatal): {}", e);
@@ -44,10 +40,7 @@ where
 }
 
 /// ลบ Cache key
-pub async fn invalidate(
-    redis: &Option<ConnectionManager>,
-    keys: &[&str],
-) {
+pub async fn invalidate(redis: &Option<ConnectionManager>, keys: &[&str]) {
     let Some(redis) = redis.as_ref() else {
         return; // No Redis — nothing to invalidate
     };

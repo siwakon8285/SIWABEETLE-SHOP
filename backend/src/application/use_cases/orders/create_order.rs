@@ -501,6 +501,9 @@ mod tests {
             is_new: None,
             is_bestseller: None,
             gallery_images: None,
+            archived_at: None,
+            archived_by: None,
+            archive_reason: None,
             created_at: None,
             updated_at: None,
         }
@@ -542,6 +545,10 @@ mod tests {
             snapshot_phone: None,
             snapshot_address: None,
             snapshot_note: None,
+            archived_at: None,
+            archived_by: None,
+            archive_reason: None,
+            stock_restored_at: None,
             created_at: None,
             updated_at: None,
         }

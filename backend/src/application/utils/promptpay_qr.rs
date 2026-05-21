@@ -58,16 +58,16 @@ pub fn generate_payload(phone: &str, amount: f64) -> String {
 
     // Build payload without CRC
     let mut payload = String::new();
-    payload.push_str(&tlv("00", "01"));          // Payload Format Indicator
-    payload.push_str(&tlv("01", "12"));          // Point of Initiation (12 = dynamic QR)
-    payload.push_str(&merchant_info);            // Merchant Account Info (Tag 29)
-    payload.push_str(&tlv("53", "764"));         // Transaction Currency (764 = THB)
+    payload.push_str(&tlv("00", "01")); // Payload Format Indicator
+    payload.push_str(&tlv("01", "12")); // Point of Initiation (12 = dynamic QR)
+    payload.push_str(&merchant_info); // Merchant Account Info (Tag 29)
+    payload.push_str(&tlv("53", "764")); // Transaction Currency (764 = THB)
 
     // Transaction Amount (Tag 54) — format with 2 decimal places
     let amount_str = format!("{:.2}", amount);
     payload.push_str(&tlv("54", &amount_str));
 
-    payload.push_str(&tlv("58", "TH"));          // Country Code
+    payload.push_str(&tlv("58", "TH")); // Country Code
 
     // CRC is calculated over the entire payload including "6304"
     payload.push_str("6304");
@@ -135,8 +135,9 @@ mod tests {
         let payload = generate_payload("0812345678", 100.00);
 
         // Verify the exact prefix before CRC
-        let expected_prefix = "00020101021229370016A0000006770101110113006681234567853037645406100.005802TH6304";
-        
+        let expected_prefix =
+            "00020101021229370016A0000006770101110113006681234567853037645406100.005802TH6304";
+
         assert!(payload.starts_with(expected_prefix));
 
         println!("Generated payload: {}", payload);

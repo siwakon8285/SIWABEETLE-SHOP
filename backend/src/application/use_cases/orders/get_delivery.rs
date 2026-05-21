@@ -1,7 +1,7 @@
-use uuid::Uuid;
 use crate::domain::entities::delivery::DeliveryInfo;
 use crate::domain::repositories::delivery_repository::DeliveryRepository;
 use crate::errors::AppError;
+use uuid::Uuid;
 
 pub struct GetDeliveryUseCase<R: DeliveryRepository> {
     repository: R,

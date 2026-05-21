@@ -6,7 +6,9 @@ use crate::domain::entities::audit_log::AuditLog;
 use crate::domain::entities::order::{Order, OrderItem};
 use crate::domain::entities::product::Product;
 use crate::domain::entities::profile::Profile;
-use crate::domain::repositories::admin_repository::{AdminRepository, CreateProductInput};
+use crate::domain::repositories::admin_repository::{
+    AdminRepository, ArchiveOrderCommand, ArchiveOrderResult, CreateProductInput,
+};
 use crate::errors::AppError;
 use async_trait::async_trait;
 use rust_decimal::Decimal;
@@ -22,6 +24,56 @@ impl AdminDb {
     pub fn new(pool: Arc<PgPool>) -> Self {
         Self { pool }
     }
+
+    async fn set_product_stock_with_movement(
+        &self,
+        admin_id: Uuid,
+        product_id: i32,
+        stock: i32,
+    ) -> Result<Option<Product>, AppError> {
+        let mut tx = self.pool.begin().await?;
+        let current_stock = sqlx::query_scalar::<_, i32>(
+            "SELECT stock
+                 FROM products
+                 WHERE id = $1 AND archived_at IS NULL
+                 FOR UPDATE",
+        )
+        .bind(product_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let Some(current_stock) = current_stock else {
+            tx.rollback().await.ok();
+            return Ok(None);
+        };
+
+        let product = sqlx::query_as::<_, Product>(
+            "UPDATE products
+             SET stock = $1
+             WHERE id = $2 AND archived_at IS NULL
+             RETURNING *",
+        )
+        .bind(stock)
+        .bind(product_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+        let delta = stock - current_stock;
+        if delta != 0 {
+            sqlx::query(
+                "INSERT INTO stock_movements (product_id, delta, reason, actor_id)
+                 VALUES ($1, $2, 'admin_manual', $3)",
+            )
+            .bind(product_id)
+            .bind(delta)
+            .bind(admin_id)
+            .execute(&mut *tx)
+            .await?;
+        }
+
+        tx.commit().await?;
+        Ok(Some(product))
+    }
 }
 
 const REVENUE_STATUSES: [&str; 5] = ["paid", "confirmed", "preparing", "shipped", "delivered"];
@@ -36,15 +88,14 @@ impl AdminRepository for AdminDb {
         Ok(profile)
     }
 
-    async fn update_stock(&self, product_id: i32, stock: i32) -> Result<Option<Product>, AppError> {
-        let product = sqlx::query_as::<_, Product>(
-            "UPDATE products SET stock = $1 WHERE id = $2 RETURNING *",
-        )
-        .bind(stock)
-        .bind(product_id)
-        .fetch_optional(&*self.pool)
-        .await?;
-        Ok(product)
+    async fn update_stock(
+        &self,
+        admin_id: Uuid,
+        product_id: i32,
+        stock: i32,
+    ) -> Result<Option<Product>, AppError> {
+        self.set_product_stock_with_movement(admin_id, product_id, stock)
+            .await
     }
 
     async fn create_product(&self, input: CreateProductInput<'_>) -> Result<Product, AppError> {
@@ -83,7 +134,10 @@ impl AdminRepository for AdminDb {
             return Err(AppError::BadRequest(format!("Invalid field: {}", field)));
         }
 
-        let query = format!("UPDATE products SET {} = $1 WHERE id = $2", field);
+        let query = format!(
+            "UPDATE products SET {} = $1 WHERE id = $2 AND archived_at IS NULL",
+            field
+        );
         sqlx::query(&query)
             .bind(value)
             .bind(product_id)
@@ -93,7 +147,7 @@ impl AdminRepository for AdminDb {
     }
 
     async fn update_product_price(&self, product_id: i32, price: Decimal) -> Result<(), AppError> {
-        sqlx::query("UPDATE products SET price = $1 WHERE id = $2")
+        sqlx::query("UPDATE products SET price = $1 WHERE id = $2 AND archived_at IS NULL")
             .bind(price)
             .bind(product_id)
             .execute(&*self.pool)
@@ -101,35 +155,64 @@ impl AdminRepository for AdminDb {
         Ok(())
     }
 
-    async fn update_product_stock(&self, product_id: i32, stock: i32) -> Result<(), AppError> {
-        sqlx::query("UPDATE products SET stock = $1 WHERE id = $2")
-            .bind(stock)
-            .bind(product_id)
-            .execute(&*self.pool)
-            .await?;
+    async fn update_product_stock(
+        &self,
+        admin_id: Uuid,
+        product_id: i32,
+        stock: i32,
+    ) -> Result<(), AppError> {
+        self.set_product_stock_with_movement(admin_id, product_id, stock)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Product not found".to_string()))?;
         Ok(())
     }
 
     async fn get_product_by_id(&self, product_id: i32) -> Result<Option<Product>, AppError> {
-        let product = sqlx::query_as::<_, Product>("SELECT * FROM products WHERE id = $1")
-            .bind(product_id)
-            .fetch_optional(&*self.pool)
-            .await?;
+        let product = sqlx::query_as::<_, Product>(
+            "SELECT *
+             FROM products
+             WHERE id = $1 AND archived_at IS NULL",
+        )
+        .bind(product_id)
+        .fetch_optional(&*self.pool)
+        .await?;
         Ok(product)
     }
 
-    async fn delete_product(&self, product_id: i32) -> Result<(), AppError> {
-        sqlx::query("DELETE FROM products WHERE id = $1")
-            .bind(product_id)
-            .execute(&*self.pool)
-            .await?;
+    async fn archive_product(
+        &self,
+        admin_id: Uuid,
+        product_id: i32,
+        reason: Option<&str>,
+    ) -> Result<(), AppError> {
+        let archived = sqlx::query_scalar::<_, i32>(
+            "UPDATE products
+             SET archived_at = COALESCE(archived_at, NOW()),
+                 archived_by = COALESCE(archived_by, $1),
+                 archive_reason = COALESCE(archive_reason, $3),
+                 updated_at = NOW()
+             WHERE id = $2
+             RETURNING id",
+        )
+        .bind(admin_id)
+        .bind(product_id)
+        .bind(reason.unwrap_or("admin_archive"))
+        .fetch_optional(&*self.pool)
+        .await?;
+
+        if archived.is_none() {
+            return Err(AppError::NotFound("Product not found".to_string()));
+        }
+
         Ok(())
     }
 
     async fn list_all_orders(&self) -> Result<Vec<Order>, AppError> {
         let orders = sqlx::query_as::<_, Order>(
-            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at
-             FROM orders ORDER BY created_at DESC"
+            "SELECT *
+             FROM orders
+             WHERE archived_at IS NULL
+             ORDER BY created_at DESC",
         )
         .fetch_all(&*self.pool)
         .await?;
@@ -137,28 +220,36 @@ impl AdminRepository for AdminDb {
     }
 
     async fn update_order_status(&self, order_id: &str, status: &str) -> Result<(), AppError> {
-        sqlx::query("UPDATE orders SET status = $1, updated_at = NOW() WHERE order_id = $2")
-            .bind(status)
-            .bind(order_id)
-            .execute(&*self.pool)
-            .await?;
+        sqlx::query(
+            "UPDATE orders
+             SET status = $1, updated_at = NOW()
+             WHERE order_id = $2 AND archived_at IS NULL",
+        )
+        .bind(status)
+        .bind(order_id)
+        .execute(&*self.pool)
+        .await?;
         Ok(())
     }
 
     async fn update_order_tracking(&self, order_id: &str, tracking: &str) -> Result<(), AppError> {
         sqlx::query(
-            "UPDATE orders SET tracking_number = NULLIF($1, ''), updated_at = NOW() WHERE order_id = $2",
+            "UPDATE orders
+             SET tracking_number = NULLIF($1, ''), updated_at = NOW()
+             WHERE order_id = $2 AND archived_at IS NULL",
         )
-            .bind(tracking)
-            .bind(order_id)
-            .execute(&*self.pool)
-            .await?;
+        .bind(tracking)
+        .bind(order_id)
+        .execute(&*self.pool)
+        .await?;
         Ok(())
     }
 
     async fn update_order_carrier(&self, order_id: &str, carrier: &str) -> Result<(), AppError> {
         sqlx::query(
-            "UPDATE orders SET carrier = NULLIF($1, ''), updated_at = NOW() WHERE order_id = $2",
+            "UPDATE orders
+             SET carrier = NULLIF($1, ''), updated_at = NOW()
+             WHERE order_id = $2 AND archived_at IS NULL",
         )
         .bind(carrier)
         .bind(order_id)
@@ -168,6 +259,16 @@ impl AdminRepository for AdminDb {
     }
 
     async fn get_order_by_order_id(&self, order_id: &str) -> Result<Option<Order>, AppError> {
+        let order = sqlx::query_as::<_, Order>(
+            "SELECT * FROM orders WHERE order_id = $1 AND archived_at IS NULL",
+        )
+        .bind(order_id)
+        .fetch_optional(&*self.pool)
+        .await?;
+        Ok(order)
+    }
+
+    async fn get_order_for_archive(&self, order_id: &str) -> Result<Option<Order>, AppError> {
         let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1")
             .bind(order_id)
             .fetch_optional(&*self.pool)
@@ -203,63 +304,130 @@ impl AdminRepository for AdminDb {
         )
     }
 
-    async fn delete_order(&self, admin_id: Uuid, order_id: &str) -> Result<(), AppError> {
-        let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1")
-            .bind(order_id)
-            .fetch_optional(&*self.pool)
-            .await?
-            .ok_or_else(|| AppError::NotFound("Order not found".to_string()))?;
-
-        let should_restock = matches!(
-            order.status.as_str(),
-            "pending_payment" | "pending_confirmation" | "confirmed" | "preparing"
-        );
-
+    async fn archive_order(
+        &self,
+        command: ArchiveOrderCommand<'_>,
+    ) -> Result<ArchiveOrderResult, AppError> {
         let mut tx = self.pool.begin().await?;
 
-        if should_restock {
-            sqlx::query(
-                "UPDATE products p
-                 SET stock = p.stock + restock.total_qty
-                 FROM (
-                     SELECT product_id, SUM(quantity)::int AS total_qty
-                     FROM order_items
-                     WHERE order_id = $1 AND product_id IS NOT NULL
-                     GROUP BY product_id
-                 ) restock
-                 WHERE p.id = restock.product_id",
+        let order =
+            sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE order_id = $1 FOR UPDATE")
+                .bind(command.order_id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .ok_or_else(|| AppError::NotFound("Order not found".to_string()))?;
+
+        if order.archived_at.is_some() {
+            tx.rollback().await.ok();
+            return Ok(ArchiveOrderResult {
+                order,
+                restocked: false,
+                affected_product_ids: Vec::new(),
+                already_archived: true,
+            });
+        }
+
+        if order.status != command.expected_status {
+            tx.rollback().await.ok();
+            return Err(AppError::Conflict(
+                "Order changed while archiving; please retry".to_string(),
+            ));
+        }
+
+        if command.should_restock && order.stock_restored_at.is_some() {
+            tx.rollback().await.ok();
+            return Err(AppError::Conflict(
+                "Order stock was already restored; please retry".to_string(),
+            ));
+        }
+
+        let restock_items: Vec<(i32, i32)> = if command.should_restock {
+            sqlx::query_as::<_, (i32, i32)>(
+                "SELECT product_id, SUM(quantity)::int AS total_qty
+                 FROM order_items
+                 WHERE order_id = $1 AND product_id IS NOT NULL
+                 GROUP BY product_id",
             )
             .bind(order.id)
+            .fetch_all(&mut *tx)
+            .await?
+        } else {
+            Vec::new()
+        };
+
+        for (product_id, quantity) in &restock_items {
+            sqlx::query(
+                "UPDATE products
+                 SET stock = stock + $1
+                 WHERE id = $2",
+            )
+            .bind(quantity)
+            .bind(product_id)
+            .execute(&mut *tx)
+            .await?;
+
+            sqlx::query(
+                "INSERT INTO stock_movements (product_id, delta, reason, order_id, actor_id)
+                 VALUES ($1, $2, 'cancel', $3, $4)",
+            )
+            .bind(product_id)
+            .bind(quantity)
+            .bind(order.id)
+            .bind(command.admin_id)
             .execute(&mut *tx)
             .await?;
         }
 
-        sqlx::query("DELETE FROM order_items WHERE order_id = $1")
-            .bind(order.id)
-            .execute(&mut *tx)
-            .await?;
+        let archived_order = sqlx::query_as::<_, Order>(
+            "UPDATE orders
+             SET status = $1,
+                 archived_at = NOW(),
+                 archived_by = $2,
+                 archive_reason = $3,
+                 stock_restored_at = CASE
+                     WHEN $4 THEN COALESCE(stock_restored_at, NOW())
+                     ELSE stock_restored_at
+                 END,
+                 updated_at = NOW()
+             WHERE id = $5
+             RETURNING *",
+        )
+        .bind(command.archived_status)
+        .bind(command.admin_id)
+        .bind(command.reason)
+        .bind(command.should_restock)
+        .bind(order.id)
+        .fetch_one(&mut *tx)
+        .await?;
 
-        sqlx::query("DELETE FROM orders WHERE id = $1")
-            .bind(order.id)
-            .execute(&mut *tx)
-            .await?;
+        let affected_product_ids = restock_items
+            .iter()
+            .map(|(product_id, _)| *product_id)
+            .collect::<Vec<_>>();
+
+        sqlx::query(
+            "INSERT INTO audit_logs (admin_id, action, target_type, target_id, details)
+             VALUES ($1, 'archive_order', 'order', $2, $3)",
+        )
+        .bind(command.admin_id)
+        .bind(command.order_id)
+        .bind(serde_json::json!({
+            "status_at_archive": order.status,
+            "archived_status": archived_order.status,
+            "restocked": command.should_restock,
+            "affected_product_ids": affected_product_ids,
+        }))
+        .execute(&mut *tx)
+        .await?;
 
         tx.commit().await?;
 
-        self.log_action(
-            admin_id,
-            "delete_order",
-            "order",
-            order_id,
-            serde_json::json!({
-                "status_at_deletion": order.status,
-                "total": order.total,
-                "restocked": should_restock
-            }),
-        )
-        .await?;
-
-        Ok(())
+        Ok(ArchiveOrderResult {
+            order: archived_order,
+            restocked: command.should_restock,
+            affected_product_ids,
+            already_archived: false,
+        })
     }
 
     async fn review_payment_slip(
@@ -275,8 +443,8 @@ impl AdminRepository for AdminDb {
                      paid_at = COALESCE(paid_at, NOW()),
                      payment_rejection_reason = NULL,
                      updated_at = NOW()
-                 WHERE order_id = $1
-                 RETURNING id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at"
+                 WHERE order_id = $1 AND archived_at IS NULL
+                 RETURNING *",
             )
             .bind(order_id)
             .fetch_one(&*self.pool)
@@ -287,8 +455,8 @@ impl AdminRepository for AdminDb {
                  SET status = 'pending_payment',
                      payment_rejection_reason = $2,
                      updated_at = NOW()
-                 WHERE order_id = $1
-                 RETURNING id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at"
+                 WHERE order_id = $1 AND archived_at IS NULL
+                 RETURNING *",
             )
             .bind(order_id)
             .bind(rejection_reason)
@@ -304,11 +472,12 @@ impl AdminRepository for AdminDb {
             "SELECT
                 COUNT(*)::bigint,
                 COALESCE(SUM(total) FILTER (WHERE status = ANY($1)), 0)
-             FROM orders",
+             FROM orders
+             WHERE archived_at IS NULL",
         )
         .bind(&REVENUE_STATUSES[..])
-                .fetch_one(&*self.pool)
-                .await?;
+        .fetch_one(&*self.pool)
+        .await?;
         Ok(row)
     }
 
@@ -318,7 +487,8 @@ impl AdminRepository for AdminDb {
                 COUNT(*)::bigint,
                 COALESCE(SUM(total) FILTER (WHERE status = ANY($2)), 0)
              FROM orders
-             WHERE created_at::date = $1::date"
+             WHERE archived_at IS NULL
+               AND created_at::date = $1::date",
         )
         .bind(today)
         .bind(&REVENUE_STATUSES[..])
@@ -333,7 +503,8 @@ impl AdminRepository for AdminDb {
                 COUNT(*)::bigint,
                 COALESCE(SUM(total) FILTER (WHERE status = ANY($2)), 0)
              FROM orders
-             WHERE to_char(created_at, 'YYYY-MM') = $1"
+             WHERE archived_at IS NULL
+               AND to_char(created_at, 'YYYY-MM') = $1",
         )
         .bind(month)
         .bind(&REVENUE_STATUSES[..])
@@ -347,7 +518,8 @@ impl AdminRepository for AdminDb {
             "SELECT oi.product_name, SUM(oi.quantity)::bigint as qty, SUM(oi.subtotal) as revenue
              FROM order_items oi
              INNER JOIN orders o ON o.id = oi.order_id
-             WHERE o.status = ANY($2)
+             WHERE o.archived_at IS NULL
+               AND o.status = ANY($2)
              GROUP BY oi.product_name
              ORDER BY qty DESC
              LIMIT $1",
@@ -375,6 +547,7 @@ impl AdminRepository for AdminDb {
                 INTERVAL '1 day'
              ) AS day
              LEFT JOIN orders o ON o.created_at::date = day::date
+                AND o.archived_at IS NULL
              GROUP BY day
              ORDER BY day",
         )
@@ -397,6 +570,7 @@ impl AdminRepository for AdminDb {
         let rows: Vec<(String, i64)> = sqlx::query_as::<_, (String, i64)>(
             "SELECT status, COUNT(*)::bigint
              FROM orders
+             WHERE archived_at IS NULL
              GROUP BY status
              ORDER BY COUNT(*) DESC, status ASC",
         )
@@ -418,7 +592,7 @@ impl AdminRepository for AdminDb {
             sqlx::query_as::<_, (i32, String, String, i32)>(
                 "SELECT id, name, category, stock
                  FROM products
-                 WHERE stock <= $1
+                 WHERE stock <= $1 AND archived_at IS NULL
                  ORDER BY stock ASC, name ASC
                  LIMIT $2",
             )
@@ -447,13 +621,16 @@ impl AdminRepository for AdminDb {
                 COUNT(*) FILTER (WHERE status = 'pending_payment')::bigint,
                 COUNT(*) FILTER (WHERE status = 'pending_confirmation')::bigint,
                 COUNT(*) FILTER (WHERE status = 'preparing')::bigint
-             FROM orders",
+             FROM orders
+             WHERE archived_at IS NULL",
         )
         .fetch_one(&*self.pool)
         .await?;
 
         let low_stock: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*)::bigint FROM products WHERE stock <= $1",
+            "SELECT COUNT(*)::bigint
+                 FROM products
+                 WHERE stock <= $1 AND archived_at IS NULL",
         )
         .bind(low_stock_threshold)
         .fetch_one(&*self.pool)

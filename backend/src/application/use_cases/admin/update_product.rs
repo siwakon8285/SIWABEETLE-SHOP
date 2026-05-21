@@ -64,7 +64,9 @@ impl<R: AdminRepository> UpdateProductUseCase<R> {
             let stock = i32::try_from(stock)
                 .map_err(|_| AppError::BadRequest("Stock is too high".to_string()))?;
             validate_stock(stock)?;
-            self.repo.update_product_stock(product_id, stock).await?;
+            self.repo
+                .update_product_stock(admin_id, product_id, stock)
+                .await?;
         }
         if let Some(value) = updates.get("description") {
             let desc = value.as_str().ok_or_else(|| {

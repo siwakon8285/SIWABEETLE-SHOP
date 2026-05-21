@@ -1,15 +1,4 @@
-use axum::{
-    extract::{Path, State},
-    Json,
-};
-use std::sync::Arc;
 use crate::{
-    state::AppState,
-    errors::AppError,
-    infrastructure::http::middleware::auth::AuthUser,
-    domain::entities::delivery::DeliveryInfo,
-    infrastructure::http::schemas::{ApiResponse, UpsertDeliveryRequest},
-    infrastructure::database::delivery_db::DeliveryDb,
     application::use_cases::orders::{
         delete_delivery::DeleteDeliveryUseCase,
         get_delivery::GetDeliveryUseCase,
@@ -17,7 +6,18 @@ use crate::{
         set_default_delivery::SetDefaultDeliveryUseCase,
         upsert_delivery::{UpsertDeliveryCommand, UpsertDeliveryUseCase},
     },
+    domain::entities::delivery::DeliveryInfo,
+    errors::AppError,
+    infrastructure::database::delivery_db::DeliveryDb,
+    infrastructure::http::middleware::auth::AuthUser,
+    infrastructure::http::schemas::{ApiResponse, UpsertDeliveryRequest},
+    state::AppState,
 };
+use axum::{
+    extract::{Path, State},
+    Json,
+};
+use std::sync::Arc;
 
 /// GET /api/v1/delivery
 pub async fn get_delivery_info(

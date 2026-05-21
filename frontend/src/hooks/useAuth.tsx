@@ -1,7 +1,11 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseUrl } from '@/lib/supabase';
+import {
+  clearSupabaseAuthStorage,
+  isInvalidRefreshTokenError,
+} from '@/lib/supabase-auth';
 import { admin2FALogout } from '@/lib/api';
 import type { Profile } from '@/types';
 import type { User, Session } from '@supabase/supabase-js';
@@ -39,11 +43,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Guard against concurrent refreshProfile calls
   const isRefreshingRef = useRef(false);
 
+  const clearAuthState = useCallback(() => {
+    clearSupabaseAuthStorage(supabaseUrl);
+    prevUserIdRef.current = null;
+    setSession(null);
+    setUser(null);
+    setProfile(null);
+  }, []);
+
   const refreshProfile = useCallback(async () => {
     if (isRefreshingRef.current) return;
     isRefreshingRef.current = true;
     try {
-      const { data: { user: currentUser } } = await supabase.auth.getUser();
+      const { data: { user: currentUser }, error } = await supabase.auth.getUser();
+      if (error) {
+        if (isInvalidRefreshTokenError(error)) {
+          clearAuthState();
+        } else {
+          console.error('Profile auth lookup error:', error);
+          setProfile(null);
+        }
+        return;
+      }
       if (!currentUser) { setProfile(null); return; }
 
       // Fetch profile using the backend API
@@ -56,13 +77,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setProfile(profileData);
       }
-    } catch (err) {
+    } catch (err: unknown) {
+      if (isInvalidRefreshTokenError(err)) {
+        clearAuthState();
+        return;
+      }
       console.error('Profile refresh error:', err);
       setProfile(null);
     } finally {
       isRefreshingRef.current = false;
     }
-  }, []);
+  }, [clearAuthState]);
 
   const updateAvatar = async (base64: string): Promise<boolean> => {
     if (!user) return false;
@@ -91,11 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session }, error }) => {
       if (error) {
-        // Invalid or expired refresh token — clear session silently
-        supabase.auth.signOut().catch(() => {});
-        setSession(null);
-        setUser(null);
-        setProfile(null);
+        clearAuthState();
         setLoading(false);
         return;
       }
@@ -109,12 +130,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshProfile();
       }
       setLoading(false);
-    }).catch((err) => {
-      console.warn('Failed to get session:', err);
-      supabase.auth.signOut().catch(() => {});
-      setSession(null);
-      setUser(null);
-      setProfile(null);
+    }).catch((err: unknown) => {
+      if (!isInvalidRefreshTokenError(err)) {
+        console.warn('Failed to get session:', err);
+      }
+      clearAuthState();
       setLoading(false);
     });
 
@@ -122,18 +142,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       // Handle invalid refresh token gracefully
       if (event === 'TOKEN_REFRESHED' && !session) {
-        console.warn('Token refresh failed, signing out.');
-        supabase.auth.signOut().catch(() => {});
-        setSession(null);
-        setUser(null);
-        setProfile(null);
+        clearAuthState();
         return;
       }
 
       if (event === 'SIGNED_OUT') {
-        setSession(null);
-        setUser(null);
-        setProfile(null);
+        clearAuthState();
         return;
       }
 
@@ -204,10 +218,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.error('Failed to logout 2FA session', e);
       }
     }
-    await supabase.auth.signOut();
-    setUser(null);
-    setProfile(null);
-    setSession(null);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error && !isInvalidRefreshTokenError(error)) {
+        console.error('Failed to sign out', error);
+      }
+    } catch (error: unknown) {
+      if (!isInvalidRefreshTokenError(error)) {
+        console.error('Failed to sign out', error);
+      }
+    }
+    clearAuthState();
   };
 
   const contextValue = {

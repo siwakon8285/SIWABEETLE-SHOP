@@ -1,3 +1,5 @@
+use crate::errors::AppError;
+use crate::state::AppState;
 use axum::{
     extract::{ConnectInfo, State},
     http::{Request, StatusCode},
@@ -6,14 +8,21 @@ use axum::{
 };
 use dashmap::DashMap;
 use governor::{Quota, RateLimiter};
-use std::{net::SocketAddr, num::NonZeroU32, sync::Arc, time::Duration};
 use redis::AsyncCommands;
-use crate::errors::AppError;
-use crate::state::AppState;
+use std::{net::SocketAddr, num::NonZeroU32, sync::Arc, time::Duration};
 
 /// Per-IP rate limiter store (Fallback when Redis is down/unavailable)
 pub struct RateLimitStore {
-    limiters: DashMap<String, Arc<RateLimiter<governor::state::NotKeyed, governor::state::InMemoryState, governor::clock::DefaultClock>>>,
+    limiters: DashMap<
+        String,
+        Arc<
+            RateLimiter<
+                governor::state::NotKeyed,
+                governor::state::InMemoryState,
+                governor::clock::DefaultClock,
+            >,
+        >,
+    >,
     quota: Quota,
 }
 
@@ -33,7 +42,8 @@ impl RateLimitStore {
     }
 
     fn check_rate_limit(&self, ip: &str) -> bool {
-        let limiter = self.limiters
+        let limiter = self
+            .limiters
             .entry(ip.to_string())
             .or_insert_with(|| Arc::new(RateLimiter::direct(self.quota)));
 
@@ -53,11 +63,13 @@ async fn check_redis_rate_limit(
     let mut conn = redis_manager.clone();
     let minute = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|err| AppError::Internal(format!("System clock error during rate limiting: {err}")))?
+        .map_err(|err| {
+            AppError::Internal(format!("System clock error during rate limiting: {err}"))
+        })?
         .as_secs()
         / 60;
     let key = format!("ratelimit:{}:{}:{}", limit_kind, ip, minute);
-    
+
     let count: u64 = match conn.incr(&key, 1).await {
         Ok(value) => value,
         Err(err) => {
@@ -66,9 +78,12 @@ async fn check_redis_rate_limit(
         }
     };
     if count == 1 {
-        conn.expire::<_, ()>(&key, 60)
-            .await
-            .map_err(|err| AppError::Internal(format!("Failed to set Redis rate-limit TTL for {}: {}", key, err)))?;
+        conn.expire::<_, ()>(&key, 60).await.map_err(|err| {
+            AppError::Internal(format!(
+                "Failed to set Redis rate-limit TTL for {}: {}",
+                key, err
+            ))
+        })?;
     }
     Ok(Some(count <= limit))
 }
@@ -100,7 +115,10 @@ pub async fn global_rate_limit(
     // Lazy-init global store (Fallback)
     static STORE: std::sync::OnceLock<RateLimitStore> = std::sync::OnceLock::new();
     let store = STORE.get_or_init(|| {
-        tracing::info!("🛡️ Global rate limiter initialized (Memory Fallback): {} req/min/IP", limit);
+        tracing::info!(
+            "🛡️ Global rate limiter initialized (Memory Fallback): {} req/min/IP",
+            limit
+        );
         RateLimitStore::new(limit as u32)
     });
 
@@ -139,7 +157,10 @@ pub async fn strict_rate_limit(
     // Lazy-init strict store (Fallback)
     static STORE: std::sync::OnceLock<RateLimitStore> = std::sync::OnceLock::new();
     let store = STORE.get_or_init(|| {
-        tracing::info!("🛡️ Strict rate limiter initialized (Memory Fallback): {} req/min/IP", limit);
+        tracing::info!(
+            "🛡️ Strict rate limiter initialized (Memory Fallback): {} req/min/IP",
+            limit
+        );
         RateLimitStore::new(limit as u32)
     });
 

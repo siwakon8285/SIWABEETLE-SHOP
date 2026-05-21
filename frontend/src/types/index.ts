@@ -15,6 +15,9 @@ export interface Product {
   is_new?: boolean;
   is_bestseller?: boolean;
   gallery_images?: string[];
+  archived_at?: string;
+  archived_by?: string;
+  archive_reason?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -61,6 +64,10 @@ export interface Order {
   snapshot_phone?: string;
   snapshot_address?: string;
   snapshot_note?: string;
+  archived_at?: string;
+  archived_by?: string;
+  archive_reason?: string;
+  stock_restored_at?: string;
   created_at?: string;
   updated_at?: string;
   items?: OrderItem[];

@@ -17,6 +17,9 @@ impl OrderDb {
     }
 }
 
+const DECREMENT_PRODUCT_STOCK_SQL: &str =
+    "UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1 AND archived_at IS NULL";
+
 #[async_trait]
 impl OrderRepository for OrderDb {
     async fn create_order_with_items(
@@ -32,7 +35,7 @@ impl OrderRepository for OrderDb {
                 snapshot_name, snapshot_phone, snapshot_address, snapshot_note
              )
              VALUES ($1, $2, $3, $4, $5, 'pending_payment', $6, $7, $8, $9, $10, $11)
-             RETURNING id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at"
+             RETURNING *",
         )
         .bind(input.order_id_str)
         .bind(input.user_id)
@@ -66,20 +69,20 @@ impl OrderRepository for OrderDb {
             .await?;
 
             // Optimistic stock guard keeps concurrent checkout from overselling.
-            let result =
-                sqlx::query("UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1")
-                    .bind(*quantity)
-                    .bind(product.id)
-                    .execute(&mut *tx)
-                    .await?;
+            let result = sqlx::query(DECREMENT_PRODUCT_STOCK_SQL)
+                .bind(*quantity)
+                .bind(product.id)
+                .execute(&mut *tx)
+                .await?;
 
             if result.rows_affected() == 0 {
-                let current_stock: i32 =
-                    sqlx::query_scalar("SELECT stock FROM products WHERE id = $1")
-                        .bind(product.id)
-                        .fetch_optional(&mut *tx)
-                        .await?
-                        .unwrap_or(0);
+                let current_stock: i32 = sqlx::query_scalar(
+                    "SELECT stock FROM products WHERE id = $1 AND archived_at IS NULL",
+                )
+                .bind(product.id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .unwrap_or(0);
 
                 tracing::warn!("Insufficient stock for product id {}", product.id);
                 tx.rollback().await.ok();
@@ -88,6 +91,17 @@ impl OrderRepository for OrderDb {
                     product.name, current_stock
                 )));
             }
+
+            sqlx::query(
+                "INSERT INTO stock_movements (product_id, delta, reason, order_id, actor_id)
+                 VALUES ($1, $2, 'checkout', $3, $4)",
+            )
+            .bind(product.id)
+            .bind(-*quantity)
+            .bind(order.id)
+            .bind(input.user_id)
+            .execute(&mut *tx)
+            .await?;
         }
 
         tx.commit().await?;
@@ -97,8 +111,10 @@ impl OrderRepository for OrderDb {
 
     async fn list_by_user(&self, user_id: Uuid) -> Result<Vec<Order>, AppError> {
         let orders = sqlx::query_as::<_, Order>(
-            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at
-             FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20"
+            "SELECT *
+             FROM orders
+             WHERE user_id = $1 AND archived_at IS NULL
+             ORDER BY created_at DESC LIMIT 20",
         )
         .bind(user_id)
         .fetch_all(&*self.pool)
@@ -113,8 +129,9 @@ impl OrderRepository for OrderDb {
         user_id: Uuid,
     ) -> Result<Option<(Order, Vec<OrderItem>)>, AppError> {
         let order = sqlx::query_as::<_, Order>(
-            "SELECT id, order_id, user_id, subtotal, shipping, total, status, tracking_number, carrier, note, payment_amount, paid_at, transfer_slip_url, transfer_slip_uploaded_at, payment_rejection_reason, snapshot_name, snapshot_phone, snapshot_address, snapshot_note, created_at, updated_at
-             FROM orders WHERE order_id = $1 AND user_id = $2"
+            "SELECT *
+             FROM orders
+             WHERE order_id = $1 AND user_id = $2 AND archived_at IS NULL",
         )
         .bind(order_id)
         .bind(user_id)
@@ -135,11 +152,15 @@ impl OrderRepository for OrderDb {
     }
 
     async fn update_status(&self, order_id: Uuid, new_status: &str) -> Result<(), AppError> {
-        sqlx::query("UPDATE orders SET status = $1, updated_at = NOW() WHERE id = $2")
-            .bind(new_status)
-            .bind(order_id)
-            .execute(&*self.pool)
-            .await?;
+        sqlx::query(
+            "UPDATE orders
+             SET status = $1, updated_at = NOW()
+             WHERE id = $2 AND archived_at IS NULL",
+        )
+        .bind(new_status)
+        .bind(order_id)
+        .execute(&*self.pool)
+        .await?;
         Ok(())
     }
 
@@ -150,12 +171,25 @@ impl OrderRepository for OrderDb {
                  transfer_slip_uploaded_at = NOW(),
                  payment_rejection_reason = NULL,
                  updated_at = NOW()
-             WHERE id = $2",
+             WHERE id = $2 AND archived_at IS NULL",
         )
         .bind(slip_url)
         .bind(order_id)
         .execute(&*self.pool)
         .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DECREMENT_PRODUCT_STOCK_SQL;
+
+    #[test]
+    fn decrement_stock_sql_ignores_archived_products() {
+        assert!(
+            DECREMENT_PRODUCT_STOCK_SQL.contains("archived_at IS NULL"),
+            "checkout stock decrement must not update archived products"
+        );
     }
 }

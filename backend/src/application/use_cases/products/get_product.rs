@@ -1,8 +1,8 @@
+use crate::application::cache;
 use crate::domain::entities::product::Product;
 use crate::domain::repositories::product_repository::ProductRepository;
 use crate::errors::AppError;
 use redis::aio::ConnectionManager;
-use crate::application::cache;
 
 pub struct GetProductUseCase<R: ProductRepository> {
     repository: R,
@@ -23,11 +23,12 @@ impl<R: ProductRepository> GetProductUseCase<R> {
         }
 
         tracing::debug!("Cache MISS: {}", cache_key);
-        let product = self.repository
+        let product = self
+            .repository
             .get_by_id(id)
             .await?
             .ok_or_else(|| AppError::NotFound("Product not found".to_string()))?;
-            
+
         let _ = cache::set_cached(&self.redis, &cache_key, &product, 300).await;
         Ok(product)
     }

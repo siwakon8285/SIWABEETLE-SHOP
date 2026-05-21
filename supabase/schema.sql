@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS products (
     is_new BOOLEAN DEFAULT false,
     is_bestseller BOOLEAN DEFAULT false,
     gallery_images TEXT[], -- Array of image URLs
+    archived_at TIMESTAMPTZ,
+    archived_by UUID REFERENCES profiles (id),
+    archive_reason TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -64,6 +67,10 @@ CREATE TABLE IF NOT EXISTS orders (
     snapshot_phone TEXT,
     snapshot_address TEXT,
     snapshot_note TEXT,
+    archived_at TIMESTAMPTZ,
+    archived_by UUID REFERENCES profiles (id),
+    archive_reason TEXT,
+    stock_restored_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -128,6 +135,42 @@ CREATE TABLE IF NOT EXISTS stock_notifications (
 );
 
 -- ==========================================
+-- STOCK MOVEMENTS
+-- ==========================================
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id BIGSERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products (id) ON DELETE RESTRICT,
+    delta INTEGER NOT NULL CHECK (delta <> 0),
+    reason TEXT NOT NULL CHECK (reason IN ('checkout', 'cancel', 'admin_manual')),
+    order_id UUID REFERENCES orders (id),
+    actor_id UUID REFERENCES profiles (id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS orders_active_created_idx
+    ON orders (created_at DESC)
+    WHERE archived_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS orders_archived_at_idx
+    ON orders (archived_at DESC)
+    WHERE archived_at IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS products_active_category_idx
+    ON products (category, id)
+    WHERE archived_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS products_archived_at_idx
+    ON products (archived_at DESC)
+    WHERE archived_at IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS stock_movements_product_created_idx
+    ON stock_movements (product_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS stock_movements_order_idx
+    ON stock_movements (order_id)
+    WHERE order_id IS NOT NULL;
+
+-- ==========================================
 -- AUDIT LOGS
 -- ==========================================
 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -137,6 +180,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     target_type VARCHAR(100) NOT NULL,
     target_id VARCHAR(255) NOT NULL,
     details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ip_address TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -314,90 +358,88 @@ SELECT setval ('products_id_seq', 17);
 -- ROW LEVEL SECURITY (RLS)
 -- ==========================================
 
+CREATE SCHEMA IF NOT EXISTS app_private;
+
+CREATE OR REPLACE FUNCTION app_private.is_admin()
+RETURNS BOOLEAN AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT 1
+        FROM public.profiles
+        WHERE id = (select auth.uid()) AND role = 'admin'
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
+
+REVOKE ALL ON SCHEMA app_private FROM PUBLIC;
+GRANT USAGE ON SCHEMA app_private TO anon;
+GRANT USAGE ON SCHEMA app_private TO authenticated;
+GRANT EXECUTE ON FUNCTION app_private.is_admin() TO anon;
+GRANT EXECUTE ON FUNCTION app_private.is_admin() TO authenticated;
+
 -- Profiles RLS
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON profiles;
 DROP POLICY IF EXISTS "Users can view own profile" ON profiles;
 CREATE POLICY "Users can view own profile" ON profiles FOR
-SELECT USING (auth.uid () = id);
+SELECT USING (id = (select auth.uid()));
 
 DROP POLICY IF EXISTS "Admins can view all profiles" ON profiles;
 CREATE POLICY "Admins can view all profiles" ON profiles FOR
-SELECT USING (
-    EXISTS (
-        SELECT 1
-        FROM profiles
-        WHERE
-            id = auth.uid ()
-            AND role = 'admin'
-    )
-);
+SELECT USING ((select app_private.is_admin()));
 
 DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
 CREATE POLICY "Users can update own profile" ON profiles FOR
-UPDATE USING (auth.uid () = id);
+UPDATE USING (id = (select auth.uid()))
+WITH CHECK (id = (select auth.uid()));
 
 DROP POLICY IF EXISTS "Users can insert own profile" ON profiles;
 CREATE POLICY "Users can insert own profile" ON profiles FOR
 INSERT
 WITH
-    CHECK (auth.uid () = id);
+    CHECK (id = (select auth.uid()));
 
 -- Products RLS (public read, admin write)
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Products are viewable by everyone" ON products;
+DROP POLICY IF EXISTS "Public can view products" ON products;
 CREATE POLICY "Products are viewable by everyone" ON products FOR
-SELECT USING (true);
+SELECT USING (archived_at IS NULL);
 
 DROP POLICY IF EXISTS "Admin can manage products" ON products;
-CREATE POLICY "Admin can manage products" ON products FOR ALL USING (
-    EXISTS (
-        SELECT 1
-        FROM profiles
-        WHERE
-            id = auth.uid ()
-            AND role = 'admin'
-    )
-);
+CREATE POLICY "Admin can manage products" ON products FOR ALL
+USING ((select app_private.is_admin()))
+WITH CHECK ((select app_private.is_admin()));
 
 -- Orders RLS
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Users can view own orders" ON orders;
 CREATE POLICY "Users can view own orders" ON orders FOR
-SELECT USING (auth.uid () = user_id);
+SELECT USING (user_id = (select auth.uid()));
 
 DROP POLICY IF EXISTS "Users can create own orders" ON orders;
+DROP POLICY IF EXISTS "Users can insert own orders" ON orders;
 CREATE POLICY "Users can create own orders" ON orders FOR
 INSERT
 WITH
-    CHECK (auth.uid () = user_id);
+    CHECK (user_id = (select auth.uid()));
+
+DROP POLICY IF EXISTS "Users can update own orders" ON orders;
+CREATE POLICY "Users can update own orders" ON orders FOR
+UPDATE USING (user_id = (select auth.uid()))
+WITH CHECK (user_id = (select auth.uid()));
 
 DROP POLICY IF EXISTS "Admin can view all orders" ON orders;
 CREATE POLICY "Admin can view all orders" ON orders FOR
-SELECT USING (
-        EXISTS (
-            SELECT 1
-            FROM profiles
-            WHERE
-                id = auth.uid ()
-                AND role = 'admin'
-        )
-    );
+SELECT USING ((select app_private.is_admin()));
 
 DROP POLICY IF EXISTS "Admin can update orders" ON orders;
 CREATE POLICY "Admin can update orders" ON orders FOR
-UPDATE USING (
-    EXISTS (
-        SELECT 1
-        FROM profiles
-        WHERE
-            id = auth.uid ()
-            AND role = 'admin'
-    )
-);
+UPDATE USING ((select app_private.is_admin()))
+WITH CHECK ((select app_private.is_admin()));
 
 -- Order Items RLS
 ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
@@ -410,7 +452,7 @@ SELECT USING (
             FROM orders
             WHERE
                 orders.id = order_items.order_id
-                AND orders.user_id = auth.uid ()
+                AND orders.user_id = (select auth.uid())
         )
     );
 
@@ -424,54 +466,48 @@ WITH
             FROM orders
             WHERE
                 orders.id = order_items.order_id
-                AND orders.user_id = auth.uid ()
+                AND orders.user_id = (select auth.uid())
         )
     );
 
 DROP POLICY IF EXISTS "Admin can view all order items" ON order_items;
 CREATE POLICY "Admin can view all order items" ON order_items FOR
-SELECT USING (
-        EXISTS (
-            SELECT 1
-            FROM profiles
-            WHERE
-                id = auth.uid ()
-                AND role = 'admin'
-        )
-    );
+SELECT USING ((select app_private.is_admin()));
 
 -- Delivery Info RLS
 ALTER TABLE delivery_info ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Users can manage own delivery info" ON delivery_info;
-CREATE POLICY "Users can manage own delivery info" ON delivery_info FOR ALL USING (auth.uid () = user_id);
+CREATE POLICY "Users can manage own delivery info" ON delivery_info FOR ALL
+USING (user_id = (select auth.uid()))
+WITH CHECK (user_id = (select auth.uid()));
 
 -- Wishlist RLS
 ALTER TABLE wishlist ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Users can manage own wishlist" ON wishlist;
-CREATE POLICY "Users can manage own wishlist" ON wishlist FOR ALL USING (auth.uid () = user_id);
+CREATE POLICY "Users can manage own wishlist" ON wishlist FOR ALL
+USING (user_id = (select auth.uid()))
+WITH CHECK (user_id = (select auth.uid()));
 
 -- Stock Notifications RLS
 ALTER TABLE stock_notifications ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Anyone can subscribe to notifications" ON stock_notifications;
-CREATE POLICY "Anyone can subscribe to notifications" ON stock_notifications FOR
-INSERT
-WITH
-    CHECK (true);
-
 DROP POLICY IF EXISTS "Admin can view notifications" ON stock_notifications;
-CREATE POLICY "Admin can view notifications" ON stock_notifications FOR
-SELECT USING (
-        EXISTS (
-            SELECT 1
-            FROM profiles
-            WHERE
-                id = auth.uid ()
-                AND role = 'admin'
-        )
-    );
+DROP POLICY IF EXISTS "No client access to stock notifications" ON stock_notifications;
+CREATE POLICY "No client access to stock notifications" ON stock_notifications FOR ALL
+USING (false)
+WITH CHECK (false);
+
+-- Stock Movements RLS
+ALTER TABLE stock_movements ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admins can view stock movements" ON stock_movements;
+CREATE POLICY "Admins can view stock movements" ON stock_movements FOR
+SELECT USING ((select app_private.is_admin()));
+
+DROP FUNCTION IF EXISTS public.is_admin();
 
 -- ==========================================
 -- FUNCTIONS & TRIGGERS
@@ -479,7 +515,11 @@ SELECT USING (
 
 -- Auto-create profile on user signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS trigger AS $$
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 BEGIN
     INSERT INTO public.profiles (id, username, email)
     VALUES (
@@ -489,32 +529,39 @@ BEGIN
     );
     RETURN new;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM anon;
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM authenticated;
 
 CREATE OR REPLACE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 -- Auto-update updated_at timestamp
-CREATE OR REPLACE FUNCTION update_updated_at()
-RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION public.update_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
 BEGIN
     NEW.updated_at = NOW();
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 DROP TRIGGER IF EXISTS update_profiles_updated_at ON profiles;
 CREATE TRIGGER update_profiles_updated_at
     BEFORE UPDATE ON profiles
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 DROP TRIGGER IF EXISTS update_products_updated_at ON products;
 CREATE TRIGGER update_products_updated_at
     BEFORE UPDATE ON products
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 DROP TRIGGER IF EXISTS update_orders_updated_at ON orders;
 CREATE TRIGGER update_orders_updated_at
     BEFORE UPDATE ON orders
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

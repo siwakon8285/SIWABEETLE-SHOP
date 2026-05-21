@@ -1,8 +1,8 @@
+use crate::application::cache;
 use crate::domain::entities::product::Product;
 use crate::domain::repositories::product_repository::ProductRepository;
 use crate::errors::AppError;
 use redis::aio::ConnectionManager;
-use crate::application::cache;
 
 pub struct ListProductsUseCase<R: ProductRepository> {
     repository: R,

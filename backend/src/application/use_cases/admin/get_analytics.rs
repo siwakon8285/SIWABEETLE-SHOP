@@ -62,7 +62,9 @@ mod tests {
         product::Product,
         profile::Profile,
     };
-    use crate::domain::repositories::admin_repository::CreateProductInput;
+    use crate::domain::repositories::admin_repository::{
+        ArchiveOrderCommand, ArchiveOrderResult, CreateProductInput,
+    };
     use async_trait::async_trait;
     use rust_decimal::Decimal;
     use uuid::Uuid;
@@ -77,6 +79,7 @@ mod tests {
 
         async fn update_stock(
             &self,
+            _admin_id: Uuid,
             _product_id: i32,
             _stock: i32,
         ) -> Result<Option<Product>, AppError> {
@@ -109,6 +112,7 @@ mod tests {
 
         async fn update_product_stock(
             &self,
+            _admin_id: Uuid,
             _product_id: i32,
             _stock: i32,
         ) -> Result<(), AppError> {
@@ -119,7 +123,12 @@ mod tests {
             Err(AppError::Internal("unused mock method".to_string()))
         }
 
-        async fn delete_product(&self, _product_id: i32) -> Result<(), AppError> {
+        async fn archive_product(
+            &self,
+            _admin_id: Uuid,
+            _product_id: i32,
+            _reason: Option<&str>,
+        ) -> Result<(), AppError> {
             Err(AppError::Internal("unused mock method".to_string()))
         }
 
@@ -155,6 +164,10 @@ mod tests {
             Err(AppError::Internal("unused mock method".to_string()))
         }
 
+        async fn get_order_for_archive(&self, _order_id: &str) -> Result<Option<Order>, AppError> {
+            Err(AppError::Internal("unused mock method".to_string()))
+        }
+
         async fn get_order_items(&self, _order_uuid: Uuid) -> Result<Vec<OrderItem>, AppError> {
             Err(AppError::Internal("unused mock method".to_string()))
         }
@@ -166,7 +179,10 @@ mod tests {
             Err(AppError::Internal("unused mock method".to_string()))
         }
 
-        async fn delete_order(&self, _admin_id: Uuid, _order_id: &str) -> Result<(), AppError> {
+        async fn archive_order(
+            &self,
+            _command: ArchiveOrderCommand<'_>,
+        ) -> Result<ArchiveOrderResult, AppError> {
             Err(AppError::Internal("unused mock method".to_string()))
         }
 
@@ -200,10 +216,7 @@ mod tests {
             }])
         }
 
-        async fn get_revenue_trend(
-            &self,
-            days: i32,
-        ) -> Result<Vec<RevenueTrendPoint>, AppError> {
+        async fn get_revenue_trend(&self, days: i32) -> Result<Vec<RevenueTrendPoint>, AppError> {
             assert_eq!(days, TREND_DAYS);
             Ok(vec![RevenueTrendPoint {
                 date: "2026-05-10".to_string(),
@@ -212,9 +225,7 @@ mod tests {
             }])
         }
 
-        async fn get_order_status_breakdown(
-            &self,
-        ) -> Result<Vec<OrderStatusBreakdown>, AppError> {
+        async fn get_order_status_breakdown(&self) -> Result<Vec<OrderStatusBreakdown>, AppError> {
             Ok(vec![OrderStatusBreakdown {
                 status: "pending_confirmation".to_string(),
                 count: 1,

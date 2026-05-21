@@ -1,10 +1,10 @@
+use crate::domain::entities::profile::Profile;
+use crate::domain::repositories::profile_repository::ProfileRepository;
+use crate::errors::AppError;
 use async_trait::async_trait;
 use sqlx::PgPool;
 use std::sync::Arc;
 use uuid::Uuid;
-use crate::domain::entities::profile::Profile;
-use crate::domain::repositories::profile_repository::ProfileRepository;
-use crate::errors::AppError;
 
 pub struct ProfileDb {
     pool: Arc<PgPool>,
@@ -26,14 +26,19 @@ impl ProfileRepository for ProfileDb {
         Ok(profile)
     }
 
-    async fn update(&self, id: Uuid, username: Option<String>, avatar: Option<String>) -> Result<Profile, AppError> {
+    async fn update(
+        &self,
+        id: Uuid,
+        username: Option<String>,
+        avatar: Option<String>,
+    ) -> Result<Profile, AppError> {
         let profile = sqlx::query_as::<_, Profile>(
             "UPDATE profiles SET 
                 username = COALESCE($1, username), 
                 avatar = COALESCE($2, avatar),
                 updated_at = NOW()
              WHERE id = $3 
-             RETURNING *"
+             RETURNING *",
         )
         .bind(username)
         .bind(avatar)

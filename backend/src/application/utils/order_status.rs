@@ -25,7 +25,10 @@ pub fn validate_status(status: &str) -> Result<(), AppError> {
     if is_valid_status(status) {
         Ok(())
     } else {
-        Err(AppError::BadRequest(format!("Invalid order status: {}", status)))
+        Err(AppError::BadRequest(format!(
+            "Invalid order status: {}",
+            status
+        )))
     }
 }
 
