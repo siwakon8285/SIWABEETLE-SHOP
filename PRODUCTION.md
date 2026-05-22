@@ -1,45 +1,40 @@
 # Production Readiness Runbook
 
-คู่มือนี้ใช้ก่อน deploy และหลัง deploy Siwabeetle Shop ไป production จริง
+Use this runbook before and after deploying Siwabeetle Shop to production.
 
 ## 1. Environment Checklist
 
-### Backend (Render)
+### Backend: Render
 
 Required:
 
-- `DATABASE_URL`
 - `APP_ENV=production`
+- `DATABASE_URL`
 - `SUPABASE_URL`
-- `SUPABASE_JWT_SECRET`
 - `SUPABASE_SERVICE_KEY`
+- `SUPABASE_JWT_SECRET`
+- `ALLOWED_ORIGINS`
 - `PROMPTPAY_PHONE`
 - `TOTP_ENCRYPTION_KEY`
-- `ALLOWED_ORIGINS`
 
 Recommended:
 
 - `REDIS_URL`
 - `HOST=0.0.0.0`
-- `PORT` ตาม platform กำหนด
+- `PORT` from the hosting platform
 
-ตั้ง `APP_ENV=production` บน production runtime เพื่อให้ backend fail-fast แม้มีการรัน binary ผิดโหมด debug โดยไม่ตั้งค่า required env.
+Rules:
 
-Production `ALLOWED_ORIGINS` ต้องมี domain จริงของ Vercel เช่น:
-
-```text
-https://siwabeetle-shop.vercel.app
-```
-
-Backend รองรับ Vercel preview URL ของโปรเจกต์ผ่าน pattern:
+- `APP_ENV=production` must be set in production.
+- `ALLOWED_ORIGINS` must include the canonical Vercel domain.
+- Do not use `*` in `ALLOWED_ORIGINS`.
+- The backend also allows this project's Vercel preview pattern:
 
 ```text
 https://siwabeetle-shop-*-siwakon8285s-projects.vercel.app
 ```
 
-ห้ามใช้ wildcard `*` ในค่า `ALLOWED_ORIGINS`
-
-### Frontend (Vercel)
+### Frontend: Vercel
 
 Required:
 
@@ -48,87 +43,127 @@ Required:
 - `NEXT_PUBLIC_API_URL`
 - `NEXT_PUBLIC_SITE_URL`
 
-Production `NEXT_PUBLIC_API_URL` ต้องเป็น Backend production URL เช่น Render URL ห้ามเป็น `localhost`
+Rules:
 
-Production `NEXT_PUBLIC_SITE_URL` ต้องเป็น canonical domain ของเว็บ เช่น:
+- `NEXT_PUBLIC_API_URL` must point to the production backend, not localhost.
+- `NEXT_PUBLIC_SITE_URL` must be the canonical public site URL.
+
+Canonical production site:
 
 ```text
 https://siwabeetle-shop.vercel.app
 ```
 
-ต้องตั้งค่านี้ใน Vercel Dashboard ด้วย เพื่อให้ Open Graph, canonical URL, sitemap และ robots.txt ออก URL ถูกต้อง
-
 ## 2. Supabase Checklist
 
-- Apply migrations ครบทุกไฟล์ใน `backend/migrations`
-- ตารางหลักเปิด RLS ตาม Phase 8 hardening
-- `public._sqlx_migrations` ไม่เปิด public access
-- `stock_notifications` ไม่มี permissive `USING (true)` policy
-- Function `public.handle_new_user()` และ `public.update_updated_at()` ตั้ง `search_path`
-- Revoke execute ของ `public.handle_new_user()` จาก `PUBLIC`, `anon`, `authenticated`
-- เปิด leaked password protection ใน Supabase Dashboard
-- Storage buckets:
-  - `product-images` สำหรับรูปสินค้า
-  - `payment-slips` สำหรับสลิปโอนเงิน
-- Service role key ใช้เฉพาะ backend เท่านั้น
+- Apply all migrations from `backend/migrations`.
+- Confirm all exposed public tables have RLS enabled.
+- Confirm `public._sqlx_migrations` is not publicly readable.
+- Confirm `stock_notifications` does not have permissive `USING (true)` policy.
+- Confirm `public.handle_new_user()` and `public.update_updated_at()` set `search_path`.
+- Confirm execute on `public.handle_new_user()` is revoked from `PUBLIC`, `anon`, and `authenticated`.
+- Enable leaked password protection in Supabase Dashboard.
+- Confirm storage buckets:
+  - `product-images`
+  - `payment-slips`
+- Confirm service role key is used by backend only.
 
-## 3. Deploy Order
+## 3. Data Safety Checks
 
-1. Apply Supabase migrations
-2. Deploy backend
-3. ตรวจ `GET /health` ของ backend ต้องได้ `OK`
-4. Deploy frontend
-5. ตรวจ Vercel Environment Variables ครบ
-6. เปิดหน้า production domain และทำ smoke test ด้านล่าง
+Order and inventory lifecycle must be durable:
 
-## 4. Manual Smoke Test
+- `orders.archived_at` exists.
+- `orders.stock_restored_at` exists.
+- `products.archived_at` exists.
+- `stock_movements` exists.
+- `stock_movements.product_id` is `NOT NULL`.
+- `stock_movements.product_id` uses `ON DELETE RESTRICT`.
+
+Run this SQL in Supabase:
+
+```sql
+SELECT
+    rc.delete_rule,
+    c.is_nullable
+FROM information_schema.referential_constraints rc
+JOIN information_schema.key_column_usage kcu
+    ON rc.constraint_name = kcu.constraint_name
+JOIN information_schema.columns c
+    ON c.table_schema = kcu.table_schema
+    AND c.table_name = kcu.table_name
+    AND c.column_name = kcu.column_name
+WHERE kcu.table_schema = 'public'
+    AND kcu.table_name = 'stock_movements'
+    AND kcu.column_name = 'product_id';
+```
+
+Expected result:
+
+```text
+delete_rule = RESTRICT
+is_nullable = NO
+```
+
+## 4. Deploy Order
+
+1. Apply Supabase migrations.
+2. Deploy backend.
+3. Check backend health:
+
+```text
+GET /health -> OK
+```
+
+4. Deploy frontend.
+5. Confirm Vercel env values.
+6. Run production smoke test.
+
+## 5. Manual Smoke Test
 
 Public:
 
-- เปิดหน้าแรกแล้วโหลดสินค้าได้
-- เปิดหน้ารายละเอียดสินค้าได้
-- เปิด `/robots.txt` และ `/sitemap.xml` ได้
-- View source หน้าแรกมี WebSite JSON-LD
-- View source หน้าสินค้ามี canonical, Open Graph และ Product JSON-LD
-- ค้นหาสินค้าได้
-- กดเพิ่มสินค้าเข้าตะกร้าได้
+- Home page loads products.
+- Product detail page opens.
+- Search and filters work.
+- `/robots.txt` opens.
+- `/sitemap.xml` opens.
+- Home page source includes WebSite JSON-LD.
+- Product page source includes canonical URL, Open Graph, and Product JSON-LD.
 
 User:
 
-- Login ด้วย user ปกติได้
-- เปิด `/profile` ได้
-- เพิ่ม/แก้ไข/ตั้ง default address ได้
-- เพิ่มสินค้าเข้าตะกร้าแล้วไป `/payment` ได้
-- สร้างคำสั่งซื้อและ QR PromptPay ได้
-- อัปโหลดสลิปแล้วเห็นสถานะ `รอยืนยันการโอน`
-- หน้า tracking แสดงสถานะและเลขพัสดุเมื่อ admin อัปเดต
+- User can register.
+- Email confirmation callback works.
+- Login works.
+- `/profile` opens.
+- Address CRUD works.
+- Default address can be set.
+- Cart can proceed to `/payment`.
+- Order and PromptPay QR can be created.
+- Payment slip can be uploaded.
+- Tracking shows carrier and tracking number after admin update.
 
 Admin:
 
-- เปิด `/admin` แล้วต้องเจอ 2FA gate
-- ใส่ TOTP ถูกต้องแล้วเข้า dashboard ได้
-- `GET /api/v1/admin/analytics` ต้องได้ `200`
-- หน้า Dashboard แสดง:
-  - Revenue metrics
-  - Action queue
-  - Revenue trend 7 วัน
-  - Order status breakdown
-  - Top products
-  - Low stock products
-- Export CSV ได้
-- เปิด `/admin/orders` แล้วตรวจสลิปได้
-- Approve/reject slip ได้
-- เพิ่ม tracking number + carrier และ mark shipped ได้
-- เปิด `/admin/settings` แล้วเห็น Audit Log Viewer
+- `/admin` requires 2FA.
+- Correct TOTP unlocks dashboard.
+- Analytics load.
+- Product create/update/archive works.
+- Manual stock update works.
+- Slip approve/reject works.
+- Tracking number + carrier can be saved.
+- Mark shipped works.
+- Archive test order works.
+- Audit log shows important actions.
 
 Security:
 
-- User ปกติเข้า `/admin` ไม่ได้
-- Admin endpoint ไม่มี 2FA ต้องได้ `401`
-- Browser console ไม่มี error แดงหลัง login/2FA สำเร็จ
-- Network ไม่มี CORS error จาก production domain หรือ Vercel preview domain ของโปรเจกต์
+- Non-admin user cannot access `/admin`.
+- Admin endpoint without 2FA session/code is rejected.
+- Browser console has no serious red errors after login and 2FA.
+- Network has no production CORS errors.
 
-## 5. Verification Commands
+## 6. Verification Commands
 
 Backend:
 
@@ -148,26 +183,40 @@ npm test
 npm run build
 npm run lint
 npm audit --audit-level=high
-```
-
-E2E:
-
-```powershell
-cd frontend
-npx playwright install chromium
 npm run test:e2e
 ```
 
-CI runner ที่เป็น Linux ต้องติดตั้ง browser dependencies:
+Linux CI runners need browser dependencies for Playwright:
 
 ```bash
 npx playwright install --with-deps chromium
 ```
 
-## 6. Operational Notes
+## 7. Rollback
 
-- Redis เป็น optional: ถ้า Redis ล่ม ระบบยังทำงานได้ แต่ cache/rate-limit distributed state/2FA session จะลดความสามารถลงตาม fallback
-- ถ้า Admin ถูกถาม 2FA บ่อยผิดปกติ ให้เช็ค `REDIS_URL` และ backend logs
-- ถ้า product stock ดูเก่า ให้เช็ค Redis product cache invalidation หลัง checkout/admin mutation
-- ถ้า slip preview ไม่ขึ้น ให้เช็ค `payment-slips` bucket, signed URL helper และ backend service role key
-- ถ้า Vercel preview CORS fail ให้เช็คว่า preview URL ตรง pattern `siwabeetle-shop-*-siwakon8285s-projects.vercel.app`
+Frontend rollback:
+
+- Use Vercel deployment history.
+- Promote the last known good deployment.
+- Re-run smoke test.
+
+Backend rollback:
+
+- Use Render deploy history.
+- Redeploy last known good backend version.
+- Check `/health`.
+- Re-run checkout and admin smoke tests.
+
+Database rollback:
+
+- Prefer forward repair migrations.
+- Do not run destructive manual rollback on production without a fresh backup.
+- For emergency recovery, restore Supabase backup and redeploy matching backend/frontend versions.
+
+## 8. Operational Notes
+
+- Redis is optional. Without Redis, cache, distributed rate limiting state, and 2FA session persistence are reduced.
+- If admin is asked for 2FA too often, check `REDIS_URL` and backend logs.
+- If product stock looks stale, check product cache invalidation after checkout/admin mutations.
+- If slip preview fails, check `payment-slips`, signed URL helper, and backend service role key.
+- If Vercel preview CORS fails, confirm preview URL matches `siwabeetle-shop-*-siwakon8285s-projects.vercel.app`.
