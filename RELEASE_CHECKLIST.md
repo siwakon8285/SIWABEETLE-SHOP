@@ -1,18 +1,22 @@
 # Release Checklist: Siwabeetle Shop v1.0.0
 
-ใช้ checklist นี้ก่อน merge เข้า `main`, สร้าง tag, และเปิดร้านจริงบน production
+Use this checklist before merging to `main`, creating `v1.0.0`, and opening the production shop.
 
 ## 1. Security Final Check
 
-- [ ] Supabase Security Advisor ไม่มี Critical warning
-- [ ] Supabase leaked password protection เปิดแล้ว
-- [ ] RLS เปิดครบทุก public table ที่เกี่ยวข้อง
-- [ ] Service role key อยู่ backend เท่านั้น
-- [ ] Admin endpoint ทุกเส้นทางผ่าน `verify_admin`
-- [ ] Sensitive admin action ต้องผ่าน 2FA
-- [ ] หน้า `/admin`, `/profile`, `/payment`, `/wishlist` ไม่ถูก index
-- [ ] Browser console ไม่มี error แดงจริงจังใน flow หลัก
-- [ ] Network ไม่มี CORS error บน production domain และ Vercel preview ของโปรเจกต์
+- [ ] Supabase Security Advisor has no Critical issues.
+- [ ] Supabase leaked password protection is enabled.
+- [ ] RLS is enabled on all exposed public tables.
+- [ ] `public._sqlx_migrations` is not publicly readable.
+- [ ] `stock_notifications` has no permissive `USING (true)` policy.
+- [ ] `public.handle_new_user()` and `public.update_updated_at()` have fixed `search_path`.
+- [ ] `public.handle_new_user()` execute permission is revoked from `PUBLIC`, `anon`, and `authenticated`.
+- [ ] Supabase service role key exists only in backend/Render env.
+- [ ] Admin endpoints use backend `verify_admin`.
+- [ ] Sensitive admin actions require 2FA.
+- [ ] `/admin`, `/profile`, `/payment`, and `/wishlist` are not indexed.
+- [ ] Browser console has no serious red errors in core flows.
+- [ ] Production domain and Vercel preview domain have no CORS errors.
 
 ## 2. Production Env Check
 
@@ -33,27 +37,65 @@
 - [ ] `ALLOWED_ORIGINS`
 - [ ] `PROMPTPAY_PHONE`
 - [ ] `TOTP_ENCRYPTION_KEY`
-- [ ] `REDIS_URL` ถ้าใช้ Redis
+- [ ] `REDIS_URL` if Redis is used
 
-## 3. SEO / Public Check
+Rules:
 
-- [ ] `/robots.txt` เปิดได้
-- [ ] `/sitemap.xml` เปิดได้
-- [ ] หน้า product มี title/description/canonical URL
-- [ ] หน้า product มี Open Graph metadata
-- [ ] แชร์ลิงก์แล้ว preview ถูก
-- [ ] Google Search Console พร้อม submit sitemap
+- [ ] Production `NEXT_PUBLIC_API_URL` is not localhost.
+- [ ] Production `NEXT_PUBLIC_SITE_URL` is the canonical site URL.
+- [ ] `ALLOWED_ORIGINS` includes `https://siwabeetle-shop.vercel.app`.
+- [ ] `ALLOWED_ORIGINS` does not use `*`.
 
-## 4. Backup & Recovery
+## 3. Database And Storage Check
 
-- [ ] เช็ค Supabase backup policy
-- [ ] Migrations อยู่ครบใน `backend/migrations`
-- [ ] รู้วิธี rollback Vercel deployment
-- [ ] รู้วิธี rollback Render deployment
-- [ ] เก็บ production env สำคัญไว้อย่างปลอดภัย
-- [ ] ไม่ commit secret หรือ service role key ลง repo
+- [ ] All migrations in `backend/migrations` have been applied.
+- [ ] `products.archived_at`, `orders.archived_at`, and `orders.stock_restored_at` exist.
+- [ ] `stock_movements` exists.
+- [ ] `stock_movements.product_id` is `NOT NULL`.
+- [ ] `stock_movements.product_id` uses `ON DELETE RESTRICT`.
+- [ ] `product-images` bucket exists.
+- [ ] `payment-slips` bucket exists.
+- [ ] Payment slip preview works through signed URL flow.
 
-## 5. Final Verify Commands
+Useful SQL check:
+
+```sql
+SELECT
+    rc.delete_rule,
+    c.is_nullable
+FROM information_schema.referential_constraints rc
+JOIN information_schema.key_column_usage kcu
+    ON rc.constraint_name = kcu.constraint_name
+JOIN information_schema.columns c
+    ON c.table_schema = kcu.table_schema
+    AND c.table_name = kcu.table_name
+    AND c.column_name = kcu.column_name
+WHERE kcu.table_schema = 'public'
+    AND kcu.table_name = 'stock_movements'
+    AND kcu.column_name = 'product_id';
+```
+
+Expected: `RESTRICT` and `NO`.
+
+## 4. SEO / Public Check
+
+- [ ] `/robots.txt` opens.
+- [ ] `/sitemap.xml` opens.
+- [ ] Home page has title, description, canonical URL, Open Graph, and WebSite JSON-LD.
+- [ ] Product pages have title, description, canonical URL, Open Graph, and Product JSON-LD.
+- [ ] Shared product link preview is correct.
+- [ ] Google Search Console is ready to submit sitemap.
+
+## 5. Backup & Recovery
+
+- [ ] Supabase backup policy has been checked.
+- [ ] Migrations are committed and match production schema.
+- [ ] Vercel rollback process is known.
+- [ ] Render rollback process is known.
+- [ ] Production env values are stored securely outside the repo.
+- [ ] No secret, service role key, TOTP secret, or password is committed.
+
+## 6. Final Verify Commands
 
 Backend:
 
@@ -76,40 +118,42 @@ npm audit --audit-level=high
 npm run test:e2e
 ```
 
-## 6. Production Smoke Test
+## 7. Production Smoke Test
 
 Public:
 
-- [ ] เปิดหน้าแรกแล้วโหลดสินค้าได้
-- [ ] เปิดหน้ารายละเอียดสินค้าได้
-- [ ] ค้นหา/กรองสินค้าได้
-- [ ] เพิ่มสินค้าเข้าตะกร้าได้
+- [ ] Home page loads products.
+- [ ] Product detail page opens.
+- [ ] Search and category filter work.
+- [ ] Product can be added to cart.
 
 Auth/User:
 
-- [ ] สมัครสมาชิกได้
-- [ ] กดยืนยันอีเมลแล้ว callback เข้าระบบได้
-- [ ] Login ได้โดยไม่มี raw error เช่น `Email not confirmed`
-- [ ] เพิ่ม/แก้ไข/ตั้ง default address ได้
-- [ ] Checkout สร้างคำสั่งซื้อ + QR PromptPay ได้
-- [ ] Upload slip ได้
-- [ ] Profile แสดงประวัติคำสั่งซื้อและสลิปได้
-- [ ] Tracking แสดงสถานะและเลขพัสดุได้
+- [ ] New user can register.
+- [ ] Email confirmation callback works.
+- [ ] Login works without raw `Email not confirmed` UX.
+- [ ] Profile opens.
+- [ ] Address can be added, edited, deleted, and set default.
+- [ ] Checkout creates order and PromptPay QR.
+- [ ] Payment slip upload works.
+- [ ] Profile shows order history and slip.
+- [ ] Tracking shows order status, carrier, and tracking number.
 
 Admin:
 
-- [ ] เปิด `/admin` แล้วต้องผ่าน 2FA
-- [ ] Dashboard analytics โหลดได้
-- [ ] เพิ่ม/แก้ไข/ลบสินค้าได้
-- [ ] ตรวจสลิป approve/reject ได้
-- [ ] เพิ่ม tracking number + carrier ได้
-- [ ] Mark shipped ได้
-- [ ] ลบ order ทดสอบได้
-- [ ] Audit log แสดง action สำคัญได้
+- [ ] `/admin` requires 2FA.
+- [ ] Dashboard analytics load.
+- [ ] Product create/update/archive works.
+- [ ] Manual stock update works.
+- [ ] Slip approve/reject works.
+- [ ] Tracking number and carrier can be saved.
+- [ ] Order can be marked shipped.
+- [ ] Test order can be archived without hard deleting history.
+- [ ] Audit log shows important admin actions.
 
-## 7. Merge / Tag / Release
+## 8. Merge / Tag / Release
 
-หลัง verify ผ่านทั้งหมด:
+After all checks pass:
 
 ```powershell
 git checkout main
@@ -119,10 +163,16 @@ git tag v1.0.0
 git push origin main --tags
 ```
 
-หลัง deploy:
+After deploy:
 
-- [ ] ตรวจ Vercel deployment status เป็น Ready
-- [ ] ตรวจ Render logs ไม่มี startup error
-- [ ] ทำ Production Smoke Test อีก 1 รอบ
-- [ ] สร้าง GitHub Release จาก `RELEASE_NOTES.md`
-- [ ] บันทึกว่า release นี้พร้อมเปิดร้านจริง
+- [ ] Vercel deployment status is Ready.
+- [ ] Render logs have no startup error.
+- [ ] Production smoke test passes again.
+- [ ] GitHub Release is created from `RELEASE_NOTES.md`.
+- [ ] Release owner/date is recorded below.
+
+Release owner:
+
+Release date:
+
+Production URL:
