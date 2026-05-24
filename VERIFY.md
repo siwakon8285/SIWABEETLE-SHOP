@@ -129,6 +129,7 @@ Security checklist:
 Minimum production checks:
 
 - Backend `GET /health` ได้ `OK`
+- Backend `GET /ready` returns `200` with `"db": "ok"`; Redis may be `"unavailable"` because it is optional
 - Vercel production domain อยู่ใน `ALLOWED_ORIGINS`
 - Vercel preview URL ของโปรเจกต์ไม่มี CORS error
 - Supabase RLS/Security Advisor ไม่มี critical warning ที่เกี่ยวกับ public table/function access

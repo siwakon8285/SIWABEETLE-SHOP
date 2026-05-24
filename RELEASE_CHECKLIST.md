@@ -95,7 +95,16 @@ Expected: `RESTRICT` and `NO`.
 - [ ] Production env values are stored securely outside the repo.
 - [ ] No secret, service role key, TOTP secret, or password is committed.
 
-## 6. Final Verify Commands
+## 6. Monitoring & Operations
+
+- [ ] `GET /health` returns `200 OK` with `OK`.
+- [ ] `GET /ready` returns `200` with `"status": "ready"` and `"db": "ok"`.
+- [ ] Redis unavailable is treated as degraded/optional, not a failed readiness state.
+- [ ] Backend monitor checks `/health` and `/ready`.
+- [ ] Frontend monitor checks home, `/robots.txt`, and `/sitemap.xml`.
+- [ ] `OPERATIONS.md` incident response flow has been reviewed.
+
+## 7. Final Verify Commands
 
 Backend:
 
@@ -118,7 +127,7 @@ npm audit --audit-level=high
 npm run test:e2e
 ```
 
-## 7. Production Smoke Test
+## 8. Production Smoke Test
 
 Public:
 
@@ -151,7 +160,13 @@ Admin:
 - [ ] Test order can be archived without hard deleting history.
 - [ ] Audit log shows important admin actions.
 
-## 8. Merge / Tag / Release
+Operations:
+
+- [ ] `/health` returns `OK`.
+- [ ] `/ready` returns `200` with `"db": "ok"`.
+- [ ] Render logs have no repeated readiness database failures.
+
+## 9. Merge / Tag / Release
 
 After all checks pass:
 
