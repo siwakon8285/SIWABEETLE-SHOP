@@ -176,6 +176,7 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         // Health check
         .route("/health", get(|| async { "OK" }))
+        .route("/ready", get(handlers::readiness))
         // Merge sensitive routes (with strict rate limit)
         .merge(sensitive_routes)
         // Global rate limiting middleware (100 req/min/IP)

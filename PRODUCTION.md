@@ -112,6 +112,7 @@ is_nullable = NO
 
 ```text
 GET /health -> OK
+GET /ready -> { "status": "ready", "db": "ok", "redis": "ok" | "unavailable" }
 ```
 
 4. Deploy frontend.
@@ -163,6 +164,13 @@ Security:
 - Browser console has no serious red errors after login and 2FA.
 - Network has no production CORS errors.
 
+Operations:
+
+- `/health` returns `OK`.
+- `/ready` returns `200` with `"db": "ok"`.
+- `/ready` may return `"redis": "unavailable"` when Redis is not configured or temporarily down.
+- Render logs have no repeated readiness database failures.
+
 ## 6. Verification Commands
 
 Backend:
@@ -205,6 +213,7 @@ Backend rollback:
 - Use Render deploy history.
 - Redeploy last known good backend version.
 - Check `/health`.
+- Check `/ready`.
 - Re-run checkout and admin smoke tests.
 
 Database rollback:
@@ -216,6 +225,7 @@ Database rollback:
 ## 8. Operational Notes
 
 - Redis is optional. Without Redis, cache, distributed rate limiting state, and 2FA session persistence are reduced.
+- Use `/health` for liveness and `/ready` for readiness.
 - If admin is asked for 2FA too often, check `REDIS_URL` and backend logs.
 - If product stock looks stale, check product cache invalidation after checkout/admin mutations.
 - If slip preview fails, check `payment-slips`, signed URL helper, and backend service role key.
