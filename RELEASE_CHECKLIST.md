@@ -89,7 +89,12 @@ Expected: `RESTRICT` and `NO`.
 ## 5. Backup & Recovery
 
 - [ ] Supabase backup policy has been checked.
+- [ ] Latest Supabase backup timestamp is within the 24-hour RPO.
+- [ ] Recovery target RTO is 2 hours.
 - [ ] Migrations are committed and match production schema.
+- [ ] `BACKUP_RECOVERY_DRILL.md` has been reviewed.
+- [ ] A backup/recovery drill has been completed for this release or explicitly deferred.
+- [ ] Storage object recovery path for `product-images` and `payment-slips` has been checked.
 - [ ] Vercel rollback process is known.
 - [ ] Render rollback process is known.
 - [ ] Production env values are stored securely outside the repo.
