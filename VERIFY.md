@@ -130,6 +130,7 @@ Minimum production checks:
 
 - Backend `GET /health` ได้ `OK`
 - Backend `GET /ready` returns `200` with `"db": "ok"`; Redis may be `"unavailable"` because it is optional
+- Backup/recovery release check should follow `BACKUP_RECOVERY_DRILL.md` with RPO 24h and RTO 2h
 - Vercel production domain อยู่ใน `ALLOWED_ORIGINS`
 - Vercel preview URL ของโปรเจกต์ไม่มี CORS error
 - Supabase RLS/Security Advisor ไม่มี critical warning ที่เกี่ยวกับ public table/function access

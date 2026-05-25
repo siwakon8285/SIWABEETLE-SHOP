@@ -51,6 +51,7 @@ Supabase:
 - Watch Auth logs for repeated login failures or confirmation callback errors.
 - Watch database error rate and connection pool usage.
 - Confirm backups are active before major releases.
+- Use `BACKUP_RECOVERY_DRILL.md` to rehearse restore before major releases.
 
 Render:
 
@@ -96,8 +97,9 @@ Low:
    - Frontend deploy
    - Backend deploy
    - Database migration only if a forward repair is impossible and a backup is ready
-8. Re-run the production smoke test in `PRODUCTION.md`.
-9. Record what happened and what was changed.
+8. For database or storage incidents, follow `BACKUP_RECOVERY_DRILL.md`.
+9. Re-run the production smoke test in `PRODUCTION.md`.
+10. Record what happened and what was changed.
 
 ## Log Hygiene
 

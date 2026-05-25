@@ -202,6 +202,8 @@ npx playwright install --with-deps chromium
 
 ## 7. Rollback
 
+For backup and recovery rehearsal, use `BACKUP_RECOVERY_DRILL.md` before any major release or risky infrastructure change.
+
 Frontend rollback:
 
 - Use Vercel deployment history.
@@ -221,6 +223,9 @@ Database rollback:
 - Prefer forward repair migrations.
 - Do not run destructive manual rollback on production without a fresh backup.
 - For emergency recovery, restore Supabase backup and redeploy matching backend/frontend versions.
+- RPO target: 24 hours.
+- RTO target: 2 hours.
+- Storage objects need their own recovery/export path; do not assume database backup restores object files.
 
 ## 8. Operational Notes
 
