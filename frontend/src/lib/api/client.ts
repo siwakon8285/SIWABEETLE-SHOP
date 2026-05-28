@@ -7,6 +7,7 @@ import type { ApiResponse } from '@/types';
 import {
   clearSupabaseAuthStorage,
   isInvalidRefreshTokenError,
+  isJwtLikeToken,
 } from '../supabase-auth';
 import { supabase, supabaseUrl } from '../supabase';
 
@@ -49,7 +50,12 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
         clearSupabaseAuthStorage(supabaseUrl);
       }
     } else {
-      accessToken = session?.access_token;
+      const sessionAccessToken = session?.access_token;
+      if (isJwtLikeToken(sessionAccessToken)) {
+        accessToken = sessionAccessToken;
+      } else if (sessionAccessToken) {
+        clearSupabaseAuthStorage(supabaseUrl);
+      }
     }
   } catch (error: unknown) {
     if (isInvalidRefreshTokenError(error)) {

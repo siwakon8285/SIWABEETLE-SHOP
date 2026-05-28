@@ -15,6 +15,10 @@ import {
   markNotificationAsRead,
 } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
+import {
+  formatCustomerNotification,
+  getCustomerApiErrorMessage,
+} from '@/lib/customer-messages';
 import type { Product, AppNotification } from '@/types';
 import { CATEGORY_LABELS } from '@/types';
 import EmptyState from '@/components/shared/EmptyState';
@@ -54,8 +58,8 @@ export default function Header() {
       const data = await fetchAppNotifications();
       setNotifications(data);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Failed to load notifications';
-      setNotifError(message);
+      const message = error instanceof Error ? error.message : '';
+      setNotifError(getCustomerApiErrorMessage(message, 'โหลดการแจ้งเตือนไม่สำเร็จ กรุณาลองใหม่'));
     } finally {
       setNotifLoading(false);
     }
@@ -118,8 +122,8 @@ export default function Header() {
       setNotifOpen(false);
       router.push(profileRole === 'admin' ? '/admin/orders' : '/profile?open=orders');
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Failed to update notification';
-      setNotifError(message);
+      const message = error instanceof Error ? error.message : '';
+      setNotifError(getCustomerApiErrorMessage(message, 'อัปเดตการแจ้งเตือนไม่สำเร็จ กรุณาลองใหม่'));
     }
   };
 
@@ -129,8 +133,8 @@ export default function Header() {
       await markAllNotificationsAsRead();
       setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Failed to update notifications';
-      setNotifError(message);
+      const message = error instanceof Error ? error.message : '';
+      setNotifError(getCustomerApiErrorMessage(message, 'อัปเดตการแจ้งเตือนไม่สำเร็จ กรุณาลองใหม่'));
     }
   };
 
@@ -354,7 +358,9 @@ export default function Header() {
                           <p className="text-[0.8rem]">ยังไม่มีการแจ้งเตือน</p>
                         </div>
                       ) : (
-                        notifications.slice(0, 20).map((notif) => (
+                        notifications.slice(0, 20).map((notif) => {
+                          const displayNotif = formatCustomerNotification(notif);
+                          return (
                           <button
                             key={notif.id}
                             onClick={() => handleNotifClick(notif)}
@@ -362,14 +368,15 @@ export default function Header() {
                           >
                             <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${notif.is_read ? 'bg-transparent shadow-none' : 'bg-light-moss shadow-[0_0_8px_rgba(139,195,74,0.5)]'}`} />
                             <div className="flex-1 min-w-0">
-                              <div className={`text-[0.82rem] mb-0.5 ${notif.is_read ? 'font-normal' : 'font-semibold'}`}>{notif.title}</div>
-                              <div className="text-[0.75rem] opacity-60 truncate">{notif.message}</div>
+                              <div className={`text-[0.82rem] mb-0.5 ${notif.is_read ? 'font-normal' : 'font-semibold'}`}>{displayNotif.title}</div>
+                              <div className="text-[0.75rem] opacity-60 truncate">{displayNotif.message}</div>
                               <div className="text-[0.65rem] opacity-35 mt-1">
                                 {new Date(notif.created_at).toLocaleString('th-TH', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
                               </div>
                             </div>
                           </button>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   </div>

@@ -36,7 +36,7 @@ const handleOptions = async (route: Route): Promise<boolean> => {
 const installAuthSession = async (page: Page) => {
   await page.addInitScript(() => {
     const sessionPayload = JSON.stringify({
-      access_token: 'e2e-access-token',
+      access_token: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJlMmUifQ.e2e-signature',
       token_type: 'bearer',
       expires_in: 3_600,
       expires_at: 4_102_444_800,

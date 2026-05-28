@@ -14,7 +14,7 @@ const NAV_ITEMS = [
   { href: '/admin/products', label: 'สินค้า', icon: 'fa-boxes-stacked' },
   { href: '/admin/orders', label: 'ออเดอร์', icon: 'fa-receipt' },
   { href: '/admin/settings', label: 'ตั้งค่า', icon: 'fa-shield-halved' },
-  { href: '/admin/audit-logs', label: 'Audit Logs', icon: 'fa-clock-rotate-left' },
+  { href: '/admin/audit-logs', label: 'บันทึกผู้ดูแล', icon: 'fa-clock-rotate-left' },
 ];
 
 function isActivePath(pathname: string, href: string) {

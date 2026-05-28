@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-05-12
+**Last Updated:** 2026-05-28
 
 ---
 
@@ -12,7 +12,7 @@
 
 ### 1.1 Frontend (ฝั่งผู้ใช้งาน)
 
-- **Framework:** Next.js 16.2.4 (App Router)
+- **Framework:** Next.js 16.2.6 (App Router)
 - **Library:** React 19.2.3
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS (ตั้งค่าระบบสี/Glassmorphism ธีม "Siwabeetle Forest" ผ่าน `tailwind.config.ts`)
@@ -57,8 +57,10 @@
 - **Registration/Login/Recovery:** 
   - เข้าสู่ระบบและสมัครสมาชิกด้วยอีเมลรหัสผ่าน และระบบ Google Single Sign-On (OAuth) ผ่าน Supabase Auth
   - สมัครสมาชิกใหม่พร้อมระบบรอตรวจสอบ (Email Confirmation View) ป้องกันการนำกลับไปหน้าแรกทันทีเพื่อเสริม UX ให้ผู้ใช้งานไปยืนยันตัวตนในอีเมล
+  - เมื่อ login แล้ว Supabase ตอบ `Email not confirmed` ระบบแสดงข้อความภาษาไทยที่อธิบายการรอ sync และมีปุ่มส่งอีเมลยืนยันซ้ำ แทนการโชว์ raw error
   - ระบบกู้คืนรหัสผ่าน (Forgot Password / Reset Password) แบบ Secure Flow เต็มรูปแบบ (อีเมลลิงก์ใช้งานได้ครั้งเดียว)
 - **Login Flow UX (Redirect Persistence):** รองรับระบบส่งกลับไปยังหน้าล่าสุดก่อนถูกบล็อกสิทธิ์ (เช่น ส่งไปชำระเงิน) ผ่านพารามิเตอร์ `?next=/payment` ผสมผสานกับการประทับค่าลง `sessionStorage` ภายใต้โหมด `useEffect` (Safe render) เพื่อป้องกันปัญหา Render phase infinite looping
+- **Auth Session Cleanup:** Frontend ตรวจและล้าง Supabase session ที่หมดอายุ/เสียรูปแบบก่อนเริ่ม client และก่อนแนบ Authorization header เพื่อไม่ให้ stale refresh token หรือ token ที่ไม่ใช่ JWT ยิงไป Backend จนเกิด console error ให้ผู้ใช้เห็น
 - **User Profiles:** เปลี่ยนแปลงชื่อ (Username) และรูปโปรไฟล์ (Avatar) ได้
 - **Two-Factor Authentication (2FA):**
   - ระบบยืนยันตัวตนแบบ 2 ขั้นตอน (TOTP 6 หลัก) พิเศษสำหรับบัญชี `role: admin`
@@ -74,7 +76,7 @@
 - **Stock Management & Indicator:**
   - แสดงสถานะสต็อกแบบลดหลั่นสี (เหลือเยอะ, ใกล้หมด, หมดสต็อก)
   - ผูกสต็อกจริงกับการคำนวณในตะกร้าหน้าเว็บ
-- **Stock Notifications:** แจ้งเตือนลูกค้าผ่านอีเมลเมื่อสินค้ากลับมามีในสต็อก
+- **Stock Notifications:** ลูกค้าฝากอีเมลเพื่อรอสินค้ากลับมามีสต็อกผ่าน Backend endpoint โดยข้อมูลถูกเก็บใน `stock_notifications` ภายใต้ RLS hardening (ยังไม่มี automated email sender ใน codebase ปัจจุบัน)
 - **Cloud Image Display:** เรียกดูภาพสินค้าผ่าน URL จาก Supabase Storage CDN ช่วยให้โหลดหน้าเว็บเร็วขึ้น
 - **Image Optimization:** ใช้ `next/image` Component สำหรับ Automatic Image Optimization (WebP, resizing, lazy loading) พร้อม `priority` prop สำหรับรูปที่อยู่ above the fold
 - **Content & SEO Polish:** หน้า public มี metadata, canonical URL, Open Graph/Twitter card, sitemap, robots.txt, WebSite JSON-LD และ Product JSON-LD สำหรับหน้ารายละเอียดสินค้า โดยแยก Server Component `page.tsx` สำหรับ `generateMetadata()` ออกจาก Client Component interactive UI ตาม Next.js App Router
@@ -98,7 +100,8 @@
   - ข้อมูลชื่อบัญชีรับเงิน (Account Name), Order ID, และยอดชำระเงิน
   - QR Code ขนาดใหญ่ชัดเจนสำหรับสแกนจ่ายผ่านแอปธนาคาร
   - ปุ่ม "💾 บันทึกสลิป" ใช้ `html2canvas` แปลงสลิปทั้งส่วนเป็นรูป PNG คุณภาพสูงสำหรับดาวน์โหลด
-- **Payment Slip Upload:** ลูกค้าอัปโหลดสลิปโอนเงินหลังสร้าง QR แล้ว Backend อัปโหลดเข้า Supabase Storage ผ่าน service layer และเปลี่ยนสถานะเป็น `pending_confirmation`
+- **Payment Slip Upload:** ลูกค้าอัปโหลดสลิปโอนเงินหลังสร้าง QR แล้ว Backend อัปโหลดเข้า Supabase Storage ผ่าน service layer และเปลี่ยนสถานะเป็น `pending_confirmation`; Frontend validate ประเภทไฟล์ `image/jpeg`, `image/png`, `image/webp` และขนาดไม่เกิน 5 MB พร้อมข้อความภาษาไทยเมื่อไฟล์ไม่ถูกต้อง
+- **Customer Checkout Error UX:** ข้อผิดพลาดสำคัญ เช่น สต็อกไม่พอ, network fail, payment/slip upload fail ถูก map เป็นข้อความภาษาไทยที่อ่านง่าย พร้อม retry action เมื่อควรลองใหม่ได้ และ highlight สินค้าที่เกี่ยวข้องใน order summary
 - **Checkout Address Guard:** หน้า Payment ใช้ default delivery address จาก Profile หากยังไม่มีที่อยู่หลัก ระบบแสดง warning และลิงก์ไปตั้งค่าที่อยู่ก่อนสร้าง order
 - **LCP Optimized Payment Page:** หน้าชำระเงินถูกออกแบบให้แสดง Order Summary (text) ก่อน QR Code เพื่อลด Largest Contentful Paint (LCP) จาก ~18 วินาที เหลือ ~1 วินาที พร้อม Loading Skeleton ระหว่างโหลดหน้า
 - **Transaction Flow:** ลูกค้าสร้าง order → สแกน PromptPay QR → อัปโหลดสลิป → Admin ตรวจสลิปใน `/admin/orders` → อนุมัติ/ปฏิเสธพร้อมเหตุผล → ดำเนินการแพ็คและจัดส่ง
@@ -106,7 +109,7 @@
 
 ### 2.5 Admin Control Panel (ระบบควบคุมและบันทึกสำหรับผู้ดูแล)
 
-- **Separated Admin Dashboard:** Admin แยกออกจากหน้า Profile เป็น route จริง ได้แก่ `/admin`, `/admin/products`, `/admin/orders`, `/admin/settings` เพื่อให้ bookmark ได้และขยาย feature ได้ง่าย
+- **Separated Admin Dashboard:** Admin แยกออกจากหน้า Profile เป็น route จริง ได้แก่ `/admin`, `/admin/products`, `/admin/orders`, `/admin/settings`, `/admin/audit-logs` เพื่อให้ bookmark ได้และขยาย feature ได้ง่าย
 - **Product/Order Management:** Dashboard อนุมัติสิทธิ์สำหรับ `role: admin` พร้อม 2FA Gate
 - **Centralized Security (Lockdown):** การเพิ่ม ลบ หรือแก้ไขข้อมูลของ Products และ Orders ถูกย้ายจาก Frontend ไปจัดการผ่าน Rust Backend 100% เพื่อเข้ารหัสความปลอดภัย ฝ่าด่าน 2FA
 - **Image Upload via Backend:** Admin อัปโหลดรูปสินค้าแบบ Base64 → Backend แปลงและอัปโหลดเข้า Supabase Storage ให้อัตโนมัติ
@@ -121,11 +124,12 @@
   - **J&T Express** — ลิงก์ไปยัง jtexpress.co.th
   - **อื่นๆ (Other)** — เก็บข้อมูล carrier/tracking โดยไม่สร้างลิงก์อัตโนมัติ
 - **Flexible Product Fields:** รองรับฟิลด์ `additional_info` (ข้อมูลเพิ่มเติม) สำหรับแนบรายละเอียดพิเศษใต้รูปภาพสินค้า
-- **Inventory Workflow:** Admin จัดการสินค้าอย่างปลอดภัย มีการ validate stock/price/category ฝั่ง Backend และ invalidate product cache หลัง mutation
+- **Inventory Workflow:** Admin จัดการสินค้าอย่างปลอดภัย มีการ validate stock/price/category ฝั่ง Backend, soft archive สินค้าแทน hard delete และ invalidate product cache หลัง mutation
+- **Data Safety & Order Lifecycle:** การลบ order ฝั่ง Admin เป็นการ archive/ซ่อนข้อมูลแทน hard delete, มี `stock_restored_at` เป็น idempotency guard สำหรับการคืนสต็อก, บันทึก `archived_by` เป็น UUID ของ Admin และสร้าง stock movement ledger สำหรับ audit/recovery
 - **Audit Logging System:**
   - เก็บบันทึกประวัติการเปลี่ยนแปลงข้อมูลทั้งหมดของร้านค้า (Audit Log)
-  - ติดตามว่า Admin คนใด (User ID), ช่วงเวลาไหน, ทำ Action อะไร (เช่น CREATE_PRODUCT, UPDATE_ORDER, 2FA_RE_SETUP) ไว้ตรวจสอบย้อนหลังได้
-  - หน้า `/admin/settings` มี Audit Log Viewer สำหรับดู security visibility และตรวจสอบเหตุการณ์สำคัญ
+  - ติดตามว่า Admin คนใด (User ID), ช่วงเวลาไหน, ทำ Action อะไร (เช่น `create_product`, `update_order`, `archive_order`, `2fa_re_setup`) ไว้ตรวจสอบย้อนหลังได้
+  - หน้า `/admin/audit-logs` มี Audit Log Viewer สำหรับดู security visibility และตรวจสอบเหตุการณ์สำคัญ โดย UI แปลง action, target type, detail key/value เป็นภาษาไทย แต่ยังคง raw value ไว้สำหรับ search/filter และหลักฐาน audit
 
 ### 2.6 UI/UX Design (การออกแบบส่วนผู้ใช้)
 
@@ -133,6 +137,7 @@
 - **Optimised Images:** ใช้ `next/image` Component สำหรับ Automatic WebP conversion, resizing, lazy loading พร้อม `priority` preload สำหรับ above-the-fold images, Image fallback placeholder และ onError handling
 - **Responsive Web:** รองรับการใช้งานมือถือ, แท็บเล็ต, PC อย่างสมบูรณ์แบบ
 - **Explicit Error Handling (Inline Form Errors):** เพิ่ม UX โดยการแสดงข้อความตีกลับสีแดงแจ้งเตือนใกล้กับจุดพิมพ์ input/ปุ่มกดทันทีที่ใส่รหัสผิด ลดการพึ่งพา Toast เล็กๆ ที่ปลิวหายไปเองได้
+- **Customer Communication Polish:** ข้อความ error และ notification ฝั่งลูกค้าถูก map เป็นภาษาไทยตาม context เช่น สินค้าหมด, network error, upload slip fail, auth/session expired และสถานะ order โดยไม่เปลี่ยน enum/backend contract
 - **Toast Notifications:** ระบบแจ้งเตือนแบบ slide-in พร้อม auto-dismiss
 - **Loading States:** Shimmer Skeleton Components (`ProductGridSkeleton`, `ProfileSkeleton`, `OrderListSkeleton`) สำหรับหน้า Home, Profile, Wishlist และ Payment — แทนที่ Spinner ทั้งหมด ให้ loading state มีโครงร่างสอดคล้องกับเนื้อหาจริง (`animate-pulse` + `bg-white/[0.07]`)
 - **Custom 404 Page:** หน้า Not Found พรีเมียมธีมป่า Siwabeetle — ครอบเต็มจอ (`fixed inset-0 z-[9999]`) ปิดทับ Navbar ตกแต่งด้วย Firefly Canvas Animation (หิ่งห้อย 35 ตัว), Floating Leaves (🍃 ร่วงจากบน), Animated Beetle (🪲 ลอยขึ้นลง), Gradient-shifting 404 text ขนาดใหญ่ และปุ่ม "กลับหน้าแรก" + "ย้อนกลับ"
@@ -178,12 +183,13 @@
 | ชื่อตาราง             | รายละเอียดข้อมูล                                  | คอลัมน์สำคัญ (Key Fields)                                                   |
 | :-------------------- | :------------------------------------------------ | :-------------------------------------------------------------------------- |
 | `profiles`            | ข้อมูลผู้ใช้, สิทธิ์เข้าถึง และรหัสลับความปลอดภัย | `id`, `username`, `email`, `role`, `totp_enabled`, `totp_secret`            |
-| `products`            | รายการสินค้าร้าน Siwabeetle                       | `id`, `name`, `category`, `price`, `image`, `stock`, `description`, `additional_info`, `is_featured`, `is_new`, `is_bestseller`, `gallery_images` |
-| `orders`              | ประวัติใบเสร็จสั่งซื้อ, สถานะชำระเงิน, สลิป และสถานะพัสดุ | `id`, `order_id` (UUID), `user_id`, `subtotal`, `shipping`, `total`, `status`, `tracking_number`, `carrier`, `note`, `payment_amount`, `paid_at`, `transfer_slip_url`, `transfer_slip_uploaded_at`, `payment_rejection_reason`, `delivery_full_name`, `delivery_phone`, `delivery_address`, `delivery_note` |
+| `products`            | รายการสินค้าร้าน Siwabeetle และสถานะ soft archive | `id`, `name`, `category`, `price`, `image`, `stock`, `description`, `additional_info`, `is_featured`, `is_new`, `is_bestseller`, `gallery_images`, `archived_at`, `archived_by`, `archive_reason` |
+| `orders`              | ประวัติใบเสร็จสั่งซื้อ, สถานะชำระเงิน, สลิป, สถานะพัสดุ และข้อมูล archive | `id`, `order_id` (UUID), `user_id`, `subtotal`, `shipping`, `total`, `status`, `tracking_number`, `carrier`, `note`, `payment_amount`, `paid_at`, `transfer_slip_url`, `transfer_slip_uploaded_at`, `payment_rejection_reason`, `delivery_full_name`, `delivery_phone`, `delivery_address`, `delivery_note`, `archived_at`, `archived_by`, `archive_reason`, `stock_restored_at` |
 | `order_items`         | รายละเอียดสินค้าย่อยในบิลแต่ละใบ                  | `id`, `order_id`, `product_id`, `product_name`, `price`, `quantity`, `subtotal` |
 | `delivery_info`       | สมุดที่อยู่จัดส่งลูกค้า                            | `id`, `user_id`, `label`, `full_name`, `phone`, `address`, `note`, `is_default`, `created_at` |
 | `wishlist`            | คอลเลกชันสินค้ากดหัวใจของลูกค้า                   | `id`, `user_id`, `product_id`                                               |
 | `stock_notifications` | การลงทะเบียนอีเมลรอสินค้า                         | `id`, `email`, `product_id`, `notified`, `notified_at`                      |
+| `stock_movements`     | Ledger การเคลื่อนไหวสต็อกสำหรับ checkout, cancel/archive และ admin manual update | `id`, `product_id`, `delta`, `reason`, `order_id`, `actor_id`, `created_at` |
 | `notifications`       | แจ้งเตือนแบบ Real-time (เช่น ยืนยันโอนเงิน)         | `id`, `user_id` (null=admin), `title`, `message`, `order_id`, `is_read`     |
 | `audit_logs`          | ประวัติการเปลี่ยนแปลงข้อมูลของฝั่ง Admin          | `id`, `admin_id`, `action`, `target_type`, `target_id`, `details`, `ip_address` |
 
@@ -205,6 +211,7 @@
 | `delivery_info` | ALL เฉพาะเจ้าของผ่าน Backend API | Owner Full |
 | `wishlist` | ALL เฉพาะเจ้าของ | Owner Full |
 | `stock_notifications` | ไม่มี client access โดยตรงในตาราง hardened; สมัครผ่าน Backend/Public endpoint | Backend Mediated |
+| `stock_movements` | Admin อ่านผ่าน Backend/RLS helper, write ผ่าน Backend transaction เท่านั้น | Admin Read, Backend Write |
 | `notifications` | Owner อ่าน/mark read ของตัวเอง, admin notification ใช้ `user_id IS NULL` | Owner/Admin Read |
 | `audit_logs` | Admin read ผ่าน Backend + 2FA เท่านั้น | Admin Read |
 
@@ -219,6 +226,7 @@
 | GET | `/api/v1/products/:id` | ดึงสินค้าตาม ID |
 | POST | `/api/v1/notifications/stock` | สมัครรับแจ้งเตือนสินค้ากลับมามีสต็อก |
 | GET | `/health` | Health check |
+| GET | `/ready` | Readiness check: DB ต้องพร้อม; Redis เป็น optional degraded ได้ |
 
 ### Authenticated Routes (ต้อง Bearer Token)
 | Method | Path | Description |
@@ -245,12 +253,12 @@
 | PUT | `/api/v1/admin/stock/:id` | ✅ | อัปเดตสต็อก |
 | POST | `/api/v1/admin/products` | ✅ | เพิ่มสินค้า |
 | PUT | `/api/v1/admin/products/:id` | ✅ | แก้ไขสินค้า |
-| DELETE | `/api/v1/admin/products/:id` | ✅ | ลบสินค้า |
+| DELETE | `/api/v1/admin/products/:id` | ✅ | เก็บสินค้าแบบ soft archive |
 | GET | `/api/v1/admin/orders` | ✅ | ดูคำสั่งซื้อทั้งหมด |
 | GET | `/api/v1/admin/orders/:order_id` | ✅ | ดูรายละเอียดคำสั่งซื้อ (พร้อม items) |
 | PUT | `/api/v1/admin/orders/:order_id` | ✅ | อัปเดตสถานะ/tracking/carrier |
 | PUT | `/api/v1/admin/orders/:order_id/payment-review` | ✅ | อนุมัติ/ปฏิเสธสลิปโอนเงิน |
-| DELETE | `/api/v1/admin/orders/:order_id` | ✅ | ลบคำสั่งซื้อ (พร้อม Audit Log) |
+| DELETE | `/api/v1/admin/orders/:order_id` | ✅ | เก็บ/ซ่อนคำสั่งซื้อแบบ archive, คืนสต็อกเมื่อสถานะยังควรคืน และบันทึก Audit Log |
 | GET | `/api/v1/admin/analytics` | ✅ | สรุปยอดขาย |
 | GET | `/api/v1/admin/audit-logs` | ✅ | ดูประวัติ audit |
 | POST | `/api/v1/admin/2fa/setup` | ✅* | ตั้งค่า 2FA (ต้องยืนยัน TOTP เดิมถ้าเปิดไว้แล้ว) |
@@ -279,9 +287,10 @@ frontend/src/
 │   ├── admin/
 │   │   ├── layout.tsx          # Admin guard + 2FA session gate
 │   │   ├── page.tsx            # Dashboard / analytics
+│   │   ├── audit-logs/page.tsx # บันทึกผู้ดูแล: security visibility + Thai display labels
 │   │   ├── products/page.tsx   # จัดการสินค้า
 │   │   ├── orders/page.tsx     # จัดการออเดอร์ + ตรวจสลิป + tracking
-│   │   └── settings/page.tsx   # 2FA settings + audit log viewer
+│   │   └── settings/page.tsx   # 2FA settings
 │   ├── payment/
 │   │   ├── page.tsx            # หน้าชำระเงิน PromptPay QR (Thai QR slip + Save PNG + LCP optimized)
 │   │   └── loading.tsx         # Shimmer skeleton ระหว่างโหลดหน้า
@@ -311,7 +320,6 @@ frontend/src/
 │   └── useWishlist.tsx         # Wishlist context (Backend sync / localStorage fallback)
 ├── lib/
 │   ├── api/                    # Domain-based API modules (Clean Architecture)
-│   ├── seo.ts                  # Site URL, title, canonical/absolute URL helpers
 │   │   ├── client.ts           # Shared infrastructure (apiFetch, getAuthHeaders, TOTP session)
 │   │   ├── products.ts         # fetchProducts, fetchProduct
 │   │   ├── orders.ts           # createOrder, fetchOrders, fetchOrder
@@ -327,13 +335,17 @@ frontend/src/
 │   │   │   ├── audit-logs.ts   # adminFetchAuditLogs
 │   │   │   └── two-factor.ts   # admin2FASetup, admin2FAVerify, admin2FACheck, admin2FALogout
 │   │   └── index.ts            # Barrel re-export (backward compatible — import from '@/lib/api' ยังใช้ได้)
+│   ├── seo.ts                  # Site URL, title, canonical/absolute URL helpers
+│   ├── customer-messages.ts    # Map error/notification/status copy เป็นข้อความภาษาไทยสำหรับลูกค้า
+│   ├── admin-audit-log-display.ts # Map raw audit log action/detail เป็นข้อความภาษาไทยโดยไม่เปลี่ยน raw data
+│   ├── supabase-auth.ts        # Supabase auth storage cleanup + JWT-like token validation helpers
 │   ├── order-ui.ts             # carrier whitelist, tracking URL, status timeline labels
 │   └── supabase.ts             # Supabase client initialization
 └── types/
     └── index.ts                # TypeScript type definitions
 ```
 
-> หมายเหตุ: Playwright E2E tests อยู่ที่ `frontend/e2e/` ครอบคลุม checkout reliability, auth, admin 2FA/orders, payment slip, tracking และ address UX
+> หมายเหตุ: Playwright E2E tests อยู่ที่ `frontend/e2e/` ครอบคลุม checkout reliability, auth/session cleanup, admin 2FA/orders, payment slip, tracking และ address UX
 
 ---
 
@@ -387,6 +399,7 @@ backend/src/
 - **Admin 2FA Area Session:** Frontend แยก `/admin` เป็นพื้นที่เฉพาะ Admin และใช้ 2FA Gate แบบ UI แทน browser prompt; Backend ยัง enforce 2FA ทุก Admin endpoint ผ่าน Redis session หรือ `x-totp-code`
 - **Checkout Idempotency & Stock Guard:** ป้องกันออเดอร์ซ้ำและสินค้าติดลบด้วย `X-Idempotency-Key`, Redis cache 24 ชม. แบบ graceful degradation, SQL transaction และ `UPDATE products SET stock = stock - qty WHERE stock >= qty`
 - **Product Cache Invalidation After Checkout:** หลัง order ตัด stock สำเร็จ Backend invalidate `products:all`, `products:category:*` และ `products:id:*` ของสินค้าที่เกี่ยวข้อง เพื่อลด stale inventory
+- **Order/Product Soft Archive & Stock Ledger:** Admin delete ใช้ archive fields (`archived_at`, `archived_by`, `archive_reason`) แทนการลบจริง และบันทึก `stock_movements` ทุกครั้งที่ checkout/restock/admin manual stock update เพื่อให้ตรวจสอบย้อนหลังและ rollback ได้ปลอดภัย
 - **Multiple Delivery Addresses:** เปลี่ยน delivery จากที่อยู่เดียวเป็นสมุดที่อยู่หลายรายการ มี default address และ delivery snapshot ใน order เพื่อให้ใบสั่งซื้อไม่เปลี่ยนตามการแก้ที่อยู่ภายหลัง
 - **Profile RLS Enforced:** ปิดช่องโหว่การยิง API ตรงเข้า Supabase จากหน้าบ้านไปยังตาราง Profiles โดยบังคับฟังก์ชันเปลี่ยนชื่อและรูปโปรไฟล์ให้อัปเดตผ่าน Rust Backend แทนเพื่อความปลอดภัย
 - **Stale Closure Prevention:** ปรับการอัปเดต State ของระบบตะกร้าและรายการโปรด (Wishlist) โดยใช้ Functional Updates ใน React Hooks เพื่อเลี่ยงปัญหาข้อมูลผิดพลาดเวลากดปุ่มต่อเนื่องอย่างรวดเร็ว (Race conditions)
@@ -396,7 +409,7 @@ backend/src/
 - **Cart Hydration Guard:** เพิ่ม `cartLoading` state ใน `useCart` hook เพื่อป้องกันปัญหา "ไม่มีสินค้าในตะกร้า" แว็บขณะ localStorage ยังไม่โหลดเสร็จ
 - **Request Loop Prevention (Stability Fix):** แก้ไขปัญหา Infinite Request Loop ในหน้า Profile โดยเปลี่ยนการเช็ค Dependency จาก Object `user` เป็น `user.id` เพื่อป้องกัน HTTP 429 Error และลดภาระของเซิร์ฟเวอร์
 - **Responsive Layout Optimization:** ปรับปรุงหน้า Product Detail ให้รองรับหน้าจอคอมพิวเตอร์กว้างถึง `1200px` และจัดวางรูปภาพแบบ Top-left เพื่อให้เนื้อหาและปุ่มสั่งซื้ออยู่ในตำแหน่งที่เข้าถึงง่ายที่สุด (Above the fold)
-- **Auth Refresh Token Recovery:** ป้องกัน `AuthApiError: Invalid Refresh Token` จากการแสดงผล Error บนหน้าจอ โดยเพิ่มการตรวจ error จาก `getSession()` ใน `useAuth` hook — หาก refresh token หมดอายุหรือ invalid ระบบจะ sign out เงียบๆ และเคลียร์ session ทั้งหมดทันที แทนที่จะ throw error ให้ผู้ใช้เห็น
+- **Auth Refresh Token Recovery:** ป้องกัน `AuthApiError: Invalid Refresh Token` จากการแสดงผล Error บนหน้าจอ โดยมี helper `supabase-auth.ts` ล้าง localStorage/sessionStorage ที่เสียรูปแบบก่อนสร้าง Supabase client, ตรวจ access token ให้เป็น JWT-like ก่อนแนบ header และเริ่ม auto-refresh เฉพาะหลังได้ session ที่ valid แล้ว
 - **Crypto & TOTP Utilities:** Crypto/TOTP logic อยู่ใน Application utility layer และห้าม silent fallback เช่น `unwrap_or_default()` กับ secret สำคัญ เพื่อให้ error ถูกส่งกลับชัดเจน
 - **Idempotent Payment Generation:** ออกแบบให้ระบบชำระเงิน PromptPay มีการตรวจสอบว่า Order เดิมถูกสร้าง QR ไปแล้วหรือไม่ หากมีระบบจะทำการ Return QR Payload อันเดิมกลับไปให้ Client เพื่อไม่ให้ระบบสร้าง QR ซ้ำซ้อนสำหรับ Order เดิม
 - **Payment System Migration (Omise → Local PromptPay):** ตัดการพึ่งพา Omise API ออกทั้งหมด เปลี่ยนไปใช้ `infrastructure/services/promptpay_qr.rs` สำหรับ generate EMVCo QR Payload ตรงจากฝั่ง Rust Backend ข้อดี: (1) ไม่มีค่าใช้จ่าย API (2) ลด latency จากการเรียก 3rd party (3) ลดพื้นผิวโจมตี (attack surface) ของระบบ (4) ไม่ต้องจัดการ webhook signature verification สิ่งที่ถูกลบออก: `OMISE_SECRET_KEY`, `OMISE_WEBHOOK_SECRET` env vars, `/api/v1/webhooks/omise` endpoint, `api.omise.co` จาก CSP/remotePatterns, `webhooks.rs` handler
@@ -420,7 +433,7 @@ backend/src/
 - **console.error Monkey-Patch Removed (2026-04-21):** ลบ Global `console.error` override ออกจาก `useAuth.tsx` เพราะเป็น pattern เปราะบาง — `onAuthStateChange` จัดการ Token Refresh failures ได้อย่างถูกต้องแล้ว
 - **Redis 0.27 + rustls CryptoProvider Fix (2026-04-21):** Upgrade `redis` crate จาก 0.25.4 เป็น 0.27.6 เพื่อแก้ future-incompatibility warning ของ Rust compiler — redis 0.27 ใช้ `rustls` 0.23 ซึ่งต้องการ `CryptoProvider` ที่ชัดเจน จึงเพิ่ม `rustls = { version = "0.23", features = ["ring"] }` เป็น direct dependency และเรียก `rustls::crypto::ring::default_provider().install_default()` เป็นบรรทัดแรกใน `main()`
 - **Vitest Testing Framework (2026-04-24, updated later):** ใช้ Vitest + React Testing Library + jsdom เป็น Test Runner ฝั่ง Frontend ผ่าน `npm test`
-- **Playwright E2E Coverage:** เพิ่ม E2E สำหรับ checkout reliability, auth errors, payment slip upload/review, admin tracking, profile address UX และ isolate test env จาก production Supabase host
+- **Playwright E2E Coverage:** เพิ่ม E2E สำหรับ checkout reliability, auth errors, stale Supabase session cleanup, payment slip upload/review, admin tracking, profile address UX และ isolate test env จาก production Supabase host
 - **CI/CD Pipeline:** GitHub Actions ครอบคลุม Frontend (`npm ci`, test, lint, build, e2e ตาม config ปัจจุบัน) และ Backend (`cargo check`, `cargo clippy -- -D warnings`, `cargo test`, audit แบบ ignore advisory ที่ยอมรับแล้ว)
 - **Clean Architecture Compliance Audit (2026-04-24):** ตรวจสอบ Codebase ทั้งโปรเจกต์ตาม AGENTS SETUP.md ทุกข้อ — ผ่าน 100% ไม่พบ `.unwrap()`, `.expect()` นอก test block, ไม่มี `any` type ใน TypeScript, Handler ไม่มี SQL ตรง, Security Headers ครบ 5/5, Cache Invalidation ครบทุก mutation, Redis เป็น Optional Failsafe
 - **notifications.rs Clean Architecture Refactor (2026-04-24):** ลบฟังก์ชัน `get_user_role()` ที่ยิง SQL ตรงใน Handler ออก เปลี่ยนไปใช้ `ProfileDb` ผ่าน `GetProfileUseCase` แทนเพื่อให้เป็นไปตามหลัก Clean Architecture (Domain Layer > Application Layer > Infrastructure Layer)
@@ -429,9 +442,12 @@ backend/src/
 - **Custom 404 Page (2026-04-27):** สร้าง `not-found.tsx` แบบ Premium — ครอบเต็มจอ `fixed inset-0 z-[9999]` ทับ Navbar ออกแบบธีมป่ามืด ประกอบด้วย: Canvas-based Firefly Animation (หิ่งห้อย 35 ตัวเรืองแสง), CSS Floating Leaves (🍃🌿☘️🍂), Animated Beetle (🪲 ลอยขึ้นลง), Gradient-shifting 404 text ขนาดใหญ่ (8-14rem responsive), Ambient Glow Orbs พร้อมปุ่ม "กลับหน้าแรก" (Link) และ "ย้อนกลับ" (history.back)
 - **Frontend API Domain Refactor (2026-04-27):** แยก `lib/api.ts` (356 บรรทัด) ออกเป็น 13 ไฟล์ตาม Domain ภายใต้ `lib/api/` — `client.ts` (shared apiFetch + auth + TOTP), 7 user domains (products, orders, payment, delivery, wishlist, profile, notifications), 4 admin domains (admin/products, admin/orders, admin/analytics, admin/two-factor) — พร้อม `index.ts` barrel re-export สำหรับ backward compatibility ทำให้ import เดิม `from '@/lib/api'` ยังใช้งานได้ทั้งหมด สอดคล้องกับกฎ AGENTS SETUP.md "1 Use Case = 1 ไฟล์ ทำทั้ง Frontend และ Backend"
 - **Notification Center & Customer Updates:** เพิ่ม in-app notification center พร้อม mark read / mark all read และ event จาก order/payment/admin workflow
-- **Admin Audit Log Viewer:** เพิ่ม API และหน้า viewer ให้ Admin ตรวจสอบ action สำคัญ โดย backend redact/ไม่บันทึก payment slip URL ใน audit details
+- **Customer Communication Polish:** เพิ่ม helper กลางสำหรับแปลง error/notification/order status เป็นภาษาไทยที่ action-oriented โดยไม่เปลี่ยน backend enum หรือ API contract
+- **Admin Audit Log Viewer:** เพิ่ม API และหน้า `/admin/audit-logs` ให้ Admin ตรวจสอบ action สำคัญ โดย backend redact/ไม่บันทึก payment slip URL ใน audit details และ frontend แปลง log display เป็นภาษาไทยเพื่อให้อ่านง่ายขึ้น
 - **Database/RLS Hardening:** แก้ executable down-block ใน SQLx migrations, harden public RLS policies, function `search_path`, privilege revoke และ restrict access ตาราง migration/history ที่ไม่ควรเปิด public
 - **Production Readiness Runbook:** เพิ่ม `PRODUCTION.md` สำหรับ deploy/operate จริง ครอบคลุม env checklist, Supabase checklist, manual smoke test, CI Playwright dependency และ post-deploy security checks
+- **Monitoring & Operations:** เพิ่ม `/ready` readiness endpoint ที่ตรวจ DB จริงและรายงาน Redis เป็น optional/degraded ได้โดยไม่เปิดเผยข้อมูล sensitive ใช้คู่กับ `/health` สำหรับ liveness
+- **Backup & Recovery Drill:** เพิ่มเอกสาร drill สำหรับ RPO/RTO, incident decision tree, restore/smoke-test checklist และข้อห้ามไม่เก็บ dump/secret จริงใน repo
 
 ---
 
@@ -479,7 +495,7 @@ backend/src/
 ### Frontend (package.json)
 | Package | Version |
 |---------|---------|
-| `next` | 16.2.4 |
+| `next` | 16.2.6 |
 | `react` / `react-dom` | 19.2.3 |
 | `@supabase/supabase-js` | ^2.98.0 |
 | `@vercel/speed-insights` | ^2.0.0 |
@@ -488,9 +504,12 @@ backend/src/
 | `tailwindcss` | ^3.4.19 |
 | `typescript` | ^5 |
 | `vitest` | ^4.1.5 |
+| `jsdom` | ^27.0.1 |
 | `@testing-library/react` | ^16.3.2 |
+| `@testing-library/jest-dom` | ^6.9.1 |
 | `@playwright/test` | ^1.59.1 |
-| `eslint` / `eslint-config-next` | ^9.39.4 / ^16.2.4 |
+| `eslint` / `eslint-config-next` | ^9.39.4 / ^16.2.6 |
+| `postcss` | 8.5.10 (override สำหรับ audit hardening) |
 
 ### Backend (Cargo.toml)
 | Crate | Version |
@@ -508,7 +527,7 @@ backend/src/
 | `uuid` | 1 |
 | `rust_decimal` | 1 |
 | `base64` | 0.22.1 |
-| `redis` | 0.27.6 |
+| `redis` | 0.27 |
 | `rustls` | 0.23 (ring CryptoProvider) |
 
 
@@ -530,6 +549,6 @@ backend/src/
 ### 12.2 การสื่อสารกับ Supabase ฝั่ง Client (Frontend)
 เพื่อลดภาระของ Backend ระบบมีการใช้งาน Supabase Client SDK เฉพาะเท่าที่จำเป็นสำหรับการจัดการเซสชั่น:
 - **Authentication:** `signInWithPassword()`, ล็อกอินด้วย Google, Log out
-- **Session Management:** การเช็คและรีเฟรช Token อัตโนมัติด้วย Supabase Auth
+- **Session Management:** ใช้ Supabase Auth สำหรับ session lifecycle โดย Frontend ตรวจ session เริ่มต้นแบบ controlled, ล้าง stale/invalid auth storage ก่อนใช้งาน และเริ่ม auto-refresh เฉพาะหลัง session valid แล้วเท่านั้น
 
 **หมายเหตุสำคัญด้าน RLS:** การเขียนข้อมูล (INSERT/UPDATE/DELETE) บนตารางหลักทั้งหมดถูกตั้งค่า Row Level Security (RLS) ไว้ให้เป็น Read-only สำหรับ Client ดังนั้น Client แม้จะมี Token ก็ไม่สามารถปรับแก้ข้อมูลใน Database ตรงๆ ได้ จะต้องไป Execute ผ่าน API ฝั่ง Backend ที่ถือสิทธิ์ระดับ Service_Role Key เท่านั้น 🛡️

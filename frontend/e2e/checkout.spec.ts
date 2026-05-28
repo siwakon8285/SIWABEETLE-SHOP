@@ -46,7 +46,7 @@ const installAuthSession = async (page: Page) => {
       'sb-127-auth-token',
     ];
     const sessionPayload = JSON.stringify({
-        access_token: 'e2e-access-token',
+        access_token: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJlMmUifQ.e2e-signature',
         token_type: 'bearer',
         expires_in: 3_600,
         expires_at: 4_102_444_800,
@@ -259,6 +259,7 @@ test.describe('checkout reliability', () => {
       }),
     ).toBeVisible();
     await expect(page.getByText(`${product.name} x1`)).toBeVisible();
-    await expect(page.getByRole('button', { name: /ลองใหม่/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /กลับไปเลือกสินค้า/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /ลองใหม่/ })).toHaveCount(0);
   });
 });

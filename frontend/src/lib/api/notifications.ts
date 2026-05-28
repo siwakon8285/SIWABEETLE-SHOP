@@ -8,7 +8,7 @@ import { apiFetch } from './client';
 export async function fetchAppNotifications(): Promise<AppNotification[]> {
   const res = await apiFetch<AppNotification[]>('/api/v1/notifications');
   if (!res.success) {
-    throw new Error(res.message || 'Failed to load notifications');
+    throw new Error(res.message || 'โหลดการแจ้งเตือนไม่สำเร็จ');
   }
   return res.data || [];
 }
@@ -18,7 +18,7 @@ export async function markNotificationAsRead(id: string): Promise<boolean> {
     method: 'PUT',
   });
   if (!res.success) {
-    throw new Error(res.message || 'Failed to mark notification as read');
+    throw new Error(res.message || 'อัปเดตการแจ้งเตือนไม่สำเร็จ');
   }
   return res.success;
 }
@@ -28,7 +28,7 @@ export async function markAllNotificationsAsRead(): Promise<number> {
     method: 'PUT',
   });
   if (!res.success) {
-    throw new Error(res.message || 'Failed to mark notifications as read');
+    throw new Error(res.message || 'อัปเดตการแจ้งเตือนไม่สำเร็จ');
   }
   return res.data || 0;
 }

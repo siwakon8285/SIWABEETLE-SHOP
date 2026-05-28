@@ -24,5 +24,8 @@ export async function uploadPaymentSlip(orderId: string, slipImage: string): Pro
     method: 'POST',
     body: JSON.stringify({ slip_image: slipImage }),
   });
-  return res.success;
+  if (!res.success) {
+    throw new Error(res.message || 'ส่งสลิปไม่สำเร็จ');
+  }
+  return true;
 }

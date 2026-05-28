@@ -176,12 +176,12 @@ export const CATEGORY_LABELS: Record<string, string> = {
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   pending_payment: 'รอชำระเงิน',
-  pending_confirmation: 'รอยืนยันการโอน',
+  pending_confirmation: 'รอตรวจสลิป',
   paid: 'ชำระเงินแล้ว',
-  confirmed: 'ยืนยันแล้ว',
-  preparing: 'กำลังเตรียมจัดส่ง',
+  confirmed: 'ยืนยันการชำระเงินแล้ว',
+  preparing: 'กำลังแพ็คสินค้า',
   shipped: 'จัดส่งพัสดุให้ขนส่งแล้ว',
-  delivered: 'ได้รับสินค้า',
+  delivered: 'จัดส่งสำเร็จ',
   cancelled: 'ยกเลิก',
 };
 
