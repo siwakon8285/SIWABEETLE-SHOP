@@ -3,6 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AuditLog, AuditLogDetails } from '@/types';
 import { adminFetchAuditLogs } from '@/lib/api';
+import {
+  getAuditActionLabel,
+  getAuditDetailKeyLabel,
+  getAuditDetailValueDisplay,
+  getAuditLogSearchText,
+  getAuditTargetTypeLabel,
+} from '@/lib/admin-audit-log-display';
 
 const SENSITIVE_DETAIL_PARTS = [
   'address',
@@ -60,17 +67,7 @@ function getActionTone(action: string) {
 
 function matchesLog(log: AuditLog, search: string, action: string) {
   const normalizedSearch = search.trim().toLowerCase();
-  const detailsText = log.details ? Object.keys(log.details).join(' ').toLowerCase() : '';
-  const text = [
-    log.action,
-    log.target_type,
-    log.target_id,
-    log.admin_id,
-    log.ip_address ?? '',
-    detailsText,
-  ]
-    .join(' ')
-    .toLowerCase();
+  const text = getAuditLogSearchText(log);
 
   return (!action || log.action === action) && (!normalizedSearch || text.includes(normalizedSearch));
 }
@@ -130,8 +127,8 @@ export default function AdminAuditLogsPage() {
       <section className="glass p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-sm font-semibold text-light-moss">Security Visibility</p>
-            <h2 className="mt-1 text-2xl font-bold text-white">Admin Audit Logs</h2>
+            <p className="text-sm font-semibold text-light-moss">ความปลอดภัยและการตรวจสอบ</p>
+            <h2 className="mt-1 text-2xl font-bold text-white">บันทึกกิจกรรมผู้ดูแล</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-white/60">
               ตรวจสอบกิจกรรม admin endpoint ที่สำคัญ พร้อมซ่อนรายละเอียดที่อาจเป็นข้อมูลอ่อนไหวก่อนแสดงผล
             </p>
@@ -143,11 +140,11 @@ export default function AdminAuditLogsPage() {
               <p className="text-xl font-bold text-white">{logs.length}</p>
             </div>
             <div className="rounded-lg border border-white/10 bg-black/20 p-3">
-              <p className="text-xs text-white/50">Action</p>
+              <p className="text-xs text-white/50">ประเภท</p>
               <p className="text-xl font-bold text-light-moss">{actions.length}</p>
             </div>
             <div className="rounded-lg border border-red-300/20 bg-red-500/10 p-3">
-              <p className="text-xs text-red-100/70">Risk</p>
+              <p className="text-xs text-red-100/70">ความเสี่ยง</p>
               <p className="text-xl font-bold text-red-100">{riskyActionCount}</p>
             </div>
           </div>
@@ -161,7 +158,7 @@ export default function AdminAuditLogsPage() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="ค้นหา action, target, admin id..."
+              placeholder="ค้นหากิจกรรม, เป้าหมาย, admin id..."
               className="w-full rounded-lg border border-white/10 bg-black/25 py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-light-moss/60"
             />
           </label>
@@ -171,10 +168,10 @@ export default function AdminAuditLogsPage() {
             onChange={(event) => setAction(event.target.value)}
             className="rounded-lg border border-white/10 bg-black/25 px-4 py-3 text-sm text-white outline-none transition focus:border-light-moss/60"
           >
-            <option value="">ทุก action</option>
+            <option value="">ทุกกิจกรรม</option>
             {actions.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {getAuditActionLabel(item)}
               </option>
             ))}
           </select>
@@ -201,16 +198,16 @@ export default function AdminAuditLogsPage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${getActionTone(log.action)}`}>
-                          {log.action}
+                          {getAuditActionLabel(log.action)}
                         </span>
                         <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/65">
-                          {log.target_type}
+                          {getAuditTargetTypeLabel(log.target_type)}
                         </span>
                       </div>
                       <p className="mt-3 break-all text-sm font-semibold text-white">
-                        Target: <span className="text-white/70">{log.target_id}</span>
+                        เป้าหมาย: <span className="text-white/70">{log.target_id}</span>
                       </p>
-                      <p className="mt-1 break-all text-xs text-white/45">Admin: {log.admin_id}</p>
+                      <p className="mt-1 break-all text-xs text-white/45">ผู้ดูแล: {log.admin_id}</p>
                     </div>
 
                     <div className="shrink-0 text-left text-xs text-white/50 lg:text-right">
@@ -223,8 +220,10 @@ export default function AdminAuditLogsPage() {
                     <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                       {details.map((detail) => (
                         <div key={`${log.id}-${detail.key}`} className="rounded-lg border border-white/10 bg-black/20 px-3 py-2">
-                          <p className="text-xs font-semibold text-light-moss">{detail.key}</p>
-                          <p className="mt-1 break-all text-sm text-white/70">{detail.value}</p>
+                          <p className="text-xs font-semibold text-light-moss">{getAuditDetailKeyLabel(detail.key)}</p>
+                          <p className="mt-1 break-all text-sm text-white/70">
+                            {getAuditDetailValueDisplay(detail.key, detail.value)}
+                          </p>
                         </div>
                       ))}
                     </div>

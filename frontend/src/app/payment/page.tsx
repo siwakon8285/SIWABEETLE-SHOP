@@ -9,6 +9,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
 import { createOrder, generatePromptPayQR, uploadPaymentSlip, fetchDeliveryInfo } from '@/lib/api';
+import {
+  getCheckoutErrorDetails,
+  getCustomerApiErrorMessage,
+  getSlipFileValidationError,
+} from '@/lib/customer-messages';
 import type { DeliveryInfo } from '@/types';
 
 const generateIdempotencyKey = (): string => {
@@ -51,6 +56,7 @@ export default function PaymentPage() {
   const [slipFileName, setSlipFileName] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutCanRetry, setCheckoutCanRetry] = useState(false);
   const [stockErrorProduct, setStockErrorProduct] = useState<string | null>(null);
   const slipRef = useRef<HTMLDivElement>(null);
 
@@ -139,6 +145,7 @@ export default function PaymentPage() {
     try {
       setIsLoadingQr(true);
       setCheckoutError(null);
+      setCheckoutCanRetry(false);
       setStockErrorProduct(null);
       const items = cart.map(item => ({
         product_id: item.product.id,
@@ -179,10 +186,14 @@ export default function PaymentPage() {
       showToast(`สร้างคำสั่งซื้อสำเร็จ: ${order.order_id}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่';
-      const matchedItem = cart.find(item => message.includes(item.product.name));
-      setCheckoutError(message);
-      setStockErrorProduct(matchedItem?.product.name || null);
-      showToast(message, 'error');
+      const details = getCheckoutErrorDetails(
+        message,
+        cart.map(item => item.product.name),
+      );
+      setCheckoutError(details.message);
+      setCheckoutCanRetry(details.canRetry);
+      setStockErrorProduct(details.stockProductName);
+      showToast(details.message, 'error');
     } finally {
       setIsLoadingQr(false);
     }
@@ -192,13 +203,10 @@ export default function PaymentPage() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      showToast('กรุณาเลือกไฟล์รูปภาพสลิป', 'error');
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('รูปสลิปต้องไม่เกิน 5MB', 'error');
+    const validationError = getSlipFileValidationError(file);
+    if (validationError) {
+      event.target.value = '';
+      showToast(validationError, 'error');
       return;
     }
 
@@ -233,11 +241,15 @@ export default function PaymentPage() {
         setTransferConfirmed(true);
         showToast('ส่งสลิปสำเร็จ! รอร้านค้าตรวจสอบการชำระเงิน', 'success');
       } else {
-        showToast('ไม่สามารถส่งสลิปได้ กรุณาลองใหม่', 'error');
+        showToast('ส่งสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
       }
     } catch (error) {
       console.error('Error confirming transfer:', error);
-      showToast('เกิดข้อผิดพลาด กรุณาลองใหม่', 'error');
+      const message = error instanceof Error ? error.message : '';
+      showToast(
+        getCustomerApiErrorMessage(message, 'ส่งสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'),
+        'error',
+      );
     } finally {
       setIsConfirming(false);
     }
@@ -310,18 +322,28 @@ export default function PaymentPage() {
               <i className="fa-solid fa-circle-exclamation mt-1 text-red-300"></i>
               <span>{checkoutError}</span>
             </div>
-            <button
-              type="button"
-              onClick={handleCreateOrderAndQr}
-              disabled={isLoadingQr}
-              className="rounded-lg border border-red-200/40 px-3 py-2 text-[0.85rem] font-semibold text-white transition hover:bg-red-400/20 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isLoadingQr ? (
-                <><i className="fa-solid fa-circle-notch fa-spin mr-2"></i>กำลังลองใหม่...</>
-              ) : (
-                <><i className="fa-solid fa-rotate-right mr-2"></i>ลองใหม่</>
-              )}
-            </button>
+            {checkoutCanRetry ? (
+              <button
+                type="button"
+                onClick={handleCreateOrderAndQr}
+                disabled={isLoadingQr}
+                className="rounded-lg border border-red-200/40 px-3 py-2 text-[0.85rem] font-semibold text-white transition hover:bg-red-400/20 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isLoadingQr ? (
+                  <><i className="fa-solid fa-circle-notch fa-spin mr-2"></i>กำลังลองใหม่...</>
+                ) : (
+                  <><i className="fa-solid fa-rotate-right mr-2"></i>ลองใหม่</>
+                )}
+              </button>
+            ) : stockErrorProduct ? (
+              <button
+                type="button"
+                onClick={() => router.push('/')}
+                className="rounded-lg border border-red-200/40 px-3 py-2 text-[0.85rem] font-semibold text-white transition hover:bg-red-400/20"
+              >
+                <i className="fa-solid fa-arrow-left mr-2"></i>กลับไปเลือกสินค้า
+              </button>
+            ) : null}
           </div>
         )}
 
@@ -398,7 +420,7 @@ export default function PaymentPage() {
             </label>
             <input
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               onChange={handleSlipChange}
               className="block w-full text-[0.85rem] file:mr-3 file:rounded-lg file:border-0 file:bg-light-moss file:px-3 file:py-2 file:font-semibold file:text-[#10200f] file:cursor-pointer"
             />

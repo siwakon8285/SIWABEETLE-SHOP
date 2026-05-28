@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { clearInvalidSupabaseAuthStorage } from './supabase-auth';
 
 const requirePublicEnv = (key: string, value: string | undefined): string => {
   if (!value) {
@@ -16,4 +17,12 @@ const supabaseAnonKey = requirePublicEnv(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
 );
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+clearInvalidSupabaseAuthStorage(supabaseUrl);
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    autoRefreshToken: false,
+    detectSessionInUrl: true,
+    persistSession: true,
+  },
+});

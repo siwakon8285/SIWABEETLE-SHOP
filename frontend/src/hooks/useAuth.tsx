@@ -5,6 +5,7 @@ import { supabase, supabaseUrl } from '@/lib/supabase';
 import {
   clearSupabaseAuthStorage,
   isInvalidRefreshTokenError,
+  isJwtLikeToken,
 } from '@/lib/supabase-auth';
 import { admin2FALogout } from '@/lib/api';
 import type { Profile } from '@/types';
@@ -32,6 +33,21 @@ function getEmailRedirectTo(): string | undefined {
   return `${window.location.origin}/auth/callback`;
 }
 
+function startSupabaseAutoRefresh(): void {
+  if (typeof window === 'undefined') return;
+  supabase.auth.startAutoRefresh();
+}
+
+function stopSupabaseAutoRefresh(): void {
+  if (typeof window === 'undefined') return;
+  supabase.auth.stopAutoRefresh();
+}
+
+function isSessionNearExpiry(session: Session): boolean {
+  return typeof session.expires_at === 'number'
+    && session.expires_at <= Math.floor(Date.now() / 1000) + 30;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -44,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isRefreshingRef = useRef(false);
 
   const clearAuthState = useCallback(() => {
+    stopSupabaseAutoRefresh();
     clearSupabaseAuthStorage(supabaseUrl);
     prevUserIdRef.current = null;
     setSession(null);
@@ -114,29 +131,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session }, error }) => {
-      if (error) {
+    async function initializeSession() {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) {
+          clearAuthState();
+          return;
+        }
+
+        let activeSession = session;
+        if (activeSession?.access_token && !isJwtLikeToken(activeSession.access_token)) {
+          clearAuthState();
+          return;
+        }
+
+        if (activeSession && isSessionNearExpiry(activeSession)) {
+          const { data, error: refreshError } = await supabase.auth.refreshSession(activeSession);
+          if (refreshError) {
+            clearAuthState();
+            return;
+          }
+          activeSession = data.session;
+        }
+
+        if (activeSession?.access_token && !isJwtLikeToken(activeSession.access_token)) {
+          clearAuthState();
+          return;
+        }
+
+        if (activeSession) {
+          startSupabaseAutoRefresh();
+        }
+        setSession(activeSession);
+        const newUserId = activeSession?.user?.id ?? null;
+        if (newUserId !== prevUserIdRef.current) {
+          prevUserIdRef.current = newUserId;
+          setUser(activeSession?.user ?? null);
+        }
+        if (activeSession?.user) {
+          refreshProfile();
+        }
+      } catch (err: unknown) {
+        if (!isInvalidRefreshTokenError(err)) {
+          console.warn('Failed to get session:', err);
+        }
         clearAuthState();
+      } finally {
         setLoading(false);
-        return;
       }
-      setSession(session);
-      const newUserId = session?.user?.id ?? null;
-      if (newUserId !== prevUserIdRef.current) {
-        prevUserIdRef.current = newUserId;
-        setUser(session?.user ?? null);
-      }
-      if (session?.user) {
-        refreshProfile();
-      }
-      setLoading(false);
-    }).catch((err: unknown) => {
-      if (!isInvalidRefreshTokenError(err)) {
-        console.warn('Failed to get session:', err);
-      }
-      clearAuthState();
-      setLoading(false);
-    });
+    }
+
+    void initializeSession();
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -149,6 +194,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT') {
         clearAuthState();
         return;
+      }
+
+      if (session?.access_token && !isJwtLikeToken(session.access_token)) {
+        clearAuthState();
+        return;
+      }
+
+      if (session) {
+        startSupabaseAutoRefresh();
       }
 
       setSession(session);
@@ -165,7 +219,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      stopSupabaseAutoRefresh();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
