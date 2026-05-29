@@ -166,6 +166,42 @@ export interface AnalyticsActionQueue {
   low_stock: number;
 }
 
+export type MaintenanceCacheTarget = 'products' | 'orders';
+
+export interface MaintenanceSystemStatus {
+  status: string;
+  db: string;
+  redis: string;
+  backend_version: string;
+  uptime_seconds: number;
+}
+
+export interface MaintenanceDataCounts {
+  orders_by_status: OrderStatusBreakdown[];
+  archived_orders: number;
+  zero_stock_products: number;
+  unread_notifications: number;
+  pending_slips: number;
+}
+
+export interface MaintenanceCacheStatus {
+  redis: string;
+  product_cache_prefix: string;
+  order_cache_prefix: string;
+}
+
+export interface MaintenanceSnapshot {
+  system: MaintenanceSystemStatus;
+  data: MaintenanceDataCounts;
+  cache: MaintenanceCacheStatus;
+}
+
+export interface MaintenanceCacheInvalidation {
+  cache_type: MaintenanceCacheTarget;
+  redis: string;
+  invalidated_keys: number;
+}
+
 export const CATEGORY_LABELS: Record<string, string> = {
   all: 'ทั้งหมด',
   adult: 'เต็มวัย',

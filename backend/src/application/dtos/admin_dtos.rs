@@ -34,7 +34,7 @@ pub struct RevenueTrendPoint {
     pub revenue: rust_decimal::Decimal,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OrderStatusBreakdown {
     pub status: String,
     pub count: i64,
@@ -54,6 +54,68 @@ pub struct AnalyticsActionQueue {
     pub pending_confirmation: i64,
     pub preparing: i64,
     pub low_stock: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MaintenanceCacheTarget {
+    Products,
+    Orders,
+}
+
+impl MaintenanceCacheTarget {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Products => "products",
+            Self::Orders => "orders",
+        }
+    }
+
+    pub fn cache_prefix(self) -> &'static str {
+        match self {
+            Self::Products => "products:",
+            Self::Orders => "orders:",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaintenanceSystemStatus {
+    pub status: String,
+    pub db: String,
+    pub redis: String,
+    pub backend_version: String,
+    pub uptime_seconds: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaintenanceDataCounts {
+    pub orders_by_status: Vec<OrderStatusBreakdown>,
+    pub archived_orders: i64,
+    pub zero_stock_products: i64,
+    pub unread_notifications: i64,
+    pub pending_slips: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaintenanceCacheStatus {
+    pub redis: String,
+    pub product_cache_prefix: String,
+    pub order_cache_prefix: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaintenanceSnapshot {
+    pub system: MaintenanceSystemStatus,
+    pub data: MaintenanceDataCounts,
+    pub cache: MaintenanceCacheStatus,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaintenanceCacheInvalidation {
+    pub cache_type: String,
+    pub redis: String,
+    pub invalidated_keys: u64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

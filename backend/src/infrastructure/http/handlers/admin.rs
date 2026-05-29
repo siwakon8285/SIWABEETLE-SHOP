@@ -2,8 +2,9 @@ use crate::{
     application::use_cases::admin::{
         AdminDeleteOrderUseCase, AdminGetOrderUseCase, AdminListOrdersUseCase,
         AdminUpdateOrderUseCase, Check2faUseCase, CreateProductUseCase, DeleteProductUseCase,
-        GetAnalyticsUseCase, ListAuditLogsUseCase, ReviewPaymentSlipUseCase, Setup2faUseCase,
-        UpdateProductUseCase, UpdateStockUseCase, Verify2faUseCase,
+        GetAnalyticsUseCase, GetMaintenanceSnapshotUseCase, InvalidateMaintenanceCacheUseCase,
+        ListAuditLogsUseCase, ReviewPaymentSlipUseCase, Setup2faUseCase, UpdateProductUseCase,
+        UpdateStockUseCase, Verify2faUseCase,
     },
     application::utils::totp::verify_totp_code,
     domain::entities::audit_log::AuditLog,
@@ -15,8 +16,9 @@ use crate::{
     infrastructure::database::app_notification_db::AppNotificationDb,
     infrastructure::http::middleware::auth::AuthUser,
     infrastructure::http::schemas::{
-        ApiResponse, CreateProductRequest, ListAuditLogsQuery, ReviewPaymentSlipRequest,
-        UpdateOrderRequest, UpdateProductRequest, UpdateStockRequest, Verify2FaRequest,
+        ApiResponse, CreateProductRequest, InvalidateMaintenanceCacheRequest, ListAuditLogsQuery,
+        ReviewPaymentSlipRequest, UpdateOrderRequest, UpdateProductRequest, UpdateStockRequest,
+        Verify2FaRequest,
     },
     infrastructure::services::storage::{create_signed_storage_url, upload_to_supabase_storage},
     state::AppState,
@@ -445,6 +447,45 @@ pub async fn admin_list_audit_logs(
     let use_case = ListAuditLogsUseCase::new(repo);
     let logs = use_case.execute(query.limit).await?;
     Ok(Json(ApiResponse::success(logs)))
+}
+
+/// GET /api/v1/admin/maintenance
+pub async fn admin_maintenance_snapshot(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    headers: axum::http::HeaderMap,
+) -> Result<
+    Json<ApiResponse<crate::application::dtos::admin_dtos::MaintenanceSnapshot>>,
+    AppError,
+> {
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let uptime_seconds = state.started_at.elapsed().as_secs();
+    let use_case = GetMaintenanceSnapshotUseCase::new(
+        repo,
+        state.redis.clone(),
+        env!("CARGO_PKG_VERSION"),
+        uptime_seconds,
+    );
+    let snapshot = use_case.execute().await?;
+    Ok(Json(ApiResponse::success(snapshot)))
+}
+
+/// POST /api/v1/admin/maintenance/cache/invalidate
+pub async fn admin_invalidate_maintenance_cache(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<InvalidateMaintenanceCacheRequest>,
+) -> Result<
+    Json<ApiResponse<crate::application::dtos::admin_dtos::MaintenanceCacheInvalidation>>,
+    AppError,
+> {
+    let _profile = verify_admin(&state, &auth, &headers, true).await?;
+    let repo = AdminDb::new(Arc::new(state.pool.clone()));
+    let use_case = InvalidateMaintenanceCacheUseCase::new(repo, state.redis.clone());
+    let result = use_case.execute(auth.user_id, req.cache_type).await?;
+    Ok(Json(ApiResponse::success(result)))
 }
 
 /// POST /api/v1/admin/2fa/setup

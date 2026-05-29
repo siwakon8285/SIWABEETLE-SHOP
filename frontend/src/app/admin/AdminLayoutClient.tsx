@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: '/admin/orders', label: 'ออเดอร์', icon: 'fa-receipt' },
   { href: '/admin/settings', label: 'ตั้งค่า', icon: 'fa-shield-halved' },
   { href: '/admin/audit-logs', label: 'บันทึกผู้ดูแล', icon: 'fa-clock-rotate-left' },
+  { href: '/admin/maintenance', label: 'Maintenance', icon: 'fa-screwdriver-wrench' },
 ];
 
 function isActivePath(pathname: string, href: string) {
@@ -157,7 +158,7 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
         </Link>
       </div>
 
-      <nav className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <nav className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {NAV_ITEMS.map((item) => {
           const active = isActivePath(pathname, item.href);
           return (
