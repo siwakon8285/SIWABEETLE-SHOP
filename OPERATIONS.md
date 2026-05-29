@@ -58,6 +58,23 @@ Render:
 - Watch startup logs after backend deploys.
 - Watch for repeated `Database error`, `Readiness database check failed`, or rate-limit warnings.
 
+## Admin Maintenance Console
+
+Use `/admin/maintenance` after deploys and during low-risk incident triage. The page is inside the Admin layout and requires the normal Admin 2FA session.
+
+What it shows:
+
+- `/ready` style system status: API readiness, database status, Redis status, backend version, and uptime.
+- Read-only integrity counts: orders by status, archived orders, products with zero stock, unread notifications, and payment slips waiting for review.
+- Manual cache actions for product and order cache. These actions call a backend endpoint that requires Admin 2FA and writes an audit log entry.
+- Static quick links to Supabase, Render, Vercel, and the backend `/ready` URL.
+
+Safety rules:
+
+- Do not expose customer names, phone numbers, addresses, payment slip URLs, tokens, or service keys on this page.
+- Treat Redis as optional. Missing Redis should show degraded/unavailable, not a full outage.
+- Use cache invalidation as a recovery tool for stale product/order UI after confirming the underlying database data is correct.
+
 ## Alert Severity
 
 High:
@@ -93,13 +110,15 @@ Low:
 4. Check Render logs for backend errors.
 5. Check Supabase dashboard for database/auth/storage status.
 6. Check Vercel deployment and runtime logs.
-7. If the incident started after a deploy, roll back the smallest affected layer first:
+7. Open `/admin/maintenance` to compare readiness, data counts, and cache status without exposing customer data.
+8. If the incident looks like stale product/order data, use the cache invalidation action after confirming database data is correct.
+9. If the incident started after a deploy, roll back the smallest affected layer first:
    - Frontend deploy
    - Backend deploy
    - Database migration only if a forward repair is impossible and a backup is ready
-8. For database or storage incidents, follow `BACKUP_RECOVERY_DRILL.md`.
-9. Re-run the production smoke test in `PRODUCTION.md`.
-10. Record what happened and what was changed.
+10. For database or storage incidents, follow `BACKUP_RECOVERY_DRILL.md`.
+11. Re-run the production smoke test in `PRODUCTION.md`.
+12. Record what happened and what was changed.
 
 ## Log Hygiene
 
@@ -126,6 +145,8 @@ PowerShell:
 ```powershell
 Invoke-WebRequest <backend-url>/health
 Invoke-WebRequest <backend-url>/ready
+# After Admin login + 2FA, open:
+# https://siwabeetle-shop.vercel.app/admin/maintenance
 ```
 
 curl:

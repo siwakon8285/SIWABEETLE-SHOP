@@ -83,6 +83,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
         pool,
         config: Arc::new(config.clone()),
         redis,
+        started_at: std::time::Instant::now(),
     };
 
     // Build router

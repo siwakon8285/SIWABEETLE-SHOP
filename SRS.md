@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-05-28
+**Last Updated:** 2026-05-29
 
 ---
 
@@ -109,7 +109,7 @@
 
 ### 2.5 Admin Control Panel (ระบบควบคุมและบันทึกสำหรับผู้ดูแล)
 
-- **Separated Admin Dashboard:** Admin แยกออกจากหน้า Profile เป็น route จริง ได้แก่ `/admin`, `/admin/products`, `/admin/orders`, `/admin/settings`, `/admin/audit-logs` เพื่อให้ bookmark ได้และขยาย feature ได้ง่าย
+- **Separated Admin Dashboard:** Admin แยกออกจากหน้า Profile เป็น route จริง ได้แก่ `/admin`, `/admin/products`, `/admin/orders`, `/admin/settings`, `/admin/audit-logs`, `/admin/maintenance` เพื่อให้ bookmark ได้และขยาย feature ได้ง่าย
 - **Product/Order Management:** Dashboard อนุมัติสิทธิ์สำหรับ `role: admin` พร้อม 2FA Gate
 - **Centralized Security (Lockdown):** การเพิ่ม ลบ หรือแก้ไขข้อมูลของ Products และ Orders ถูกย้ายจาก Frontend ไปจัดการผ่าน Rust Backend 100% เพื่อเข้ารหัสความปลอดภัย ฝ่าด่าน 2FA
 - **Image Upload via Backend:** Admin อัปโหลดรูปสินค้าแบบ Base64 → Backend แปลงและอัปโหลดเข้า Supabase Storage ให้อัตโนมัติ
@@ -130,6 +130,7 @@
   - เก็บบันทึกประวัติการเปลี่ยนแปลงข้อมูลทั้งหมดของร้านค้า (Audit Log)
   - ติดตามว่า Admin คนใด (User ID), ช่วงเวลาไหน, ทำ Action อะไร (เช่น `create_product`, `update_order`, `archive_order`, `2fa_re_setup`) ไว้ตรวจสอบย้อนหลังได้
   - หน้า `/admin/audit-logs` มี Audit Log Viewer สำหรับดู security visibility และตรวจสอบเหตุการณ์สำคัญ โดย UI แปลง action, target type, detail key/value เป็นภาษาไทย แต่ยังคง raw value ไว้สำหรับ search/filter และหลักฐาน audit
+- **Admin Maintenance Tools:** หน้า `/admin/maintenance` แสดง system status จาก `/ready`, backend version/uptime, data integrity counts แบบไม่เปิดเผย PII, quick links ไปยัง Supabase/Render/Vercel และปุ่ม invalidate cache สินค้า/ออเดอร์ที่ต้องผ่าน Admin 2FA ทุกครั้ง
 
 ### 2.6 UI/UX Design (การออกแบบส่วนผู้ใช้)
 
@@ -261,6 +262,8 @@
 | DELETE | `/api/v1/admin/orders/:order_id` | ✅ | เก็บ/ซ่อนคำสั่งซื้อแบบ archive, คืนสต็อกเมื่อสถานะยังควรคืน และบันทึก Audit Log |
 | GET | `/api/v1/admin/analytics` | ✅ | สรุปยอดขาย |
 | GET | `/api/v1/admin/audit-logs` | ✅ | ดูประวัติ audit |
+| GET | `/api/v1/admin/maintenance` | ✅ | ดู maintenance snapshot: system status, version/uptime, data integrity counts แบบไม่เปิดเผย PII |
+| POST | `/api/v1/admin/maintenance/cache/invalidate` | ✅ | ล้าง product/order cache แบบ manual พร้อมบันทึก Audit Log |
 | POST | `/api/v1/admin/2fa/setup` | ✅* | ตั้งค่า 2FA (ต้องยืนยัน TOTP เดิมถ้าเปิดไว้แล้ว) |
 | POST | `/api/v1/admin/2fa/verify` | ❌ | ยืนยันรหัส 2FA (ผูกกับ profile) |
 | POST | `/api/v1/admin/2fa/check` | ❌ | ตรวจสอบรหัส TOTP 6 หลัก → สร้าง Redis Session 30 นาที |
@@ -288,6 +291,7 @@ frontend/src/
 │   │   ├── layout.tsx          # Admin guard + 2FA session gate
 │   │   ├── page.tsx            # Dashboard / analytics
 │   │   ├── audit-logs/page.tsx # บันทึกผู้ดูแล: security visibility + Thai display labels
+│   │   ├── maintenance/page.tsx # Admin maintenance: readiness/status, integrity counts, cache invalidation
 │   │   ├── products/page.tsx   # จัดการสินค้า
 │   │   ├── orders/page.tsx     # จัดการออเดอร์ + ตรวจสลิป + tracking
 │   │   └── settings/page.tsx   # 2FA settings
@@ -333,6 +337,7 @@ frontend/src/
 │   │   │   ├── orders.ts       # adminFetchOrders, adminGetOrder, adminUpdateOrder, adminDeleteOrder, adminReviewPaymentSlip
 │   │   │   ├── analytics.ts    # adminFetchAnalytics
 │   │   │   ├── audit-logs.ts   # adminFetchAuditLogs
+│   │   │   ├── maintenance.ts   # adminFetchMaintenanceSnapshot, adminInvalidateMaintenanceCache
 │   │   │   └── two-factor.ts   # admin2FASetup, admin2FAVerify, admin2FACheck, admin2FALogout
 │   │   └── index.ts            # Barrel re-export (backward compatible — import from '@/lib/api' ยังใช้ได้)
 │   ├── seo.ts                  # Site URL, title, canonical/absolute URL helpers
@@ -447,6 +452,7 @@ backend/src/
 - **Database/RLS Hardening:** แก้ executable down-block ใน SQLx migrations, harden public RLS policies, function `search_path`, privilege revoke และ restrict access ตาราง migration/history ที่ไม่ควรเปิด public
 - **Production Readiness Runbook:** เพิ่ม `PRODUCTION.md` สำหรับ deploy/operate จริง ครอบคลุม env checklist, Supabase checklist, manual smoke test, CI Playwright dependency และ post-deploy security checks
 - **Monitoring & Operations:** เพิ่ม `/ready` readiness endpoint ที่ตรวจ DB จริงและรายงาน Redis เป็น optional/degraded ได้โดยไม่เปิดเผยข้อมูล sensitive ใช้คู่กับ `/health` สำหรับ liveness
+- **Admin Maintenance Tools:** เพิ่มหน้า `/admin/maintenance` และ API `GET /api/v1/admin/maintenance`, `POST /api/v1/admin/maintenance/cache/invalidate` สำหรับดู readiness/version/uptime, data integrity counts แบบ read-only และล้าง product/order cache ภายใต้ Admin 2FA พร้อม audit log
 - **Backup & Recovery Drill:** เพิ่มเอกสาร drill สำหรับ RPO/RTO, incident decision tree, restore/smoke-test checklist และข้อห้ามไม่เก็บ dump/secret จริงใน repo
 
 ---
@@ -544,7 +550,7 @@ backend/src/
 - รายการโปรดแบบ Sync (Wishlist ข้ามอุปกรณ์)
 - บันทึกส่วนบุคคล (ที่อยู่จัดส่ง, อัปเดตข้อมูล Profile)
 - การสร้างและแฮนด์เดิล Payment QR
-- เครื่องมือ Admin (รวมตรวจสอบ 2FA/Audit Logs)
+- เครื่องมือ Admin (รวมตรวจสอบ 2FA/Audit Logs/Maintenance)
 
 ### 12.2 การสื่อสารกับ Supabase ฝั่ง Client (Frontend)
 เพื่อลดภาระของ Backend ระบบมีการใช้งาน Supabase Client SDK เฉพาะเท่าที่จำเป็นสำหรับการจัดการเซสชั่น:

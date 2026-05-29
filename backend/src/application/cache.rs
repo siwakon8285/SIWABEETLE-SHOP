@@ -50,3 +50,56 @@ pub async fn invalidate(redis: &Option<ConnectionManager>, keys: &[&str]) {
         tracing::debug!("Cache invalidated: {}", key);
     }
 }
+
+pub async fn invalidate_prefix(
+    redis: &Option<ConnectionManager>,
+    prefix: &str,
+) -> Result<u64, AppError> {
+    let Some(redis) = redis.as_ref() else {
+        return Ok(0);
+    };
+
+    let mut conn = redis.clone();
+    let mut cursor = 0_u64;
+    let mut deleted = 0_u64;
+    let pattern = format!("{prefix}*");
+
+    loop {
+        let (next_cursor, keys): (u64, Vec<String>) = redis::cmd("SCAN")
+            .cursor_arg(cursor)
+            .arg("MATCH")
+            .arg(&pattern)
+            .arg("COUNT")
+            .arg(100_u32)
+            .query_async(&mut conn)
+            .await
+            .map_err(|error| {
+                tracing::error!("Cache scan failed for maintenance invalidation: {}", error);
+                AppError::Internal("Cache invalidation failed".to_string())
+            })?;
+
+        if !keys.is_empty() {
+            let removed: u64 = redis::cmd("DEL")
+                .arg(&keys)
+                .query_async(&mut conn)
+                .await
+                .map_err(|error| {
+                    tracing::error!("Cache delete failed for maintenance invalidation: {}", error);
+                    AppError::Internal("Cache invalidation failed".to_string())
+                })?;
+            deleted += removed;
+        }
+
+        if next_cursor == 0 {
+            break;
+        }
+        cursor = next_cursor;
+    }
+
+    tracing::info!(
+        "Maintenance cache invalidation completed for prefix {} ({} keys)",
+        prefix,
+        deleted
+    );
+    Ok(deleted)
+}

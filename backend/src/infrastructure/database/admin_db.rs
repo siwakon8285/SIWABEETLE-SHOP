@@ -1,5 +1,6 @@
 use crate::application::dtos::admin_dtos::{
-    AnalyticsActionQueue, LowStockProduct, OrderStatusBreakdown, RevenueTrendPoint, TopProduct,
+    AnalyticsActionQueue, LowStockProduct, MaintenanceDataCounts, OrderStatusBreakdown,
+    RevenueTrendPoint, TopProduct,
 };
 use crate::application::dtos::order_snapshot_dtos::OrderDeliverySnapshot;
 use crate::domain::entities::audit_log::AuditLog;
@@ -9,6 +10,7 @@ use crate::domain::entities::profile::Profile;
 use crate::domain::repositories::admin_repository::{
     AdminRepository, ArchiveOrderCommand, ArchiveOrderResult, CreateProductInput,
 };
+use crate::domain::repositories::maintenance_repository::MaintenanceRepository;
 use crate::errors::AppError;
 use async_trait::async_trait;
 use rust_decimal::Decimal;
@@ -73,6 +75,66 @@ impl AdminDb {
 
         tx.commit().await?;
         Ok(Some(product))
+    }
+}
+
+#[async_trait]
+impl MaintenanceRepository for AdminDb {
+    async fn get_maintenance_counts(&self) -> Result<MaintenanceDataCounts, AppError> {
+        let orders_by_status = self.get_order_status_breakdown().await?;
+
+        let archived_orders: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*)::bigint
+             FROM orders
+             WHERE archived_at IS NOT NULL",
+        )
+        .fetch_one(&*self.pool)
+        .await?;
+
+        let zero_stock_products: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*)::bigint
+             FROM products
+             WHERE stock = 0 AND archived_at IS NULL",
+        )
+        .fetch_one(&*self.pool)
+        .await?;
+
+        let unread_notifications: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*)::bigint
+             FROM notifications
+             WHERE is_read = false",
+        )
+        .fetch_one(&*self.pool)
+        .await?;
+
+        let pending_slips: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*)::bigint
+             FROM orders
+             WHERE archived_at IS NULL
+               AND status = 'pending_confirmation'
+               AND transfer_slip_url IS NOT NULL",
+        )
+        .fetch_one(&*self.pool)
+        .await?;
+
+        Ok(MaintenanceDataCounts {
+            orders_by_status,
+            archived_orders,
+            zero_stock_products,
+            unread_notifications,
+            pending_slips,
+        })
+    }
+
+    async fn log_maintenance_action(
+        &self,
+        admin_id: Uuid,
+        action: &str,
+        target_id: &str,
+        details: serde_json::Value,
+    ) -> Result<(), AppError> {
+        self.log_action(admin_id, action, "maintenance", target_id, details)
+            .await
     }
 }
 

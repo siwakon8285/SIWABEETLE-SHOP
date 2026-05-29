@@ -1,6 +1,7 @@
 pub mod admin_repository;
 pub mod app_notification_repo;
 pub mod delivery_repository;
+pub mod maintenance_repository;
 pub mod notification_repository;
 pub mod order_repository;
 pub mod product_repository;

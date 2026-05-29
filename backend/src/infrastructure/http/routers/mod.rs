@@ -76,6 +76,14 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .route("/api/v1/admin/analytics", get(handlers::admin_analytics))
         .route(
+            "/api/v1/admin/maintenance",
+            get(handlers::admin_maintenance_snapshot),
+        )
+        .route(
+            "/api/v1/admin/maintenance/cache/invalidate",
+            post(handlers::admin_invalidate_maintenance_cache),
+        )
+        .route(
             "/api/v1/admin/audit-logs",
             get(handlers::admin_list_audit_logs),
         )

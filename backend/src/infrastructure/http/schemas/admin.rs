@@ -1,5 +1,7 @@
 use serde::Deserialize;
 
+use crate::application::dtos::admin_dtos::MaintenanceCacheTarget;
+
 #[derive(Debug, Deserialize)]
 pub struct Verify2FaRequest {
     pub code: String,
@@ -36,4 +38,9 @@ pub struct ReviewPaymentSlipRequest {
 #[derive(Debug, Deserialize)]
 pub struct ListAuditLogsQuery {
     pub limit: Option<i32>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct InvalidateMaintenanceCacheRequest {
+    pub cache_type: MaintenanceCacheTarget,
 }
