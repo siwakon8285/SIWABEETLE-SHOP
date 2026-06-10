@@ -47,11 +47,11 @@
 - **Routing:** Expo Router (File-based routing)
 - **Language:** TypeScript
 - **Styling:** NativeWind (Tailwind CSS สำหรับ React Native)
-- **State Management:** Zustand (สำหรับจัดการ UI State และตะกร้าสินค้า)
-- **Storage:** Expo SecureStore (เก็บ JWT Token และข้อมูลละเอียดอ่อนอย่างปลอดภัย), AsyncStorage (เก็บข้อมูลตะกร้า/แคชทั่วไป)
-- **HTTP Client:** Axios (เชื่อมต่อ Backend ผ่าน Interceptor แบบเดียวกับเว็บ)
-- **Authentication:** Supabase Auth (ยืนยันอีเมล/รหัสผ่าน) ร่วมกับ `react-native-url-polyfill` เพื่อความเสถียรของ Session
-- **Architecture:** Clean Architecture ประยุกต์ (แยก `store`, `infrastructure`, `app`) ตามคู่มือความปลอดภัย `AGENTS_MOBILE.md`
+- **State Management:** Zustand (สำหรับจัดการ UI State เช่น User Profile — ห้ามเก็บ Token)
+- **Storage:** Expo SecureStore (เก็บ JWT Token และข้อมูลละเอียดอ่อนอย่างปลอดภัย), AsyncStorage (เก็บข้อมูลตะกร้า/แคชทั่วไป และ Supabase internal session)
+- **HTTP Client:** Axios (เชื่อมต่อ Backend ผ่าน Interceptor — แนบ Token จาก SecureStore, Refresh Token Rotation, Network Retry 1 ครั้ง)
+- **Authentication:** Supabase Auth (`signInWithPassword`, `signUp`, `getSession`) ร่วมกับ `react-native-url-polyfill` — Token ถูกเก็บลง SecureStore ทันทีหลัง login/register สำเร็จ, Session restore ตอนเปิดแอปพร้อม loading screen ป้องกัน login flash, Error messages แปลเป็นภาษาไทย
+- **Architecture:** Clean Architecture 4 Layers (Domain → Application → Infrastructure → Presentation) ตามคู่มือความปลอดภัย `AGENTS_MOBILE.md` — Auth Guard ตรวจใน `_layout.tsx` ด้วย primitive dependency (`userId`)
 
 ### 1.4 Database & BaaS (ฐานข้อมูลและคลาวด์)
 
