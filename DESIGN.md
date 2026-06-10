@@ -109,10 +109,10 @@ mobile/
 ### Phase 4: Authentication Flow
 **Branch name:** `feature/mobile-auth`
 
-- [ ] **Task 4.1:** สร้างหน้าจอ app/(auth)/login.tsx และ app/(auth)/register.tsx
-- [ ] **Task 4.2:** สร้าง application/use-cases/login.ts และ application/use-cases/register.ts — หลัง login สำเร็จให้เก็บ Token ลง SecureStore ทันที ไม่ใช่ AsyncStorage
-- [ ] **Task 4.3:** ตรวจ Auth ใน app/(auth)/_layout.tsx และ app/(tabs)/_layout.tsx — ถ้าไม่มี Token ใน SecureStore ให้ redirect ไป login
-- [ ] **Task 4.4:** เชื่อม Google OAuth ด้วย expo-auth-session — ต้องเพิ่ม Redirect URL https://siwabeetle-shop.vercel.app/auth/callback และ exp:// scheme ใน Supabase Dashboard → Authentication → URL Configuration ก่อน
+- [✅] **Task 4.1:** สร้างหน้าจอ app/(auth)/login.tsx และ app/(auth)/register.tsx
+- [✅] **Task 4.2:** สร้าง application/use-cases/login.ts และ application/use-cases/register.ts — หลัง login สำเร็จให้เก็บ Token ลง SecureStore ทันที ไม่ใช่ AsyncStorage
+- [✅] **Task 4.3:** ตรวจ Auth ใน app/(auth)/_layout.tsx และ app/(tabs)/_layout.tsx — ถ้าไม่มี Token ใน SecureStore ให้ redirect ไป login
+- [✅] **Task 4.4:** เชื่อม Google OAuth ด้วย expo-auth-session — ต้องเพิ่ม Redirect URL https://siwabeetle-shop.vercel.app/auth/callback และ exp:// scheme ใน Supabase Dashboard → Authentication → URL Configuration ก่อน
 
 ### Phase 5: Cart & Wishlist (Local & Sync)
 **Branch name:** `feature/mobile-cart-wishlist`
