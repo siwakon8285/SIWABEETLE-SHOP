@@ -24,7 +24,21 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "อนุญาตให้แอปเข้าถึงคลังภาพเพื่อบันทึก QR Code",
+          "savePhotosPermission": "อนุญาตให้แอปบันทึกภาพลงในคลังภาพ",
+          "isAccessMediaLocationEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "อนุญาตให้แอปเข้าถึงคลังภาพเพื่ออัปโหลดสลิปโอนเงิน"
+        }
+      ]
     ]
   }
 }

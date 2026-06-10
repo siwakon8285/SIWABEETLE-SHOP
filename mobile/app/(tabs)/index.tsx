@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, FlatList, RefreshControl, SafeAreaView } from 'react-native';
+import { View, Text, FlatList, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
 import { Product } from '../../domain/entities/product';
 import { getProductsUseCase } from '../../application/use-cases/get-products';
 import { productRepositoryImpl } from '../../infrastructure/repositories/productRepositoryImpl';

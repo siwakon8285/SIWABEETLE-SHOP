@@ -4,12 +4,13 @@ import {
   Text,
   TextInput,
   Pressable,
-  SafeAreaView,
+
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { registerUseCase } from '../../application/use-cases/register';
 import { authRepositoryImpl } from '../../infrastructure/repositories/authRepositoryImpl';

@@ -2,7 +2,7 @@
 
 **Project:** Siwabeetle Shop  
 **Description:** ระบบ E-commerce สำหรับขายด้วงสายพันธุ์แปลกตา (ตัวเต็มวัย, ตัวอ่อน) และอุปกรณ์สำหรับการเลี้ยงครบวงจร พร้อมระบบจัดการหลังบ้านที่มีความปลอดภัยสูง  
-**Last Updated:** 2026-05-29
+**Last Updated:** 2026-06-10
 
 ---
 
@@ -52,6 +52,11 @@
 - **HTTP Client:** Axios (เชื่อมต่อ Backend ผ่าน Interceptor — แนบ Token จาก SecureStore, Refresh Token Rotation, Network Retry 1 ครั้ง)
 - **Authentication:** Supabase Auth (`signInWithPassword`, `signUp`, `getSession`) ร่วมกับ `react-native-url-polyfill` — Token ถูกเก็บลง SecureStore ทันทีหลัง login/register สำเร็จ, Session restore ตอนเปิดแอปพร้อม loading screen ป้องกัน login flash, Error messages แปลเป็นภาษาไทย
 - **Architecture:** Clean Architecture 4 Layers (Domain → Application → Infrastructure → Presentation) ตามคู่มือความปลอดภัย `AGENTS_MOBILE.md` — Auth Guard ตรวจใน `_layout.tsx` ด้วย primitive dependency (`userId`)
+- **Checkout & Payment:** 
+  - รองรับ Zero-Trust Checkout: ส่งเฉพาะ `product_id` และ `quantity` โดยใช้ `expo-crypto` สร้าง `X-Idempotency-Key` เพื่อป้องกันการสร้างออเดอร์ซ้ำซ้อน
+  - หน้าต่างชำระเงินรองรับการแสดง PromptPay QR Code ที่ปลอดภัยจากฝั่ง Backend
+  - บันทึกสลิป QR Code ลงเครื่องผ่าน `react-native-view-shot` และ `expo-media-library` พร้อม Fallback UI เมื่อปฏิเสธสิทธิ์
+  - อัปโหลดสลิปการโอนเงินรูปแบบ Base64 ผ่าน `expo-image-picker` โดย validate ชนิดไฟล์ (JPEG, PNG, WEBP) เพื่อให้เข้ากับ JSON Schema ของ Backend ได้อย่างไร้รอยต่อ
 
 ### 1.4 Database & BaaS (ฐานข้อมูลและคลาวด์)
 
