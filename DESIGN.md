@@ -143,7 +143,7 @@ mobile/
 - [✅] **Task 7.5:** พอร์ต API สำหรับดึง/แก้ไข ที่อยู่จัดส่ง (`delivery.ts`) และ โปรไฟล์ (`profile.ts`)
 
 
-## Phase 8: Mobile Web Visual Parity & Image Reliability
+## Phase 8: Mobile Web Visual Parity & Image Reliability ✅
 
 **Branch name:** `feature/mobile-web-visual-parity`
 
@@ -649,6 +649,551 @@ Manual Test:
 * ตรวจ permission
 * ตรวจ image loading
 * ตรวจ checkout/payment ทั้ง flow
+
+## Phase 15: Mobile Admin Foundation & 2FA Gate
+
+**Branch name:** `feature/mobile-admin-foundation`
+
+### Goal
+
+สร้างฐานของ Mobile Admin Dashboard ให้ปลอดภัย โดยอนุญาตเฉพาะผู้ใช้ `role: admin` และรองรับ Admin 2FA ตาม Backend contract เดิม
+
+### Scope
+
+* Admin route layout
+* Admin dashboard entry point
+* Admin role guard
+* Admin 2FA gate/session
+* Admin navigation menu
+* Admin theme ให้เหมือน Web responsive dashboard
+
+### Tasks
+
+#### Task 15.0: Verify Admin Backend Contract
+
+ตรวจ endpoint admin จาก Backend/Web ก่อน implement ห้ามเดา field เอง
+
+Endpoints ที่เกี่ยวข้อง:
+
+* `GET /api/v1/profile`
+* `POST /api/v1/admin/2fa/check`
+* `POST /api/v1/admin/2fa/logout`
+* `GET /api/v1/admin/analytics`
+* `GET /api/v1/admin/maintenance`
+
+#### Task 15.1: Admin Route Guard
+
+สร้าง route เช่น:
+
+* `mobile/app/admin/index.tsx`
+* `mobile/app/admin/_layout.tsx`
+
+ข้อกำหนด:
+
+* ถ้าไม่ login → redirect login
+* ถ้า login แต่ role ไม่ใช่ admin → แสดงหน้าปฏิเสธสิทธิ์
+* ถ้า admin แต่ยังไม่ผ่าน 2FA → แสดง 2FA gate
+* ห้ามให้ user ปกติเห็น admin data
+
+#### Task 15.2: Admin 2FA Gate
+
+* สร้างหน้ากรอกรหัส TOTP 6 หลัก
+* เรียก Backend 2FA endpoint
+* เก็บ admin 2FA session ตาม contract เดิม ห้ามเก็บ secret
+* Error message เป็นภาษาไทย
+* มี logout/ออกจาก admin session
+
+#### Task 15.3: Admin Dashboard Home
+
+หน้า Dashboard ต้องมีเมนู:
+
+* Dashboard
+* สินค้า
+* ออเดอร์
+* ตรวจสลิป
+* ตั้งค่า 2FA
+* Audit Logs
+* Maintenance
+* กลับ Profile
+
+UI:
+
+* ใช้ Siwabeetle Forest
+* Glassmorphism
+* Responsive mobile card
+* คล้าย Web Admin Dashboard
+
+### Security Rules
+
+* ห้ามเก็บ admin secret ใน Mobile
+* ห้าม expose service role key
+* ห้ามยิง Supabase table ตรง
+* ใช้ Backend Admin API เท่านั้น
+* Admin endpoints ต้องใช้ Bearer token และ 2FA ตาม Backend contract
+
+### Verification
+
+* `npx tsc --noEmit`
+* `npm run lint`
+
+Manual Test:
+
+* user ปกติเข้า admin ไม่ได้
+* admin เข้า admin ได้หลังผ่าน 2FA
+* 2FA ผิดแสดง error ไทย
+* logout admin session ได้
+
+---
+
+## Phase 16: Mobile Admin Product Management
+
+**Branch name:** `feature/mobile-admin-products`
+
+### Goal
+
+สร้างระบบจัดการสินค้าใน Mobile Admin ให้ใกล้ Web Admin Products มากที่สุด รองรับเพิ่ม/แก้ไข/จัดเก็บสินค้า และอัปโหลดรูปผ่าน Backend
+
+### Scope
+
+* Product list
+* Add product
+* Edit product
+* Update stock
+* Soft archive product
+* Image upload via Backend Base64
+* Product cache invalidation behavior ใช้ Backend เดิม
+
+### Tasks
+
+#### Task 16.0: Verify Product Admin DTO
+
+ตรวจ contract ของ:
+
+* `POST /api/v1/admin/products`
+* `PUT /api/v1/admin/products/:id`
+* `DELETE /api/v1/admin/products/:id`
+* `PUT /api/v1/admin/stock/:id`
+
+#### Task 16.1: Admin Product Repository / Use Cases
+
+สร้าง/เพิ่ม:
+
+* `mobile/domain/repositories/adminProductRepository.ts`
+* `mobile/infrastructure/repositories/adminProductRepositoryImpl.ts`
+* `mobile/application/use-cases/admin/products/*`
+
+Use cases:
+
+* get products
+* create product
+* update product
+* update stock
+* archive product
+
+#### Task 16.2: Product List Screen
+
+สร้าง:
+
+* `mobile/app/admin/products/index.tsx`
+
+ต้องมี:
+
+* รายการสินค้า
+* ค้นหาสินค้า
+* filter category
+* stock badge
+* archived indicator ถ้า Backend ส่งมา
+* ปุ่มเพิ่มสินค้า
+* ปุ่มแก้ไข
+* ปุ่มเก็บสินค้า/archive
+
+#### Task 16.3: Add/Edit Product Form
+
+สร้าง:
+
+* `mobile/app/admin/products/new.tsx`
+* `mobile/app/admin/products/[id].tsx`
+
+Fields ตาม SRS:
+
+* name
+* category
+* price
+* stock
+* description
+* additional_info
+* image
+* gallery_images ถ้า Backend รองรับ
+* is_featured
+* is_new
+* is_bestseller
+
+Image:
+
+* ใช้ `expo-image-picker`
+* แปลงเป็น Base64 ถ้า Backend admin upload รองรับ Base64
+* ห้าม upload ตรง Supabase จาก Mobile
+* validate ประเภทไฟล์/ขนาดไฟล์
+
+#### Task 16.4: Stock Management
+
+* เพิ่มปุ่มแก้ stock
+* validate stock >= 0
+* เรียก Backend admin stock endpoint
+* แสดง success/error toast
+
+### Security Rules
+
+* Admin product mutation ต้องผ่าน Backend + Admin 2FA
+* ห้ามยิง Supabase Storage ตรง
+* ห้าม hard delete ถ้า Backend ใช้ soft archive
+* ห้ามแสดง raw internal error
+
+### Verification
+
+* `npx tsc --noEmit`
+* `npm run lint`
+
+Manual Test:
+
+* เพิ่มสินค้าได้
+* แก้สินค้าได้
+* แก้ stock ได้
+* archive สินค้าได้
+* upload รูปได้
+* product list refresh หลัง mutation
+
+---
+
+## Phase 17: Mobile Admin Orders, Slip Review & Tracking
+
+**Branch name:** `feature/mobile-admin-orders`
+
+### Goal
+
+สร้างระบบจัดการออเดอร์ฝั่ง Admin บน Mobile ให้ตรวจสลิป อนุมัติ/ปฏิเสธ และใส่ tracking ได้เหมือน Web Admin Orders
+
+### Scope
+
+* Admin order list
+* Order detail
+* Slip preview
+* Payment review
+* Tracking update
+* Archive order
+* Order status management
+
+### Tasks
+
+#### Task 17.0: Verify Admin Order DTO
+
+ตรวจ contract ของ:
+
+* `GET /api/v1/admin/orders`
+* `GET /api/v1/admin/orders/:order_id`
+* `PUT /api/v1/admin/orders/:order_id`
+* `PUT /api/v1/admin/orders/:order_id/payment-review`
+* `DELETE /api/v1/admin/orders/:order_id`
+
+#### Task 17.1: Admin Order Repository / Use Cases
+
+สร้าง:
+
+* `mobile/domain/repositories/adminOrderRepository.ts`
+* `mobile/infrastructure/repositories/adminOrderRepositoryImpl.ts`
+* `mobile/application/use-cases/admin/orders/*`
+
+Use cases:
+
+* get admin orders
+* get admin order detail
+* review payment slip
+* update order status/tracking
+* archive order
+
+#### Task 17.2: Admin Orders List
+
+สร้าง:
+
+* `mobile/app/admin/orders/index.tsx`
+
+ต้องมี:
+
+* รายการออเดอร์ทั้งหมด
+* filter status
+* search order id
+* status badge ภาษาไทย
+* action queue เช่น pending_confirmation
+* refresh on focus
+
+#### Task 17.3: Admin Order Detail
+
+สร้าง:
+
+* `mobile/app/admin/orders/[id].tsx`
+
+ต้องแสดง:
+
+* Order ID
+* customer/user id/email ถ้า Backend ส่ง
+* order items
+* total
+* delivery snapshot
+* slip status
+* slip preview signed URL ถ้ามี
+* tracking number
+* carrier
+* timeline
+
+#### Task 17.4: Payment Slip Review
+
+* แสดงสลิปจาก signed URL/backend response เท่านั้น
+* ปุ่มอนุมัติ
+* ปุ่มปฏิเสธพร้อมเหตุผล
+* ห้ามเก็บ slip raw data ใน audit log
+* แสดง confirmation ก่อน action
+
+#### Task 17.5: Tracking Update
+
+รองรับ carrier:
+
+* thailand_post
+* kerry
+* flash
+* jt
+* other
+
+Fields:
+
+* carrier
+* tracking_number
+* note ถ้ามี
+
+### Security Rules
+
+* ต้องผ่าน admin 2FA
+* ห้าม expose storage path ดิบ
+* ใช้ signed URL/backend response
+* ห้ามอนุมัติ/ปฏิเสธซ้ำโดยไม่ตรวจสถานะล่าสุด
+
+### Verification
+
+* `npx tsc --noEmit`
+* `npm run lint`
+
+Manual Test:
+
+* ดูออเดอร์ทั้งหมดได้
+* เปิดรายละเอียดได้
+* ดูสลิปได้
+* อนุมัติสลิปได้
+* ปฏิเสธพร้อมเหตุผลได้
+* ใส่ tracking ได้
+* สถานะลูกค้าเปลี่ยนใน Order History
+
+---
+
+## Phase 18: Mobile Admin Analytics, Notifications & Action Queue
+
+**Branch name:** `feature/mobile-admin-analytics-notifications`
+
+### Goal
+
+เพิ่ม Dashboard สรุปยอดขาย, action queue, notification และข้อมูลสำคัญสำหรับ Admin บนมือถือ
+
+### Scope
+
+* Analytics dashboard
+* Revenue summary
+* Order status breakdown
+* Low stock products
+* Admin notifications
+* Action queue
+
+### Tasks
+
+#### Task 18.0: Verify Analytics/Notification Contract
+
+Endpoints:
+
+* `GET /api/v1/admin/analytics`
+* `GET /api/v1/notifications`
+* `PUT /api/v1/notifications/:id/read`
+* `PUT /api/v1/notifications/read-all`
+
+#### Task 18.1: Admin Analytics Screen
+
+สร้าง:
+
+* `mobile/app/admin/analytics.tsx`
+  หรือรวมใน `mobile/app/admin/index.tsx`
+
+ต้องมี:
+
+* รายได้วันนี้/เดือนนี้/ทั้งหมด
+* จำนวนออเดอร์
+* order status breakdown
+* top products
+* low stock products
+* action queue
+
+#### Task 18.2: Admin Notification Center
+
+* แสดง notification สำหรับ admin
+* badge unread
+* mark read
+* mark all read
+* deep link ไป order detail ถ้ามี order_id
+
+#### Task 18.3: Low Stock Queue
+
+* แสดงสินค้าที่ stock ต่ำ
+* ปุ่มไปแก้ stock/product
+
+### Verification
+
+* `npx tsc --noEmit`
+* `npm run lint`
+
+Manual Test:
+
+* analytics โหลดได้
+* notification โหลดได้
+* mark read ได้
+* กด notification แล้วไป order ได้
+* low stock queue ทำงาน
+
+---
+
+## Phase 19: Mobile Admin Audit Logs, Maintenance & 2FA Settings
+
+**Branch name:** `feature/mobile-admin-maintenance-audit`
+
+### Goal
+
+Port ฟีเจอร์ความปลอดภัยและดูแลระบบสำหรับ Admin ได้แก่ Audit Logs, Maintenance และ 2FA Settings
+
+### Scope
+
+* Audit log viewer
+* Maintenance dashboard
+* Cache invalidation
+* 2FA setup/re-setup
+* Admin 2FA logout
+
+### Tasks
+
+#### Task 19.0: Verify Contract
+
+Endpoints:
+
+* `GET /api/v1/admin/audit-logs`
+* `GET /api/v1/admin/maintenance`
+* `POST /api/v1/admin/maintenance/cache/invalidate`
+* `POST /api/v1/admin/2fa/setup`
+* `POST /api/v1/admin/2fa/verify`
+* `POST /api/v1/admin/2fa/check`
+* `POST /api/v1/admin/2fa/logout`
+
+#### Task 19.1: Audit Log Viewer
+
+สร้าง:
+
+* `mobile/app/admin/audit-logs.tsx`
+
+ต้องมี:
+
+* filter action
+* search target/admin id
+* action badge ภาษาไทย
+* risk level ถ้ามี mapping
+* details card
+* ห้ามแสดง sensitive payment data
+
+#### Task 19.2: Maintenance Screen
+
+สร้าง:
+
+* `mobile/app/admin/maintenance.tsx`
+
+ต้องมี:
+
+* readiness status
+* DB status
+* Redis status
+* backend version/uptime
+* data integrity counts
+* ปุ่ม invalidate cache
+* confirmation ก่อน invalidate cache
+* require 2FA/session ตาม Backend
+
+#### Task 19.3: Admin 2FA Settings
+
+สร้าง:
+
+* `mobile/app/admin/settings.tsx`
+
+ต้องมี:
+
+* แสดงสถานะ 2FA
+* setup 2FA
+* verify TOTP
+* re-setup ต้องกรอกรหัสเดิมก่อนถ้าเปิดใช้งานแล้ว
+* ห้ามเก็บ secret ใน state ถาวร
+* ห้าม log secret
+
+### Verification
+
+* `npx tsc --noEmit`
+* `npm run lint`
+
+Manual Test:
+
+* ดู audit logs ได้
+* maintenance โหลดได้
+* invalidate cache ได้
+* setup/verify 2FA ได้
+* ไม่มี sensitive data หลุด UI/log
+
+---
+
+## Phase 20: Mobile Admin QA, Security Hardening & Role Isolation
+
+**Branch name:** `feature/mobile-admin-qa-hardening`
+
+### Goal
+
+ทดสอบและ harden ระบบ Mobile Admin ทั้งหมดก่อนใช้งานจริง
+
+### Tasks
+
+* ทดสอบ role isolation
+* ทดสอบ admin 2FA หมดอายุ/session timeout
+* ทดสอบ network error ทุกหน้า
+* ทดสอบ permission/image upload
+* ทดสอบ action ซ้ำ เช่น approve slip ซ้ำ/archive ซ้ำ
+* ทดสอบ logout แล้ว admin session หาย
+* ทดสอบ user ปกติไม่เห็น admin route
+* ทดสอบ deep link เข้า admin route โดยตรง
+* ตรวจว่าไม่มี Service Role Key หรือ secret ใน mobile bundle
+* ตรวจว่าไม่มี raw enum/raw error ให้ user/admin เห็น
+* ตรวจ UI บนจอเล็กและจอใหญ่
+* ตรวจ EAS preview build
+
+### Verification
+
+* `npx tsc --noEmit`
+* `npm run lint`
+* `eas build --platform android --profile preview`
+
+Manual Test:
+
+* Admin full flow ผ่าน
+* User role ปกติเข้า admin ไม่ได้
+* 2FA gate ทำงาน
+* Product CRUD ผ่าน
+* Order review/tracking ผ่าน
+* Audit/maintenance ผ่าน
 
 ---
 

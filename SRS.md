@@ -608,3 +608,14 @@ mobile/
 - **Session Management:** ใช้ Supabase Auth สำหรับ session lifecycle โดย Frontend ตรวจ session เริ่มต้นแบบ controlled, ล้าง stale/invalid auth storage ก่อนใช้งาน และเริ่ม auto-refresh เฉพาะหลัง session valid แล้วเท่านั้น
 
 **หมายเหตุสำคัญด้าน RLS:** การเขียนข้อมูล (INSERT/UPDATE/DELETE) บนตารางหลักทั้งหมดถูกตั้งค่า Row Level Security (RLS) ไว้ให้เป็น Read-only สำหรับ Client ดังนั้น Client แม้จะมี Token ก็ไม่สามารถปรับแก้ข้อมูลใน Database ตรงๆ ได้ จะต้องไป Execute ผ่าน API ฝั่ง Backend ที่ถือสิทธิ์ระดับ Service_Role Key เท่านั้น 🛡️
+
+---
+
+## 14. Changelog & Phase History
+
+### Phase 8 & 8.1/8.2: Mobile Web Visual Parity & Image Reliability
+**Branch:** `feature/mobile-web-visual-parity`
+- **Hero & Background:** ปรับปรุง UI ของ Mobile App (หน้า Home) ให้มีโครงสร้างการแสดงผลใกล้เคียงกับ Web App โดยเพิ่ม `MobileHero` (ใช้ Local Asset `hero-bg.png` ที่ตรงกับ Web) แทนการใช้รูปภายนอก (Unsplash) เพื่อรักษา Branding Theme (Siwabeetle Forest) ให้ตรงกัน
+- **Image Component Consistency:** เปลี่ยนแปลงการ render รูปภาพสินค้า (`ProductCard`) ในหน้า Home ให้ใช้มาตรฐาน `<Image>` จาก `react-native` (ทดแทน `expo-image` ที่ก่อปัญหากรอบดำ/จัด layout ไม่ลงตัว)
+- **Image URL Normalization:** พัฒนา Utility `productImage.ts` สำหรับแก้ไขปัญหา Path ภาพจาก Supabase ที่ได้มาจาก Backend ที่เป็นแบบ Relative Path ให้แปลงเป็น Public CDN URL อัตโนมัติ พร้อมระบบซัพพอร์ตรูปเสีย (Image Fallback) ด้วย `product-placeholder.png` อย่างเสถียร
+- **Thai Input Support:** ตรวจสอบและยืนยันการรองรับ Keyboard ภาษาไทยในแอปบนทุกฟอร์ม (Login, Register, Add Address) โดยไม่มีการจำกัด `ascii-capable` เพื่อรองรับ Unicode ภาษาไทยอย่างสมบูรณ์แบบ
