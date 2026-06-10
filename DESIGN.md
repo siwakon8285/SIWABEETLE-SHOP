@@ -89,27 +89,30 @@ mobile/
 ### Phase 2: API Client & State Management
 **Branch name:** `feature/mobile-core-api`
 
-- [ ] **Task 2.1:** สร้าง `lib/storage.ts` เป็น wrapper สำหรับ AsyncStorage
-- [ ] **Task 2.2:** Setup Supabase client (`lib/auth.ts`) ให้ใช้ AsyncStorage เป็น storage adapter
-- [ ] **Task 2.3:** พอร์ต `lib/api/client.ts` จากเว็บ ปรับไปใช้ `EXPO_PUBLIC_API_URL` และเชื่อมกับ Auth session
-- [ ] **Task 2.4:** สร้าง `store/authStore.ts` เพื่อเก็บสถานะ Login (User, Profile)
-- [ ] **Task 2.5:** อัปเดต CORS บน Backend (ไฟล์ `main.rs`) ให้รองรับ origin ของ Mobile dev server (เช่น `http://localhost:8081`) ถ้าจำเป็นสำหรับการเทส
+- [✅] **Task 2.1:** สร้าง infrastructure/storage/secureStorage.ts เป็น wrapper สำหรับ Expo SecureStore (สำหรับ Token เท่านั้น) และ infrastructure/storage/asyncStorage.ts สำหรับข้อมูลทั่วไปที่ไม่ sensitive
+- [✅] **Task 2.2:** Setup Supabase client (infrastructure/supabase/client.ts) ให้ใช้ AsyncStorage เป็น storage adapter สำหรับ session — Token จริงต้องย้ายเข้า SecureStore ทันทีหลังได้รับ
+- [✅] **Task 2.3:** สร้าง infrastructure/http/client.ts ใช้ EXPO_PUBLIC_API_URL และ Platform-aware base URL (Android Emulator ใช้ http://10.0.2.2:8080, iOS/Web ใช้ http://localhost:8080) พร้อม Request interceptor แนบ Token จาก SecureStore และ Response interceptor จัดการ 401
+- [✅] **Task 2.4:** สร้าง store/useAuthStore.ts เก็บเฉพาะ User Profile (non-sensitive) — ห้ามเก็บ Token ใน Zustand Token อยู่ใน SecureStore เท่านั้น
+- [✅] **Task 2.5:** สร้าง store/useCartStore.ts ใช้ Zustand + AsyncStorage รองรับ Offline Cart
+- [✅] **Task 2.6:** อัปเดต ALLOWED_ORIGINS ใน Backend .env.example เพิ่ม http://localhost:8081 สำหรับ Expo Web dev เท่านั้น — Native App ไม่ส่ง Origin header จึงไม่ติด CORS
 
 ### Phase 3: Core UI & Product Catalog
 **Branch name:** `feature/mobile-products`
 
-- [ ] **Task 3.1:** พอร์ต API calls: `lib/api/products.ts`
-- [ ] **Task 3.2:** สร้าง Shared Components: `ProductCard`, `LoadingSkeleton`
-- [ ] **Task 3.3:** สร้างหน้าจอ `app/index.tsx` (Home Screen) ดึงข้อมูลจาก `/api/v1/products`
-- [ ] **Task 3.4:** สร้างหน้าจอ `app/products/[id].tsx` (Product Detail) แสดงรูปภาพ (ใช้ `expo-image`), สต็อก, ข้อมูลสินค้า
+- [ ] **Task 3.0:** สร้าง Domain Layer ก่อนเริ่ม — domain/entities/product.ts, domain/entities/order.ts, domain/repositories/productRepository.ts เพื่อให้ Use Cases มี interface ใช้งาน
+- [ ] **Task 3.1:** สร้าง application/use-cases/get-products.ts และ application/use-cases/get-product-detail.ts — Business logic อยู่ที่นี่ ไม่อยู่ใน Screen
+- [ ] **Task 3.2:** สร้าง infrastructure/repositories/productRepositoryImpl.ts implement interface จาก Domain โดยใช้ apiClient
+- [ ] **Task 3.3:** สร้าง Shared Components: components/shared/ProductCard.tsx, components/shared/LoadingSkeleton.tsx
+- [ ] **Task 3.4:** สร้างหน้าจอ app/(tabs)/index.tsx (Home Screen) เรียกผ่าน Use Case เท่านั้น ไม่ยิง API ตรงจาก Screen
+- [ ] **Task 3.5:** สร้างหน้าจอ app/products/[id].tsx (Product Detail) แสดงรูปภาพด้วย expo-image, สต็อก, ข้อมูลสินค้า
 
 ### Phase 4: Authentication Flow
 **Branch name:** `feature/mobile-auth`
 
-- [ ] **Task 4.1:** สร้างหน้าจอ `app/login.tsx` และ `app/register.tsx`
-- [ ] **Task 4.2:** เชื่อม API Login / Register (Email & Password) กับ Supabase Auth
-- [ ] **Task 4.3:** นำ Auth State ไปผูกกับ Navigation (เช่น ถ้ายังไม่ login ให้เด้งไปหน้า Login เมื่อกด Checkout)
-- [ ] **Task 4.4:** เชื่อม Google OAuth (ใช้ `expo-auth-session` หรือ SDK ที่เหมาะสมสำหรับ Native)
+- [ ] **Task 4.1:** สร้างหน้าจอ app/(auth)/login.tsx และ app/(auth)/register.tsx
+- [ ] **Task 4.2:** สร้าง application/use-cases/login.ts และ application/use-cases/register.ts — หลัง login สำเร็จให้เก็บ Token ลง SecureStore ทันที ไม่ใช่ AsyncStorage
+- [ ] **Task 4.3:** ตรวจ Auth ใน app/(auth)/_layout.tsx และ app/(tabs)/_layout.tsx — ถ้าไม่มี Token ใน SecureStore ให้ redirect ไป login
+- [ ] **Task 4.4:** เชื่อม Google OAuth ด้วย expo-auth-session — ต้องเพิ่ม Redirect URL https://siwabeetle-shop.vercel.app/auth/callback และ exp:// scheme ใน Supabase Dashboard → Authentication → URL Configuration ก่อน
 
 ### Phase 5: Cart & Wishlist (Local & Sync)
 **Branch name:** `feature/mobile-cart-wishlist`
@@ -123,6 +126,7 @@ mobile/
 ### Phase 6: Checkout & Payment (PromptPay QR)
 **Branch name:** `feature/mobile-checkout`
 
+- [ ] **Task 6.0:** ตรวจ default delivery address ก่อน สร้าง app/checkout.tsx ต้องเช็คว่ามี default address ไหม ถ้าไม่มีให้แสดง warning และลิงก์ไปหน้า profile เหมือน behavior ของเว็บที่มีอยู่แล้ว
 - [ ] **Task 6.1:** พอร์ต API `orders.ts` (สร้าง Order พร้อม Idempotency Key) และ `payment.ts`
 - [ ] **Task 6.2:** สร้างหน้า `app/checkout.tsx` ให้ผู้ใช้ยืนยันที่อยู่และสรุปยอดเงิน
 - [ ] **Task 6.3:** สร้างหน้าจอ Payment: เรียก API ขอ PromptPay QR และแสดง QR Code ด้วย `react-native-qrcode-svg`

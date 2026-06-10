@@ -424,6 +424,14 @@ useEffect(() => {
 - Refresh token ใช้ได้ครั้งเดียว (rotation) — จัดการใน Axios interceptor
 - ตรวจสอบ token expiry ก่อนทุก API call
 - Logout ต้องลบ token ออกจาก SecureStore ทันที
+1. Refresh Token Rotation — เพิ่ม implementation example
+interceptor ตอน 401 ควรลอง refresh token ก่อน ไม่ใช่ logout ทันที ถ้า refresh สำเร็จให้ retry request เดิม ถ้า refresh ล้มเหลวค่อยลบ token และ redirect ไป login
+2. Network Retry Strategy — เพิ่มกฎ
+ตั้ง retry 1 ครั้งสำหรับ network error เท่านั้น ไม่ retry 4xx/5xx เพราะ error เหล่านั้นเป็น intentional response จาก server แนะนำใช้ axios-retry หรือเขียน interceptor เอง
+3. Deep Link Validation — เพิ่มกฎ
+ทุก deep link ที่ app รับต้องผ่าน whitelist ก่อน navigate เสมอ ห้าม navigate ตาม path ที่รับมาโดยตรง ป้องกัน open redirect attack
+4. EAS Secret Management — เพิ่มกฎ
+API keys และ secrets ต้องใช้ EAS Secrets เท่านั้น ห้าม hardcode ใน eas.json หรือ app.config.ts
 
 ### A09 — Security Logging
 - ห้าม log ข้อมูล sensitive ใน production
