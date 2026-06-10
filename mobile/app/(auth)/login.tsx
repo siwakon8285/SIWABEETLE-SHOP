@@ -4,13 +4,14 @@ import {
   Text,
   TextInput,
   Pressable,
-  SafeAreaView,
+
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
-import { router } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useLocalSearchParams, Href } from 'expo-router';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useWishlistStore } from '../../store/useWishlistStore';
 import { loginUseCase } from '../../application/use-cases/login';
@@ -23,6 +24,7 @@ export default function LoginScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { setUser } = useAuthStore();
   const { syncWishlist } = useWishlistStore();
+  const { next } = useLocalSearchParams<{ next?: string }>();
 
   const handleLogin = async () => {
     if (isSubmitting) return;
@@ -37,7 +39,11 @@ export default function LoginScreen() {
       // Sync local wishlist ขึ้น Backend
       await syncWishlist(result.user.id);
       
-      router.replace('/(tabs)');
+      if (next) {
+        router.replace(next as Href);
+      } else {
+        router.replace('/(tabs)');
+      }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
