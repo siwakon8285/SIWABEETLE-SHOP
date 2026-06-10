@@ -103,11 +103,13 @@ export default function RegisterScreen() {
               </View>
             )}
 
-            {/* Name Input */}
+            {/* Form Card */}
+            <View className="bg-glass-bg border border-glass-border rounded-2xl p-6 shadow-glow">
+              {/* Name Input */}
             <View className="mb-4">
               <Text className="text-gray-300 mb-2 font-prompt">ชื่อ</Text>
               <TextInput
-                className="bg-forest-floor border border-moss-green rounded-xl px-4 py-3 text-white font-prompt"
+                className="bg-dark-canopy border border-glass-border rounded-xl px-4 py-3 text-white font-prompt"
                 placeholder="ชื่อของคุณ"
                 placeholderTextColor="#666"
                 value={name}
@@ -121,7 +123,7 @@ export default function RegisterScreen() {
             <View className="mb-4">
               <Text className="text-gray-300 mb-2 font-prompt">อีเมล</Text>
               <TextInput
-                className="bg-forest-floor border border-moss-green rounded-xl px-4 py-3 text-white font-prompt"
+                className="bg-dark-canopy border border-glass-border rounded-xl px-4 py-3 text-white font-prompt"
                 placeholder="example@email.com"
                 placeholderTextColor="#666"
                 value={email}
@@ -137,7 +139,7 @@ export default function RegisterScreen() {
             <View className="mb-4">
               <Text className="text-gray-300 mb-2 font-prompt">รหัสผ่าน</Text>
               <TextInput
-                className="bg-forest-floor border border-moss-green rounded-xl px-4 py-3 text-white font-prompt"
+                className="bg-dark-canopy border border-glass-border rounded-xl px-4 py-3 text-white font-prompt"
                 placeholder="อย่างน้อย 6 ตัวอักษร"
                 placeholderTextColor="#666"
                 value={password}
@@ -151,7 +153,7 @@ export default function RegisterScreen() {
             <View className="mb-6">
               <Text className="text-gray-300 mb-2 font-prompt">ยืนยันรหัสผ่าน</Text>
               <TextInput
-                className="bg-forest-floor border border-moss-green rounded-xl px-4 py-3 text-white font-prompt"
+                className="bg-dark-canopy border border-glass-border rounded-xl px-4 py-3 text-white font-prompt"
                 placeholder="กรอกรหัสผ่านอีกครั้ง"
                 placeholderTextColor="#666"
                 value={confirmPassword}
@@ -161,18 +163,19 @@ export default function RegisterScreen() {
               />
             </View>
 
-            {/* Register Button */}
-            <Pressable
-              onPress={handleRegister}
-              disabled={isSubmitting}
-              className={`rounded-xl py-4 items-center ${isSubmitting ? 'bg-moss-green/50' : 'bg-moss-green'}`}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text className="text-white font-bold text-lg font-prompt">สมัครสมาชิก</Text>
-              )}
-            </Pressable>
+              {/* Register Button */}
+              <Pressable
+                onPress={handleRegister}
+                disabled={isSubmitting}
+                className={`rounded-xl py-4 items-center ${isSubmitting ? 'bg-moss-green opacity-50' : 'bg-light-moss'}`}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color="#0a1a0f" />
+                ) : (
+                  <Text className={`font-bold text-lg font-prompt ${isSubmitting ? 'text-white/50' : 'text-deep-forest'}`}>สมัครสมาชิก</Text>
+                )}
+              </Pressable>
+            </View>
 
             {/* Login Link */}
             <View className="flex-row justify-center mt-6">

@@ -29,5 +29,15 @@ export const orderRepositoryImpl: OrderRepository = {
       console.error('getOrder error:', err);
       throw new Error('ไม่สามารถโหลดข้อมูลคำสั่งซื้อได้');
     }
+  },
+
+  getOrders: async (): Promise<Order[]> => {
+    try {
+      const response = await apiClient.get<{ success: boolean; data: Order[] }>('/api/v1/orders');
+      return response.data.data;
+    } catch (err: unknown) {
+      console.error('getOrders error:', err);
+      throw new Error('ไม่สามารถโหลดประวัติคำสั่งซื้อได้');
+    }
   }
 };

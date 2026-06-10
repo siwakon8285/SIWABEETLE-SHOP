@@ -135,18 +135,18 @@ export default function PaymentScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView className="flex-1 bg-gray-50 items-center justify-center">
+      <SafeAreaView className="flex-1 bg-deep-forest items-center justify-center">
         <ActivityIndicator size="large" color="#8bc34a" />
-        <Text className="mt-4 text-gray-600 font-prompt">กำลังโหลดข้อมูลการชำระเงิน...</Text>
+        <Text className="mt-4 text-white/80 font-prompt">กำลังโหลดข้อมูลการชำระเงิน...</Text>
       </SafeAreaView>
     );
   }
 
   if (!order) {
     return (
-      <SafeAreaView className="flex-1 bg-gray-50 items-center justify-center">
-        <Text className="text-gray-600 font-prompt">ไม่พบข้อมูลคำสั่งซื้อ</Text>
-        <Pressable onPress={() => router.replace('/(tabs)')} className="mt-4 px-6 py-2 bg-moss-green rounded-xl">
+      <SafeAreaView className="flex-1 bg-deep-forest items-center justify-center">
+        <Text className="text-white/80 font-prompt">ไม่พบข้อมูลคำสั่งซื้อ</Text>
+        <Pressable onPress={() => router.replace('/(tabs)')} className="mt-4 px-6 py-2 bg-moss-green border border-glass-border rounded-xl">
           <Text className="text-white font-prompt">กลับหน้าแรก</Text>
         </Pressable>
       </SafeAreaView>
@@ -154,17 +154,17 @@ export default function PaymentScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
-      <View className="bg-white px-4 py-4 border-b border-gray-100">
-        <Text className="text-xl font-bold font-outfit text-forest-900 text-center">ชำระเงิน</Text>
+    <SafeAreaView className="flex-1 bg-deep-forest">
+      <View className="bg-dark-canopy px-4 py-4 border-b border-glass-border">
+        <Text className="text-xl font-bold font-outfit text-white text-center">ชำระเงิน</Text>
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ padding: 16 }}>
-        <View className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-4 items-center">
-          <Text className="text-gray-500 font-prompt mb-1">รหัสคำสั่งซื้อ</Text>
+        <View className="bg-[#f8f9fa] p-4 rounded-xl shadow-sm border border-gray-200 mb-4 items-center">
+          <Text className="text-gray-600 font-prompt mb-1">รหัสคำสั่งซื้อ</Text>
           <Text className="text-lg font-bold font-outfit text-forest-900 mb-4">{order.order_id}</Text>
 
-          <Text className="text-gray-500 font-prompt mb-1">ยอดชำระเงิน</Text>
+          <Text className="text-gray-600 font-prompt mb-1">ยอดชำระเงิน</Text>
           <Text className="text-3xl font-bold text-amber-600 mb-6">฿{order.total.toLocaleString()}</Text>
 
           {order.status === 'pending_payment' && qrData ? (

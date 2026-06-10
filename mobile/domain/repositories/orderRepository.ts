@@ -8,4 +8,5 @@ export interface CreateOrderItem {
 export interface OrderRepository {
   createOrder(items: CreateOrderItem[], idempotencyKey: string): Promise<Order>;
   getOrder(orderId: string): Promise<Order>;
+  getOrders(): Promise<Order[]>;
 }
