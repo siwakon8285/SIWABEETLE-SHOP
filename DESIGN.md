@@ -99,12 +99,12 @@ mobile/
 ### Phase 3: Core UI & Product Catalog
 **Branch name:** `feature/mobile-products`
 
-- [ ] **Task 3.0:** สร้าง Domain Layer ก่อนเริ่ม — domain/entities/product.ts, domain/entities/order.ts, domain/repositories/productRepository.ts เพื่อให้ Use Cases มี interface ใช้งาน
-- [ ] **Task 3.1:** สร้าง application/use-cases/get-products.ts และ application/use-cases/get-product-detail.ts — Business logic อยู่ที่นี่ ไม่อยู่ใน Screen
-- [ ] **Task 3.2:** สร้าง infrastructure/repositories/productRepositoryImpl.ts implement interface จาก Domain โดยใช้ apiClient
-- [ ] **Task 3.3:** สร้าง Shared Components: components/shared/ProductCard.tsx, components/shared/LoadingSkeleton.tsx
-- [ ] **Task 3.4:** สร้างหน้าจอ app/(tabs)/index.tsx (Home Screen) เรียกผ่าน Use Case เท่านั้น ไม่ยิง API ตรงจาก Screen
-- [ ] **Task 3.5:** สร้างหน้าจอ app/products/[id].tsx (Product Detail) แสดงรูปภาพด้วย expo-image, สต็อก, ข้อมูลสินค้า
+- [✅] **Task 3.0:** สร้าง Domain Layer ก่อนเริ่ม — domain/entities/product.ts, domain/entities/order.ts, domain/repositories/productRepository.ts เพื่อให้ Use Cases มี interface ใช้งาน
+- [✅] **Task 3.1:** สร้าง application/use-cases/get-products.ts และ application/use-cases/get-product-detail.ts — Business logic อยู่ที่นี่ ไม่อยู่ใน Screen
+- [✅] **Task 3.2:** สร้าง infrastructure/repositories/productRepositoryImpl.ts implement interface จาก Domain โดยใช้ apiClient
+- [✅] **Task 3.3:** สร้าง Shared Components: components/shared/ProductCard.tsx, components/shared/LoadingSkeleton.tsx
+- [✅] **Task 3.4:** สร้างหน้าจอ app/(tabs)/index.tsx (Home Screen) เรียกผ่าน Use Case เท่านั้น ไม่ยิง API ตรงจาก Screen
+- [✅] **Task 3.5:** สร้างหน้าจอ app/products/[id].tsx (Product Detail) แสดงรูปภาพด้วย expo-image, สต็อก, ข้อมูลสินค้า
 
 ### Phase 4: Authentication Flow
 **Branch name:** `feature/mobile-auth`
