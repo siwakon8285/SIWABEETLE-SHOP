@@ -432,6 +432,8 @@ interceptor ตอน 401 ควรลอง refresh token ก่อน ไม�
 ทุก deep link ที่ app รับต้องผ่าน whitelist ก่อน navigate เสมอ ห้าม navigate ตาม path ที่รับมาโดยตรง ป้องกัน open redirect attack
 4. EAS Secret Management — เพิ่มกฎ
 API keys และ secrets ต้องใช้ EAS Secrets เท่านั้น ห้าม hardcode ใน eas.json หรือ app.config.ts
+5. Checkout Security & Source of Truth — เพิ่มกฎ
+การสั่งซื้อ (Checkout) ห้ามใช้ราคาหรือข้อมูลจาก Local Storage (เช่น AsyncStorage ของ Cart) เป็นยอดรวมที่แท้จริง Mobile ต้องส่งเพียง `productId` และ `quantity` เท่านั้น และปล่อยให้ Backend โหลดข้อมูลจาก Database เพื่อคำนวณราคา, ตัดสต็อก, คำนวณค่าส่ง และยอดรวมจริง (Source of Truth) ห้ามให้ Mobile ยืนยันยอดเงินสุทธิไปยัง Backend เด็ดขาด
 
 ### A09 — Security Logging
 - ห้าม log ข้อมูล sensitive ใน production
@@ -593,6 +595,7 @@ main          → Production (ห้าม push ตรง)
 - [ ] QR code content ผ่าน validate ก่อน process
 - [ ] Sensitive screen ปิดเมื่อ app เข้า background
 - [ ] Logout ลบ token ออกจาก SecureStore ครบทุกตัว
+- [ ] Logout ล้าง State ทุกอย่างที่เกี่ยวข้อง: `clearAuth()`, `clearWishlist()`, `clearProfile()`, `clearAddress()` และ `clearCart()` เพื่อป้องกันข้อมูลผู้ใช้คนเก่าค้างในเครื่อง
 - [ ] HTTPS ทุก endpoint — ไม่มี HTTP ใน production
 
 ### Before Deploy

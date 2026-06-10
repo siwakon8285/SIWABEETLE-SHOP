@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useWishlistStore } from '../../store/useWishlistStore';
 import { loginUseCase } from '../../application/use-cases/login';
 import { authRepositoryImpl } from '../../infrastructure/repositories/authRepositoryImpl';
 
@@ -21,6 +22,7 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { setUser } = useAuthStore();
+  const { syncWishlist } = useWishlistStore();
 
   const handleLogin = async () => {
     if (isSubmitting) return;
@@ -31,6 +33,10 @@ export default function LoginScreen() {
       const result = await loginUseCase(authRepositoryImpl, { email: email.trim(), password });
       // เก็บ user profile ลง Zustand (ไม่มี token — token อยู่ SecureStore แล้ว)
       setUser(result.user);
+      
+      // Sync local wishlist ขึ้น Backend
+      await syncWishlist(result.user.id);
+      
       router.replace('/(tabs)');
     } catch (err: unknown) {
       if (err instanceof Error) {

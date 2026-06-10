@@ -14,7 +14,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <Pressable className="flex-1 m-2 bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
         <View className="aspect-square w-full bg-gray-50">
           <Image
-            source={{ uri: product.image }}
+            source={product.image && product.image.startsWith('http') ? { uri: product.image } : require('../../assets/icon.png')}
             className="w-full h-full"
             contentFit="cover"
             transition={200}
