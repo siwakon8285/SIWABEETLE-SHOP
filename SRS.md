@@ -398,20 +398,26 @@ backend/src/
 
 ## 8. Mobile File Structure (Expo React Native)
 
-```
+```text
 mobile/
-├── app/                  # Expo Router views (UI screens)
+├── app/                  # Presentation Layer: Expo Router views (UI screens)
 │   ├── (tabs)/           # Tab navigation (Home, Catalog, Cart, Profile)
 │   ├── (auth)/           # Authentication screens (Login, Register)
 │   ├── products/         # Product detail screens
 │   ├── checkout/         # Checkout and payment screens
 │   ├── _layout.tsx       # Root layout provider
 │   └── +not-found.tsx    # 404 Screen
-├── components/           # Shared UI components
+├── application/          # Application Layer: Use Cases
+│   └── use-cases/        # Business logic operations (e.g. get-products.ts)
+├── components/           # Presentation Layer: Shared UI components
 │   ├── ui/               # Reusable atomic elements (Button, Input, Card)
 │   └── shared/           # Business-specific components (ProductCard)
-├── infrastructure/       # Core infrastructure services (Clean Architecture)
+├── domain/               # Domain Layer: Business rules
+│   ├── entities/         # Data structures (product.ts, order.ts)
+│   └── repositories/     # Interfaces for data access (productRepository.ts)
+├── infrastructure/       # Infrastructure Layer: External services
 │   ├── http/             # Axios client (client.ts) & API endpoints
+│   ├── repositories/     # Implementation of domain interfaces (productRepositoryImpl.ts)
 │   ├── storage/          # Storage wrappers (secureStorage.ts, asyncStorage.ts)
 │   └── supabase/         # Supabase client (client.ts)
 ├── store/                # UI State & Global State management (Zustand)
