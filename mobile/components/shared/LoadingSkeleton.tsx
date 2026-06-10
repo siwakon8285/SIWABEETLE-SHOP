@@ -1,8 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Animated } from 'react-native';
 
 export const LoadingSkeleton: React.FC = () => {
-  const animatedValue = new Animated.Value(0.3);
+  const animatedValue = useRef(new Animated.Value(0.3)).current;
 
   useEffect(() => {
     Animated.loop(
@@ -22,9 +22,9 @@ export const LoadingSkeleton: React.FC = () => {
   }, [animatedValue]);
 
   return (
-    <View className="flex-1 m-2 bg-glass-bg rounded-xl overflow-hidden border border-glass-border h-[220px]">
+    <View className="w-[48%] mb-4 bg-glass-bg rounded-2xl overflow-hidden border border-glass-border h-[260px]">
       <Animated.View 
-        className="w-full h-32 bg-white/10" 
+        className="aspect-square w-full bg-white/10" 
         style={{ opacity: animatedValue }} 
       />
       <View className="p-3">
@@ -41,7 +41,7 @@ export const LoadingSkeleton: React.FC = () => {
           style={{ opacity: animatedValue }} 
         />
         <Animated.View 
-          className="w-20 h-5 bg-white/10 rounded" 
+          className="w-20 h-5 bg-white/10 rounded mt-auto" 
           style={{ opacity: animatedValue }} 
         />
       </View>

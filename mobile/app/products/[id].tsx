@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Image } from 'expo-image';
 import { Product } from '../../domain/entities/product';
+import { getProductImageUrl } from '../../utils/productImage';
 import { getProductDetailUseCase } from '../../application/use-cases/get-product-detail';
 import { productRepositoryImpl } from '../../infrastructure/repositories/productRepositoryImpl';
 import { useCartStore } from '../../store/useCartStore';
@@ -75,7 +76,7 @@ export default function ProductDetailScreen() {
       <ScrollView className="flex-1">
         <View className="aspect-square w-full bg-dark-canopy relative">
           <Image
-            source={product.image && product.image.startsWith('http') ? { uri: product.image } : require('../../assets/icon.png')}
+            source={getProductImageUrl(product) ? { uri: getProductImageUrl(product)! } : require('../../assets/images/product-placeholder.png')}
             className="w-full h-full"
             contentFit="cover"
             transition={300}
@@ -89,12 +90,12 @@ export default function ProductDetailScreen() {
                product.category === 'larva' ? 'ตัวอ่อน' :
                product.category === 'set' ? 'ชุดเซ็ต' : 'อุปกรณ์'}
             </Text>
-            <Text className={`text-sm font-semibold ${product.stock > 0 ? 'text-green-600' : 'text-red-500'}`}>
+            <Text className={`text-sm font-semibold ${product.stock > 0 ? 'text-light-moss' : 'text-red-500'}`}>
               {product.stock > 0 ? `มีสินค้า (${product.stock})` : 'สินค้าหมด'}
             </Text>
           </View>
 
-          <Text className="text-2xl font-bold font-outfit text-gray-900 mb-2">
+          <Text className="text-2xl font-bold font-outfit text-white mb-2">
             {product.name}
           </Text>
           
