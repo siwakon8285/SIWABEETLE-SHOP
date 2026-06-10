@@ -41,7 +41,19 @@
   - Strict RLS Lockdown
 - **Deployment:** Render (หรือรันแบบ Localhost)
 
-### 1.3 Database & BaaS (ฐานข้อมูลและคลาวด์)
+### 1.3 Mobile App (ฝั่งแอปพลิเคชันมือถือ)
+
+- **Framework:** Expo SDK 54 (React Native 0.81.5)
+- **Routing:** Expo Router (File-based routing)
+- **Language:** TypeScript
+- **Styling:** NativeWind (Tailwind CSS สำหรับ React Native)
+- **State Management:** Zustand (สำหรับจัดการ UI State และตะกร้าสินค้า)
+- **Storage:** Expo SecureStore (เก็บ JWT Token และข้อมูลละเอียดอ่อนอย่างปลอดภัย), AsyncStorage (เก็บข้อมูลตะกร้า/แคชทั่วไป)
+- **HTTP Client:** Axios (เชื่อมต่อ Backend ผ่าน Interceptor แบบเดียวกับเว็บ)
+- **Authentication:** Supabase Auth (ยืนยันอีเมล/รหัสผ่าน) ร่วมกับ `react-native-url-polyfill` เพื่อความเสถียรของ Session
+- **Architecture:** Clean Architecture ประยุกต์ (แยก `store`, `infrastructure`, `app`) ตามคู่มือความปลอดภัย `AGENTS_MOBILE.md`
+
+### 1.4 Database & BaaS (ฐานข้อมูลและคลาวด์)
 
 - **Provider:** Supabase
 - **Database:** PostgreSQL
@@ -384,7 +396,33 @@ backend/src/
 
 ---
 
-## 8. Workarounds & Technical Decisions (สถาปัตยกรรมและการตัดสินใจทางเทคนิค)
+## 8. Mobile File Structure (Expo React Native)
+
+```
+mobile/
+├── app/                  # Expo Router views (UI screens)
+│   ├── (tabs)/           # Tab navigation (Home, Catalog, Cart, Profile)
+│   ├── (auth)/           # Authentication screens (Login, Register)
+│   ├── products/         # Product detail screens
+│   ├── checkout/         # Checkout and payment screens
+│   ├── _layout.tsx       # Root layout provider
+│   └── +not-found.tsx    # 404 Screen
+├── components/           # Shared UI components
+│   ├── ui/               # Reusable atomic elements (Button, Input, Card)
+│   └── shared/           # Business-specific components (ProductCard)
+├── infrastructure/       # Core infrastructure services (Clean Architecture)
+│   ├── http/             # Axios client (client.ts) & API endpoints
+│   ├── storage/          # Storage wrappers (secureStorage.ts, asyncStorage.ts)
+│   └── supabase/         # Supabase client (client.ts)
+├── store/                # UI State & Global State management (Zustand)
+│   ├── useAuthStore.ts   # User profile state (No sensitive tokens)
+│   └── useCartStore.ts   # Cart items state
+└── types/                # TypeScript types & interfaces (Shared with Web)
+```
+
+---
+
+## 9. Workarounds & Technical Decisions (สถาปัตยกรรมและการตัดสินใจทางเทคนิค)
 
 - **Image Migration to Supabase Storage:** จากอดีตที่แพ็คก้อนภาพเป็น Base64 String ฝังใน Database ระบบได้ทำ Migration โยกย้ายรูปไปใส่ใน Supabase Storage Bucket (`product-images` แบบ Public) ทำให้โครงสร้างฐานข้อมูลเบาขึ้น
 - **Payment Slip Storage Service:** สลิปโอนเงินถูกอัปโหลดผ่าน Backend service (`infrastructure/services/storage.rs`) และคืน signed URL สำหรับ preview เท่านั้น เพื่อไม่ expose storage path/raw payment data เกินจำเป็น
@@ -457,7 +495,7 @@ backend/src/
 
 ---
 
-## 9. Security Headers (Backend / Frontend)
+## 10. Security Headers (Backend / Frontend)
 
 | Header | Value |
 |--------|-------|
@@ -469,7 +507,7 @@ backend/src/
 
 ---
 
-## 10. Environment Variables
+## 11. Environment Variables
 
 ### Backend (.env)
 | Variable | Description |
@@ -496,7 +534,7 @@ backend/src/
 
 ---
 
-## 11. Dependency Versions
+## 12. Dependency Versions
 
 ### Frontend (package.json)
 | Package | Version |
@@ -539,7 +577,7 @@ backend/src/
 
 ---
 
-## 12. Trust Boundaries & Data Flow
+## 13. Trust Boundaries & Data Flow
 
 เพื่ออธิบายขอบเขตการเข้าถึงข้อมูลของระบบ (Zero-Trust Architecture) การเชื่อมต่อระหว่างแหล่งข้อมูลขอกำหนดรูปแบบให้ชัดเจนดังนี้:
 
