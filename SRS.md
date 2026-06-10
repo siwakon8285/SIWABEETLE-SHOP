@@ -47,7 +47,7 @@
 - **Routing:** Expo Router (File-based routing)
 - **Language:** TypeScript
 - **Styling:** NativeWind (Tailwind CSS สำหรับ React Native)
-- **State Management:** Zustand (สำหรับจัดการ UI State เช่น User Profile — ห้ามเก็บ Token)
+- **State Management:** Zustand (สำหรับจัดการ UI State เช่น User Profile, Cart, Wishlist — ห้ามเก็บ Token)
 - **Storage:** Expo SecureStore (เก็บ JWT Token และข้อมูลละเอียดอ่อนอย่างปลอดภัย), AsyncStorage (เก็บข้อมูลตะกร้า/แคชทั่วไป และ Supabase internal session)
 - **HTTP Client:** Axios (เชื่อมต่อ Backend ผ่าน Interceptor — แนบ Token จาก SecureStore, Refresh Token Rotation, Network Retry 1 ครั้ง)
 - **Authentication:** Supabase Auth (`signInWithPassword`, `signUp`, `getSession`) ร่วมกับ `react-native-url-polyfill` — Token ถูกเก็บลง SecureStore ทันทีหลัง login/register สำเร็จ, Session restore ตอนเปิดแอปพร้อม loading screen ป้องกัน login flash, Error messages แปลเป็นภาษาไทย
@@ -72,7 +72,7 @@
   - เมื่อ login แล้ว Supabase ตอบ `Email not confirmed` ระบบแสดงข้อความภาษาไทยที่อธิบายการรอ sync และมีปุ่มส่งอีเมลยืนยันซ้ำ แทนการโชว์ raw error
   - ระบบกู้คืนรหัสผ่าน (Forgot Password / Reset Password) แบบ Secure Flow เต็มรูปแบบ (อีเมลลิงก์ใช้งานได้ครั้งเดียว)
 - **Login Flow UX (Redirect Persistence):** รองรับระบบส่งกลับไปยังหน้าล่าสุดก่อนถูกบล็อกสิทธิ์ (เช่น ส่งไปชำระเงิน) ผ่านพารามิเตอร์ `?next=/payment` ผสมผสานกับการประทับค่าลง `sessionStorage` ภายใต้โหมด `useEffect` (Safe render) เพื่อป้องกันปัญหา Render phase infinite looping
-- **Auth Session Cleanup:** Frontend ตรวจและล้าง Supabase session ที่หมดอายุ/เสียรูปแบบก่อนเริ่ม client และก่อนแนบ Authorization header เพื่อไม่ให้ stale refresh token หรือ token ที่ไม่ใช่ JWT ยิงไป Backend จนเกิด console error ให้ผู้ใช้เห็น
+- **Auth Session Cleanup & Logout:** Frontend ตรวจและล้าง Supabase session ที่หมดอายุ/เสียรูปแบบก่อนเริ่ม client และก่อนแนบ Authorization header เพื่อไม่ให้ stale refresh token ยิงไป Backend จนเกิด error นอกจากนี้ เมื่อทำการ Logout ระบบจะทำการล้าง State ที่เกี่ยวข้องทั้งหมดทันที (เช่น Auth Token, Profile, Wishlist, Address, และ Cart) เพื่อป้องกันข้อมูลผู้ใช้คนเก่าตกค้างไปยังผู้ใช้งานคนถัดไป
 - **User Profiles:** เปลี่ยนแปลงชื่อ (Username) และรูปโปรไฟล์ (Avatar) ได้
 - **Two-Factor Authentication (2FA):**
   - ระบบยืนยันตัวตนแบบ 2 ขั้นตอน (TOTP 6 หลัก) พิเศษสำหรับบัญชี `role: admin`
@@ -98,14 +98,15 @@
 ### 2.3 Shop Interactions (ระบบค้นหา, ช้อปปิ้ง, ข้อมูลผู้ใช้)
 
 - **Search:** ระบบค้นหาข้อมูล Dropdown เจาะจงด้วยชื่อแบบเรียลไทม์ และเลื่อนหน้าจอไปหาการ์ดสินค้านั้นอัตโนมัติ รวมถึงการกระจายผลลัพธ์ผ่านพารามิเตอร์ URL (`/?search=query`) เพื่อกรองสินค้าในหน้าแรกหลักทั้งหมดอย่างรวดเร็ว (มีแถบบอกสถานะเลิกค้นหา)
-- **Wishlist:** ระบบกดหัวใจรายการโปรด (sync กับ Backend สำหรับ logged-in users, localStorage สำหรับ guests)
-- **Shopping Cart (Anonymous Usage):** ตะกร้าสินค้า Slide-in อนุญาตให้ลูกค้าทั่วไป (Guest) กดหยิบสินค้าคำนวณราคาแบบลื่นไหล โดยฝังข้อมูลใน `localStorage` ไว้ข้ามมื้อ ข้ามวัน ระบบจะมาขอให้ล็อกอินเฉพาะจังหวะที่กดปุ่ม "ชำระเงิน" เท่านั้น พร้อมฟังก์ชัน `cartLoading` ดึงข้อมูลเก่าแบบไร้รอยต่อ
+- **Wishlist:** ระบบกดหัวใจรายการโปรด (sync กับ Backend สำหรับ logged-in users, localStorage/AsyncStorage สำหรับ guests)
+- **Shopping Cart (Anonymous Usage):** ตะกร้าสินค้า Slide-in (Web) และ Tab (Mobile) อนุญาตให้ลูกค้าทั่วไป (Guest) กดหยิบสินค้าคำนวณราคาแบบลื่นไหล โดยฝังข้อมูลใน `localStorage` หรือ `AsyncStorage` ไว้ข้ามมื้อ ข้ามวัน ระบบจะมาขอให้ล็อกอินเฉพาะจังหวะที่กดปุ่ม "ชำระเงิน" เท่านั้น พร้อมฟังก์ชัน `cartLoading` และ `syncStock` ดึงข้อมูลสต็อกล่าสุดแบบไร้รอยต่อ
 - **Access Guard:** ต้องเป็นสมาชิกและเข้าสู่ระบบเท่านั้นที่จะสามารถกดหัวใจหรือทำรายการผูกออเดอร์ เพื่อปกป้องฐานข้อมูล แต่จุดแวะชมหรือใส่ตะกร้านำเสนอแบบไร้ขีดจำกัด
 
 ### 2.4 Checkout & Payment (ระบบชำระเงิน)
 
 - **PromptPay QR Integration:** สร้าง EMVCo QR Payload ตรงจากฝั่ง Rust Backend (ไม่พึ่ง API ภายนอก) โดยใช้เบอร์ PromptPay + ยอดชำระเงินเพื่อ generate Dynamic QR Code ตามมาตรฐาน BOT PromptPay (CRC16-CCITT) รองรับ Idempotent Payment เพื่อป้องกันการสร้าง QR ซ้ำซ้อน
 - **Checkout Reliability:** การสร้างคำสั่งซื้อส่ง `X-Idempotency-Key` จาก Frontend และ Backend รองรับการคืน order เดิมเมื่อ key ซ้ำ ป้องกันการกดปุ่มซ้ำหรือ network retry แล้วเกิดออเดอร์ซ้ำ
+- **Zero-Trust Checkout:** การคำนวณราคาสุทธิ (Total), ราคาต่อชิ้น (Price), และค่าจัดส่ง (Shipping) ทำที่ Backend เท่านั้น ฝั่ง Client (Web/Mobile) ส่งเพียง `product_id` และ `quantity` ห้ามเชื่อถือและห้ามใช้ราคาจาก Local Storage (เช่น AsyncStorage) เพื่อป้องกันการปลอมแปลงข้อมูล (Source of Truth อยู่ที่ Database อย่างสมบูรณ์)
 - **Atomic Order Creation:** Backend สร้าง order, order_items, delivery snapshot และตัด stock ใน transaction เดียว พร้อม optimistic lock `stock >= qty` เพื่อป้องกัน oversell
 - **QR Slip Design:** หน้าชำระเงินแสดง QR Code ในรูปแบบสลิป Thai QR Payment สมจริง ประกอบด้วย:
   - Header แบรนด์ "Thai QR Payment" พร้อม Logo PromptPay

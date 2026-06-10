@@ -117,11 +117,11 @@ mobile/
 ### Phase 5: Cart & Wishlist (Local & Sync)
 **Branch name:** `feature/mobile-cart-wishlist`
 
-- [ ] **Task 5.1:** สร้าง `store/cartStore.ts` ใช้ Zustand + AsyncStorage ทำ Offline Cart
-- [ ] **Task 5.2:** พอร์ต Business Logic ของตะกร้า (เช็ค Stock คงเหลือ, คำนวณราคารวม, ค่าส่ง 100 บาท)
-- [ ] **Task 5.3:** สร้างหน้าจอ `app/cart.tsx` (แสดงรายการตะกร้า, ปรับเพิ่มลดจำนวน, ลบสินค้า)
-- [ ] **Task 5.4:** สร้าง `store/wishlistStore.ts` และเชื่อม `lib/api/wishlist.ts`
-- [ ] **Task 5.5:** สร้างปุ่ม Favorite ในหน้า Product Detail และผูกกับ Wishlist Store
+- [✅] **Task 5.1:** สร้าง `store/cartStore.ts` ใช้ Zustand + AsyncStorage ทำ Offline Cart
+- [✅] **Task 5.2:** พอร์ต Business Logic ของตะกร้า (เช็ค Stock คงเหลือ, คำนวณราคารวม, ค่าส่ง 100 บาท)
+- [✅] **Task 5.3:** สร้างหน้าจอ `app/cart.tsx` (แสดงรายการตะกร้า, ปรับเพิ่มลดจำนวน, ลบสินค้า)
+- [✅] **Task 5.4:** สร้าง `store/wishlistStore.ts` และเชื่อม `lib/api/wishlist.ts`
+- [✅] **Task 5.5:** สร้างปุ่ม Favorite ในหน้า Product Detail และผูกกับ Wishlist Store
 
 ### Phase 6: Checkout & Payment (PromptPay QR)
 **Branch name:** `feature/mobile-checkout`
