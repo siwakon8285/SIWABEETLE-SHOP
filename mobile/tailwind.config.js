@@ -16,6 +16,8 @@ module.exports = {
         'dappled-gold': '#d4a017',
         'bark-brown': '#5d4037',
         'white': '#f1f1f1',
+        'glass-bg': 'rgba(15, 36, 21, 0.7)',
+        'glass-border': 'rgba(139, 195, 74, 0.15)',
       }
     },
   },

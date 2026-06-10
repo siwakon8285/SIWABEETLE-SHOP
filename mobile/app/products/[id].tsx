@@ -53,17 +53,17 @@ export default function ProductDetailScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="large" color="#166534" />
+      <SafeAreaView className="flex-1 bg-deep-forest items-center justify-center">
+        <ActivityIndicator size="large" color="#8bc34a" />
       </SafeAreaView>
     );
   }
 
   if (error || !product) {
     return (
-      <SafeAreaView className="flex-1 bg-white items-center justify-center p-4">
+      <SafeAreaView className="flex-1 bg-deep-forest items-center justify-center p-4">
         <Text className="text-red-500 text-lg text-center mb-4">{error || 'ไม่พบสินค้า'}</Text>
-        <Pressable onPress={() => router.back()} className="px-6 py-3 bg-forest-600 rounded-lg">
+        <Pressable onPress={() => router.back()} className="px-6 py-3 bg-moss-green border border-glass-border rounded-lg">
           <Text className="text-white font-bold text-lg">ย้อนกลับ</Text>
         </Pressable>
       </SafeAreaView>
@@ -71,9 +71,9 @@ export default function ProductDetailScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <SafeAreaView className="flex-1 bg-deep-forest">
       <ScrollView className="flex-1">
-        <View className="aspect-square w-full bg-gray-100">
+        <View className="aspect-square w-full bg-dark-canopy relative">
           <Image
             source={product.image && product.image.startsWith('http') ? { uri: product.image } : require('../../assets/icon.png')}
             className="w-full h-full"
@@ -82,9 +82,9 @@ export default function ProductDetailScreen() {
           />
         </View>
 
-        <View className="p-4 bg-white rounded-t-3xl -mt-6">
+        <View className="p-4 bg-forest-floor border-t border-glass-border rounded-t-3xl -mt-6 shadow-glow">
           <View className="flex-row items-center justify-between mb-2">
-            <Text className="text-sm text-forest-600 font-semibold px-3 py-1 bg-forest-50 rounded-full">
+            <Text className="text-sm text-light-moss font-semibold px-3 py-1 bg-moss-green border border-light-moss/30 rounded-full">
               {product.category === 'adult' ? 'เต็มวัย' :
                product.category === 'larva' ? 'ตัวอ่อน' :
                product.category === 'set' ? 'ชุดเซ็ต' : 'อุปกรณ์'}
@@ -98,34 +98,34 @@ export default function ProductDetailScreen() {
             {product.name}
           </Text>
           
-          <Text className="text-3xl font-bold text-amber-600 mb-4">
+          <Text className="text-3xl font-bold text-dappled-gold mb-4">
             ฿{product.price.toLocaleString()}
           </Text>
 
-          <View className="h-[1px] bg-gray-100 my-4" />
+          <View className="h-[1px] bg-glass-border my-4" />
 
-          <Text className="text-lg font-bold text-gray-800 mb-2 font-prompt">รายละเอียด</Text>
-          <Text className="text-gray-600 leading-6 font-prompt">
+          <Text className="text-lg font-bold text-white mb-2 font-prompt">รายละเอียด</Text>
+          <Text className="text-white/80 leading-6 font-prompt">
             {product.description || 'ไม่มีรายละเอียดเพิ่มเติม'}
           </Text>
         </View>
       </ScrollView>
 
       {/* Footer: Wishlist & Add to Cart */}
-      <View className="p-4 bg-white border-t border-gray-100 flex-row items-center space-x-3">
+      <View className="p-4 bg-dark-canopy border-t border-glass-border flex-row items-center space-x-3">
         <Pressable 
-          className={`w-14 h-14 rounded-xl items-center justify-center border ${isFavorite ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-white'}`}
+          className={`w-14 h-14 rounded-xl items-center justify-center border ${isFavorite ? 'border-red-500 bg-red-500/20' : 'border-glass-border bg-glass-bg'}`}
           onPress={() => product && toggleWishlist(product.id, userId)}
         >
           <Text className="text-2xl">{isFavorite ? '❤️' : '🤍'}</Text>
         </Pressable>
         <View className="w-3" />
         <Pressable 
-          className={`flex-1 py-4 h-14 rounded-xl items-center justify-center ${product.stock > 0 ? 'bg-forest-600' : 'bg-gray-300'}`}
+          className={`flex-1 py-4 h-14 rounded-xl items-center justify-center ${product.stock > 0 ? 'bg-light-moss' : 'bg-moss-green opacity-50'}`}
           disabled={product.stock <= 0}
           onPress={handleAddToCart}
         >
-          <Text className="text-white font-bold text-lg font-prompt">
+          <Text className={`font-bold text-lg font-prompt ${product.stock > 0 ? 'text-deep-forest' : 'text-white'}`}>
             {product.stock > 0 ? 'เพิ่มลงตะกร้า' : 'สินค้าหมด'}
           </Text>
         </Pressable>

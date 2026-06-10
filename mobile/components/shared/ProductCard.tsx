@@ -11,8 +11,8 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   return (
     <Link href={`/products/${product.id}`} asChild>
-      <Pressable className="flex-1 m-2 bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
-        <View className="aspect-square w-full bg-gray-50">
+      <Pressable className="flex-1 m-2 bg-glass-bg rounded-xl overflow-hidden border border-glass-border shadow-glow">
+        <View className="aspect-square w-full bg-dark-canopy relative">
           <Image
             source={product.image && product.image.startsWith('http') ? { uri: product.image } : require('../../assets/icon.png')}
             className="w-full h-full"
@@ -26,15 +26,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           )}
         </View>
         <View className="p-3">
-          <Text className="text-sm text-gray-500 mb-1" numberOfLines={1}>
+          <Text className="text-sm text-light-moss mb-1" numberOfLines={1}>
             {product.category === 'adult' ? 'เต็มวัย' :
              product.category === 'larva' ? 'ตัวอ่อน' :
              product.category === 'set' ? 'ชุดเซ็ต' : 'อุปกรณ์'}
           </Text>
-          <Text className="font-semibold text-gray-900 mb-2" numberOfLines={2}>
+          <Text className="font-semibold text-white mb-2" numberOfLines={2}>
             {product.name}
           </Text>
-          <Text className="text-lg font-bold text-amber-600">
+          <Text className="text-lg font-bold text-dappled-gold">
             ฿{product.price.toLocaleString()}
           </Text>
         </View>
