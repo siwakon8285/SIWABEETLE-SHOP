@@ -619,3 +619,19 @@ mobile/
 - **Image Component Consistency:** เปลี่ยนแปลงการ render รูปภาพสินค้า (`ProductCard`) ในหน้า Home ให้ใช้มาตรฐาน `<Image>` จาก `react-native` (ทดแทน `expo-image` ที่ก่อปัญหากรอบดำ/จัด layout ไม่ลงตัว)
 - **Image URL Normalization:** พัฒนา Utility `productImage.ts` สำหรับแก้ไขปัญหา Path ภาพจาก Supabase ที่ได้มาจาก Backend ที่เป็นแบบ Relative Path ให้แปลงเป็น Public CDN URL อัตโนมัติ พร้อมระบบซัพพอร์ตรูปเสีย (Image Fallback) ด้วย `product-placeholder.png` อย่างเสถียร
 - **Thai Input Support:** ตรวจสอบและยืนยันการรองรับ Keyboard ภาษาไทยในแอปบนทุกฟอร์ม (Login, Register, Add Address) โดยไม่มีการจำกัด `ascii-capable` เพื่อรองรับ Unicode ภาษาไทยอย่างสมบูรณ์แบบ
+
+### Phase 9: Mobile Search, Category Filter, Notification Center & Toast Parity
+**Branch:** `feature/mobile-search-notifications`
+- **Toast System:** สร้างระบบแจ้งเตือน Toast Store แบบ queue เพื่อใช้แทน Alert แบบเดิม ให้ความรู้สึกเป็น Native App มากขึ้น
+- **Category Filter:** ดึง `Categories` มาเป็น utility กลาง และทำระบบ Filter Category Pills ในหน้า Home โดยใช้ Local Filter 
+- **Search System:** เปิดการค้นหาในหน้า MobileHeader ใช้งานเป็น Modal ค้นหาสินค้าจากใน in-memory list (รองรับภาษาไทย)
+- **Notification Center:** เพิ่มหน้าจอการแจ้งเตือนแบบ Modal (ตรวจสอบ Auth guard) เข้าถึงได้จากหน้า Header
+- **Authentication Header State:** ซิงค์สถานะเข้าสู่ระบบเข้ากับปุ่ม Profile, Cart, และ Wishlist ให้ Navigation ทำงานได้อย่างถูกต้อง
+
+### Phase 10: Mobile Product Detail Web Parity & Rich Product Content
+**Branch:** `feature/mobile-product-detail-parity`
+- **Product Gallery & Image Fallback:** ปรับปรุงหน้า Product Detail ให้ใช้ `<Image>` ของ React Native แทรก fallback image เมื่อรูปหลักโหลดไม่สำเร็จ พร้อมระบบ Gallery แบบแนวนอนหาก Backend ส่ง `gallery_images` กลับมา
+- **Rich Product Details:** เพิ่มบล็อคข้อมูล `additional_info` ภายใต้ UI แบบ Glassmorphism (รองรับข้อความยาวและจัดหน้าภาษาไทยไม่ให้ตกขอบ) 
+- **Bottom CTA & Stock Management:** อัปเดตแถบปุ่มกดด้านล่างให้ผูกกับ Toast Store และป้องกันการกด Add to Cart เมื่อคำนวณแล้วว่า `stock - cartQty <= 0` 
+- **Share Integration:** นำ React Native `Share` API เข้ามาใช้สำหรับแชร์ข้อมูลและราคาเบื้องต้นออกจากแอปพลิเคชัน
+- **Skeleton Loading:** เพิ่ม `ProductDetailSkeleton` แบบ Pulse Animation เข้ากับธีมเพื่อลด Layout Shift ขณะโหลดข้อมูล
