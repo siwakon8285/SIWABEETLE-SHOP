@@ -4,6 +4,7 @@ import { useProfileStore } from '../../store/useProfileStore';
 import { useAddressStore } from '../../store/useAddressStore';
 import { useCartStore } from '../../store/useCartStore';
 import { useWishlistStore } from '../../store/useWishlistStore';
+import { useNotificationStore } from '../../store/useNotificationStore';
 
 export const logoutUseCase = async (
   authRepository: AuthRepository
@@ -17,4 +18,5 @@ export const logoutUseCase = async (
   useAddressStore.getState().clearAddress();
   useCartStore.getState().clearCart();
   useWishlistStore.getState().clearWishlist();
+  useNotificationStore.getState().clearNotifications();
 };

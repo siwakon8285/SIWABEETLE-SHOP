@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, Href } from 'expo-router';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useWishlistStore } from '../../store/useWishlistStore';
+import { useToastStore } from '../../store/useToastStore';
 import { loginUseCase } from '../../application/use-cases/login';
 import { authRepositoryImpl } from '../../infrastructure/repositories/authRepositoryImpl';
 
@@ -24,6 +25,7 @@ export default function LoginScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { setUser } = useAuthStore();
   const { syncWishlist } = useWishlistStore();
+  const { showToast } = useToastStore();
   const { next } = useLocalSearchParams<{ next?: string }>();
 
   const handleLogin = async () => {
@@ -124,6 +126,17 @@ export default function LoginScreen() {
                 ) : (
                   <Text className={`font-bold text-lg font-prompt ${isSubmitting ? 'text-white/50' : 'text-deep-forest'}`}>เข้าสู่ระบบ</Text>
                 )}
+              </Pressable>
+
+              {/* Google Login Button */}
+              <Pressable
+                onPress={() => showToast({ type: 'info', message: 'เข้าสู่ระบบด้วย Google จะเปิดใช้งานใน Phase ถัดไป' })}
+                className="mt-4 flex-row items-center justify-center bg-glass-bg border border-glass-border rounded-xl py-4"
+              >
+                <View className="mr-3 w-6 h-6 bg-white rounded-full items-center justify-center">
+                  <Text className="font-bold text-base font-outfit" style={{ color: '#4285F4' }}>G</Text>
+                </View>
+                <Text className="text-white font-prompt text-lg">เข้าสู่ระบบด้วย Google</Text>
               </Pressable>
             </View>
 
