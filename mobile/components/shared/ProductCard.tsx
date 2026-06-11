@@ -3,9 +3,11 @@ import { View, Text, Pressable, Image } from 'react-native';
 import { Link, router } from 'expo-router';
 import { Product } from '../../domain/entities/product';
 import { getProductImageUrl } from '../../utils/productImage';
+import { getCategoryLabel } from '../../utils/productCategory';
 import { useCartStore } from '../../store/useCartStore';
 import { useWishlistStore } from '../../store/useWishlistStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useToastStore } from '../../store/useToastStore';
 
 interface ProductCardProps {
   product: Product;
@@ -15,6 +17,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { cart, addToCart } = useCartStore();
   const { wishlist, toggleWishlist } = useWishlistStore();
   const { isAuthenticated } = useAuthStore();
+  const { showToast } = useToastStore();
 
   const cartQty = cart.find(item => item.product.id === product.id)?.qty || 0;
   const remainingStock = product.stock - cartQty;
@@ -22,23 +25,24 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const inWishlist = wishlist.includes(product.id);
 
   const imageUrl = getProductImageUrl(product);
-  
-  // Category label translation
-  const categoryLabel = product.category === 'adult' ? 'ตัวเต็มวัย' :
-                        product.category === 'larva' ? 'ตัวอ่อน' :
-                        product.category === 'set' ? 'ชุดเพาะพันธุ์' : 'อุปกรณ์';
+  const categoryLabel = getCategoryLabel(product.category);
 
   const handleToggleWishlist = () => {
     if (!isAuthenticated) {
       router.push('/(auth)/login');
       return;
     }
-    toggleWishlist(product.id, 'dummy-user-id-handled-by-store'); // UserId will be resolved in store if needed
+    toggleWishlist(product.id, 'dummy-user-id-handled-by-store');
+    showToast({
+      type: 'success',
+      message: inWishlist ? 'ลบออกจากรายการโปรดแล้ว' : 'เพิ่มเข้ารายการโปรดแล้ว',
+    });
   };
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
     addToCart(product);
+    showToast({ type: 'success', message: `เพิ่ม ${product.name} ลงตะกร้าแล้ว` });
   };
 
   return (

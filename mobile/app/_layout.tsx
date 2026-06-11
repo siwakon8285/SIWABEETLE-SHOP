@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useAuthStore } from '../store/useAuthStore';
 import { restoreSessionUseCase } from '../application/use-cases/restore-session';
 import { authRepositoryImpl } from '../infrastructure/repositories/authRepositoryImpl';
+import { Toast } from '../components/shared/Toast';
 
 export default function RootLayout() {
   const [isReady, setIsReady] = useState(false);
@@ -46,6 +47,7 @@ export default function RootLayout() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="products/[id]" options={{ headerShown: true, title: 'รายละเอียดสินค้า', headerStyle: { backgroundColor: '#0a1a0f' }, headerTintColor: '#f1f1f1' }} />
       </Stack>
+      <Toast />
       <StatusBar style="light" />
     </>
   );

@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, FlatList, RefreshControl } from 'react-native';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { View, Text, FlatList, Pressable, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Product } from '../../domain/entities/product';
@@ -9,6 +9,8 @@ import { ProductCard } from '../../components/shared/ProductCard';
 import { LoadingSkeleton } from '../../components/shared/LoadingSkeleton';
 import { MobileHero } from '../../components/shared/MobileHero';
 import { MobileHeader } from '../../components/shared/MobileHeader';
+import { SearchModal } from '../../components/shared/SearchModal';
+import { CATEGORIES, getCategoryLabel } from '../../utils/productCategory';
 
 export default function HomeScreen() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -16,6 +18,7 @@ export default function HomeScreen() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [isSearchVisible, setIsSearchVisible] = useState<boolean>(false);
 
   const loadProducts = async () => {
     try {
@@ -36,12 +39,26 @@ export default function HomeScreen() {
 
   useEffect(() => {
     loadProducts();
-  }, []); // empty array — โหลดครั้งเดียวตอน mount
+  }, []); // โหลดครั้งเดียวตอน mount
 
   const onRefresh = useCallback(() => {
     setIsRefreshing(true);
     loadProducts();
   }, []);
+
+  // Filter ตาม category ที่เลือก — ทำงานจริง
+  const filteredProducts = useMemo(() => {
+    if (activeCategory === 'all') return products;
+    return products.filter((p) => p.category === activeCategory);
+  }, [products, activeCategory]);
+
+  // สินค้าที่ส่งเข้า Search — ค้นหาเฉพาะใน category ที่เลือกอยู่
+  const searchableProducts = filteredProducts;
+
+  // Section title เปลี่ยนตาม category
+  const sectionTitle = activeCategory === 'all'
+    ? 'สินค้าทั้งหมด'
+    : getCategoryLabel(activeCategory);
 
   if (isLoading) {
     return (
@@ -72,9 +89,9 @@ export default function HomeScreen() {
 
   return (
     <View className="flex-1 bg-deep-forest">
-      <MobileHeader />
+      <MobileHeader onSearchPress={() => setIsSearchVisible(true)} />
       <FlatList
-        data={products}
+        data={filteredProducts}
         keyExtractor={(item) => item.id.toString()}
         numColumns={2}
         contentContainerStyle={{ padding: 8 }}
@@ -89,31 +106,26 @@ export default function HomeScreen() {
               <FlatList
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                data={[
-                  { id: 'all', label: 'ทั้งหมด' },
-                  { id: 'adult', label: 'ตัวเต็มวัย' },
-                  { id: 'larva', label: 'ตัวอ่อน' },
-                  { id: 'set', label: 'ชุดเพาะพันธุ์' },
-                  { id: 'accessory', label: 'อุปกรณ์' }
-                ]}
+                data={CATEGORIES}
                 keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
-                  <Text 
-                    onPress={() => setActiveCategory(item.id)}
-                    className={`px-4 py-1.5 rounded-full mr-2 font-prompt text-sm ${
-                      activeCategory === item.id 
-                        ? 'bg-light-moss text-deep-forest font-bold' 
-                        : 'bg-glass-bg border border-glass-border text-white'
-                    }`}
-                  >
-                    {item.label}
-                  </Text>
+                  <Pressable onPress={() => setActiveCategory(item.id)}>
+                    <Text
+                      className={`px-4 py-1.5 rounded-full mr-2 font-prompt text-sm ${
+                        activeCategory === item.id 
+                          ? 'bg-light-moss text-deep-forest font-bold' 
+                          : 'bg-glass-bg border border-glass-border text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
                 )}
               />
             </View>
 
             <Text className="text-2xl font-bold font-outfit text-white px-2 py-2 mb-2">
-              สินค้าทั้งหมด
+              {sectionTitle}
             </Text>
           </View>
         }
@@ -122,9 +134,24 @@ export default function HomeScreen() {
         }
         ListEmptyComponent={
           <View className="flex-1 items-center justify-center py-20">
-            <Text className="text-white/60 text-lg">ไม่พบสินค้า</Text>
+            <Text className="text-4xl mb-4">📦</Text>
+            <Text className="text-white/60 text-lg font-prompt">
+              {activeCategory === 'all' ? 'ไม่พบสินค้า' : 'ยังไม่มีสินค้าในหมวดนี้'}
+            </Text>
+            {activeCategory !== 'all' && (
+              <Pressable onPress={() => setActiveCategory('all')} className="mt-3">
+                <Text className="text-light-moss font-prompt font-bold">ดูสินค้าทั้งหมด</Text>
+              </Pressable>
+            )}
           </View>
         }
+      />
+
+      {/* Search Modal — ค้นหาเฉพาะสินค้าใน category ที่เลือก */}
+      <SearchModal
+        visible={isSearchVisible}
+        onClose={() => setIsSearchVisible(false)}
+        products={searchableProducts}
       />
     </View>
   );
